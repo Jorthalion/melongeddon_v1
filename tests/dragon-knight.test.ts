@@ -8,6 +8,7 @@ import {
   BALANCE,
   CELL,
   DRAGON,
+  LONE_TOWER,
   EMPTY_META,
   TOWERS,
   armourFrom,
@@ -292,7 +293,12 @@ test("In the Zone: +5% a clean wave on his big towers, up to 25% (15% in Wyrmrid
   assert.equal(wyrm.world.hud.zone, ARMOUR_VALUES.wyrmZoneCap);
 });
 
-test("the Dragon's Roost grows with the waves it stands through, and feeding it counts as one more (once a break)", () => {
+test("the Dragon's Roost grows with the waves it stands through, and feeding it counts as one more (once a break)", (t) => {
+  // A lone Roost would also get Last Stand; this checks its stages alone.
+  const lone = { ...LONE_TOWER };
+  LONE_TOWER.dmgPerWave = 0;
+  LONE_TOWER.pacePerWave = 0;
+  t.after(() => Object.assign(LONE_TOWER, lone));
   const api = start("azure");
   const w = api.world;
   w.hud.seeds = 5000;

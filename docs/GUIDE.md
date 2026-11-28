@@ -595,6 +595,8 @@ The **Back room** is a tab on the right edge of the board; on a phone it's a but
 
 Mynxi's first upgrade of the night costs 15, and the Back-room Key bookmark makes the first upgrade free. While the tab is open, `1`–`9` buy that kind's upgrades and `B` or `Esc` close it. Most keeper towers have no upgrades; the Lion Blade and the Nexus Spire have their own, and the Scales of Justice has **Billable Hours** (Scales fees pay 5 more seeds; 20 in court).
 
+**Last Stand.** On a story night, if one tower is the only tower you've built (sold ones count), it hits **10% harder** and fires **3% faster** for every wave cleared. Build a second tower and it's gone for the rest of the night. Endless doesn't have it.
+
 ## Upgrade picks
 
 After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Midnight also has one after wave 15), you choose one upgrade from three: 7 shelves on a 15-wave night, 11 on Midnight. Each upgrade is small and specific. Dr. Samodovol's shelves show four: the fourth is the Doctor's pick, a real upgrade from further along (see [Keepers](#keepers)). Upgrades last for the whole night.
@@ -1002,7 +1004,7 @@ The Atlas Room's **Courtyard** set, for the Siege:
 - **Siege Breaker**: Win the Siege on Melongeddon or harder.
 - **Let Them Fight**: 25 goose-and-cat fights in one night.
 - **Protocol Engaged**: The Anti-Geese Protocol throws 10 geese in one night.
-- **Out of the Box**: Knock 20 boxes off Box Cats in one night.
+- **Out of the Box**: Knock the box off all 13 Box Cats in one Siege.
 - **Only One Life**: Kill a Private Whiskers with a single hit before Nine Lives can trigger.
 
 

@@ -4,7 +4,7 @@
  * Checked when a night ends (see finishNight in the engine). Saved under its own key, apart from
  * MetaStats, and never by dev mode, tests or the simulator.
  */
-import { ARMOURS, baseMap, DIFFICULTIES, HEROES, KEEPER_TOWERS, armourFrom, type ArmourId, type Difficulty, type DoorId, type ExitId, type HeroId, type MapId, type NightId, type TowerKind } from "./rules.ts";
+import { ARMOURS, SIEGE_BOX_CATS, baseMap, DIFFICULTIES, HEROES, KEEPER_TOWERS, armourFrom, type ArmourId, type Difficulty, type DoorId, type ExitId, type HeroId, type MapId, type NightId, type TowerKind } from "./rules.ts";
 import { PICKABLE_MAPS, type MetaStats } from "./meta.ts";
 import { MAX_SLIPS, SLIPS, type SlipId } from "./slips.ts";
 import { DEFAULT_COSMETICS, ROOM_IDS, START_ROOMS, legacyRooms, type Cosmetics, type RoomId } from "./catalogue.ts";
@@ -568,7 +568,8 @@ const LIST: Array<Omit<Achievement, "tier">> = [
     set: "Courtyard",
     check: (c) => c.log.protocolGeese >= 10,
   },
-  { id: "out-of-box", name: "Out of the Box", blurb: "Knock 20 boxes off Box Cats in one night.", shelf: "atlas", set: "Courtyard", check: (c) => c.log.boxesOff >= 20 },
+  // It used to ask for 20, but a Siege only sends SIEGE_BOX_CATS (13) Box Cats and no other night has any, so it could never be earned.
+  { id: "out-of-box", name: "Out of the Box", blurb: `Knock the box off all ${SIEGE_BOX_CATS} Box Cats in one Siege.`, shelf: "atlas", set: "Courtyard", check: (c) => c.log.boxesOff >= SIEGE_BOX_CATS },
   {
     id: "nine-lives",
     name: "Only One Life",
@@ -581,7 +582,7 @@ const LIST: Array<Omit<Achievement, "tier">> = [
   // Restricted Section (secret)
   { id: "karl-first-wave", name: "Early Karl", blurb: "Lose a stack to Karl and still win the night.", shelf: "restricted", secret: true, hint: "Karl doesn't have to be stopped cleanly.", check: (c) => c.won && c.log.karlStacksLost > 0 },
   { id: "penniless", name: "Penniless", blurb: "Win a night that ends with 0 seeds.", shelf: "restricted", secret: true, hint: "Spend everything you have.", check: (c) => c.won && c.seeds === 0 },
-  { id: "one-tower", name: "One Good Tower", blurb: "Win a story night with exactly one tower ever built.", shelf: "restricted", secret: true, hint: "Sometimes less is more. Much less.", check: (c) => storyWin(c) && builtCount(c.log) === 1 },
+  { id: "one-tower", name: "One Good Tower", blurb: "Win a story night with exactly one tower ever built.", shelf: "restricted", secret: true, hint: "Sometimes less is more. Much less. A tower that stands alone grows with every wave.", check: (c) => storyWin(c) && builtCount(c.log) === 1 },
 ];
 
 const TIER_1 = ["fragments-10", "restorer", "first-night", "librarian", "overflow", "endless-20", "minimalist", "no-signature", "hoarder", "back-room-ban", "slow-cooker", "massacre", "out-of-box", "nine-lives", "shatter", "stung"];

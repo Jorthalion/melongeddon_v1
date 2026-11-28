@@ -7,6 +7,7 @@ import {
   CANNON,
   CELL,
   SIEGE,
+  SIEGE_BOX_CATS,
   STATS,
   carpetAlong,
   createWorld,
@@ -599,8 +600,10 @@ test("Courtyard achievements: each awards on its condition and not otherwise", (
   assert.ok(!passes("feud", night({ log: { feuds: 24 } })));
   assert.ok(passes("protocol", night({ won: false, log: { protocolGeese: 10 } })));
   assert.ok(!passes("protocol", night({ log: { protocolGeese: 9 } })));
-  assert.ok(passes("out-of-box", night({ won: false, log: { boxesOff: 20 } })));
-  assert.ok(!passes("out-of-box", night({ log: { boxesOff: 19 } })));
+  // Every Box Cat a Siege sends (13), the most a night can lose; it once asked for 20, which no night had.
+  assert.equal(SIEGE_BOX_CATS, 13);
+  assert.ok(passes("out-of-box", night({ won: false, log: { boxesOff: SIEGE_BOX_CATS } })));
+  assert.ok(!passes("out-of-box", night({ log: { boxesOff: SIEGE_BOX_CATS - 1 } })));
   assert.ok(passes("nine-lives", night({ won: false, log: { oneLife: 1 } })));
   assert.ok(!passes("nine-lives", night({ log: { oneLife: 0 } })));
 });

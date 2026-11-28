@@ -3644,6 +3644,9 @@ export const SIEGE_WAVES: Array<{ name: string; blurb: string; spawns: SpawnSpec
   },
 ];
 
+/** Box Cats in one Siege (13 today): the most boxes a night can lose, and the Out of the Box goal. Nothing else makes them. */
+export const SIEGE_BOX_CATS = SIEGE_WAVES.reduce((n, w) => n + w.spawns.reduce((m, g) => m + (g.boxed ? g.count : 0), 0), 0);
+
 /**
  * The Overflow's length, the old Midnight finale index, and what the chute counts from.
 
@@ -3809,6 +3812,13 @@ export function roostStageFor(grown: number) {
  * standing through a wave puts `bladeMend` stacks back when it's cleared.
  */
 export const ASSER_VALUES = { materialSeeds: 4, sisuPerStack: 0.02, sisuCap: 15, bladeMend: 2 };
+
+/**
+ * Last Stand: on a story night, while one tower is the only tower built so far (sold ones count), it hits
+ * `dmgPerWave` harder and fires `pacePerWave` faster for every wave cleared. A second tower ends it for the
+ * night, so it only shapes the One Good Tower run (a lone tower ran out of fittings with seeds to spare).
+ */
+export const LONE_TOWER = { dmgPerWave: 0.1, pacePerWave: 0.03 };
 
 /**
  * How far along the carpet polyline a fruit is, in px from the first point. Negative before the

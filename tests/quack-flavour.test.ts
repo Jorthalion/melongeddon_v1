@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CANNON,
+  LONE_TOWER,
   CELL,
   HEROES,
   MAX_LEVEL,
@@ -96,7 +97,12 @@ function leakUntil(api: ReturnType<typeof night>["api"], done: () => boolean) {
   }
 }
 
-test("Over Nine Thousand Quacks: golden once, the first time stacks reach CANNON.overQuackAt; every tower faster for its time, then back", () => {
+test("Over Nine Thousand Quacks: golden once, the first time stacks reach CANNON.overQuackAt; every tower faster for its time, then back", (t) => {
+  // A lone melon would also get Last Stand; this checks the golden haste alone.
+  const lone = { ...LONE_TOWER };
+  LONE_TOWER.dmgPerWave = 0;
+  LONE_TOWER.pacePerWave = 0;
+  t.after(() => Object.assign(LONE_TOWER, lone));
   const { api, w, melon } = night(1, CANNON.overQuackAt + 1);
   const plain = api.statsOf(melon.id)!.interval;
   leakUntil(api, () => w.hud.golden > 0);
