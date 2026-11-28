@@ -6,7 +6,8 @@ import { readFileSync } from "node:fs";
 // in the page flow (under the bar, in the side column, or above the build bar on a phone), so they can
 // never overlap the bar or the board. Measured by hand at 1920×1080, 1366×768, 1280×720, 1440×900 and
 // 375×812 (bounding rects: no overlap). These checks keep the structure that guarantees it.
-const src = (f: string) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8");
+// Line endings normalised: a Windows checkout (core.autocrlf) has CRLF, and some checks match across lines.
+const src = (f: string) => readFileSync(new URL(`../src/components/${f}`, import.meta.url), "utf8").replace(/\r\n/g, "\n");
 
 test("no tip floats over the board: every tip is a TipCard in the dock, none absolutely placed", () => {
   const tips = src("TutorialHint.tsx");
