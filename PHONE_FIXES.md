@@ -227,7 +227,25 @@ It still covers the board in portrait (all 160 tiles), on purpose. It's a betwee
 
 ### 1b. A Freeze cannon could hold the last fruit frozen forever (soft-lock): fixed
 
-**What changed.** Every Freeze hit topped a running freeze back up to 1.45 s, so a cannon firing faster than that held one fruit for good. New rule `THAW` in `rules.ts`: one unbroken freeze lasts at most `THAW.hold` (3 s), however many hits top it up. Then the fruit can't freeze again until it has walked `THAW.walk` (0.8 s). Hits while it thaws still land and add frost. A single hit still holds its full time (0.6–2.8 s), and "First, not affected" aiming skips a thawing fruit. Stuns, sleep and Basement ice don't count. This is an engine bug, so it applies on every device. **Files:** `src/game/rules.ts`, `src/game/engine.ts`, `tests/freeze-stall.test.ts`. **Checked:** the new test fails before the fix (on the Greenhouse with a hit every 0.2 s, the fruit moved 8 px in 30 s) and passes after. A second test checks that one hit still holds 1.45 s. Human-bot balance, with and without the rule (`--set THAW.hold=999 --set THAW.walk=0`), 1,088 runs each, 2 seeds: wins were 79% with it and 78% without. Every hero's overall rate moved by 2 points or less (Scholar 68% vs 70%, Mynxi 74% vs 72%), which is within noise at this many seeds.
+**What changed.** Every Freeze hit topped a running freeze back up to 1.45 s, so a cannon firing faster than that held one fruit for good. New rule `THAW` in `rules.ts`:
+- **Cap:** one unbroken freeze lasts at most `THAW.hold` (3 s), however many hits top it up.
+- **Thaw:** after *every* ice freeze, capped or not (bosses' 0.6 s holds and full-frost-meter freezes too), the fruit can't freeze again until it has walked for `THAW.walk` (0.8 s).
+- **Hits during the thaw** still land, put out fire and add frost. They don't freeze the fruit or the water round it. "First, not affected" aiming skips a thawing fruit.
+- Stuns, sleep and Basement ice sheets don't count toward the cap, so in iced water one stop can last longer than 3 s (5.5 s at most in the runs below).
+
+It applies on every device.
+
+**Files:** `src/game/rules.ts`, `src/game/engine.ts`, `tests/freeze-stall.test.ts`.
+
+**Checked** (`tests/freeze-stall.test.ts`):
+- Cannons at their normal rate (1 and 3, Greenhouse; 2 in Basement water with one and two fruit): under the old rule the fruit stays within a tile for a minute; now it gets more than two tiles away.
+- A cooldown forced to at most 0.2 s: the fruit moves on, and no stop is longer than 3 s.
+- One hit still holds 1.45 s. A hit on a thawing fruit puts out its fire.
+- Not done: replaying the bot's own wave 14.
+
+**Balance.** Human bot, 1,088 paired runs, 2 seeds, with the rule and without (`--set THAW.hold=999 --set THAW.walk=0`): 79% vs 78% won (19 runs won only with it, 16 only without). This was run before dousing on thawing fruit was restored, and two seeds can't rule out small changes. Scholar on Hard was 53% vs 62% (2 runs won only with the rule, 5 only without, of 34).
+
+**Bosses:** they weren't stalled before, and the thaw frees them sooner. In a one-minute probe on the Greenhouse, a boss under 1, 2, 3 and 6 cannons walked two tiles in 5, 6, 7 and 8 s, against 8, 9.4, 10.4 and 13.5 s without the rule.
 
 ---
 

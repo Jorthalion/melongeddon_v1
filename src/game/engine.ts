@@ -4636,9 +4636,12 @@ export function createWorld(
       else e.chill = Math.max(e.chill, shot.chill);
     }
     if (shot.element === "fire") addFire(e.x, e.y, shot.fireLife, shot.fireBurn);
-    // Just thawed (THAW): the hit still lands and adds frost, but the fruit isn't frozen again yet.
+    // Just thawed (THAW): the hit still lands, puts out fire and adds frost, but freezes neither the fruit nor the water round it.
     if (shot.element === "ice" && e.guard !== "husk" && (e.thawT ?? 0) > 0) {
-      if (COMBO.on) addFrost(e, fitted("freeze", "deepfreeze") ? COMBO.deepFreezeHit : COMBO.freezeHit);
+      if (COMBO.on) {
+        douse(e);
+        addFrost(e, fitted("freeze", "deepfreeze") ? COMBO.deepFreezeHit : COMBO.freezeHit);
+      }
     } else if (shot.element === "ice" && e.guard !== "husk") {
       const hold = (e.boss ? 0.6 : 1.45) + shot.freezeExtra;
       e.freeze = Math.max(e.freeze, iceRoom(e, e.guard === "damp" ? hold * 1.4 : hold));
