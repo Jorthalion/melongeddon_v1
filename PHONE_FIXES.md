@@ -23,7 +23,7 @@ Every phone change is behind one of these:
 - `pointerType === "touch"`;
 - widths under 400 px.
 
-`phone-check/desktop-same.mjs` checks this. It takes the same mouse steps (title, a night, building a cannon) on the `dev` build (`game/dist` on :4174) and on this build. The screenshots are byte-identical at 1440×900 and 1024×700. At 1920×1080, `dev` differs from itself between runs, so that size can't be compared that way.
+A script, `phone-check/desktop-same.mjs` (since removed, see Checks), checked this. It took the same mouse steps (title, a night, building a cannon) on the `dev` build (`game/dist` on :4174) and on this build. The screenshots are byte-identical at 1440×900 and 1024×700. At 1920×1080, `dev` differs from itself between runs, so that size can't be compared that way.
 
 Tablets also have a coarse pointer, so they get the touch changes too. The six-profile `e2e/mobile.spec.ts`, which includes the iPad Mini both ways up, passes against this build.
 
@@ -31,15 +31,12 @@ Tablets also have a coarse pointer, so they get the touch changes too. The six-p
 
 - **`npm test`:** 639 of 639 pass. Five new tests in `tests/snap-tap.test.ts` and four in `tests/resume-run.test.ts`. Three source-pinning tests are updated to the new class names: `tests/header-fit.test.ts` and `tests/tips-layout.test.ts`.
 - **`npm run typecheck` and `npm run build`:** both pass.
-- **`e2e/mobile.spec.ts`** from the test project, run against this build: 18 of 18 pass on 6 profiles. Run it with:
-  ```
-  npx playwright test -c game-phone-fixes/phone-check/e2e-mobile.config.ts
-  ```
-- **Phone screenshots:** `phone-check/shots.mjs` drives the six devices in the report with touch only, in Chromium with Playwright's device profiles. Its scenes are real saved nights made by the engine (`phone-check/scenarios.ts`), loaded through the new Resume button. It writes `phone-shots/after/*.png` and `phone-shots/after/report.json`, which holds tile sizes, covered tiles, targets under 44 px, text under 12 px, keyboard hints on screen, frame times and the reload check.
-- **Before shots:** `phone-shots/before/` holds copies of the phone bot's shots that ISSUES.md cites. They were taken from the `dev` build before these fixes.
+- **`e2e/mobile.spec.ts`** from the test project, run against this build: 18 of 18 pass on 6 profiles, with a config that pointed it at this build (since removed).
+- **Phone screenshots:** `phone-check/shots.mjs` drove the six devices in the report with touch only, in Chromium with Playwright's device profiles. Its scenes were real saved nights made by the engine (`phone-check/scenarios.ts`), loaded through the new Resume button. It recorded screenshots and a report of tile sizes, covered tiles, targets under 44 px, text under 12 px, keyboard hints on screen, frame times and the reload check.
+- **Before shots:** copies of the phone bot's shots that ISSUES.md cites, taken from the `dev` build before these fixes.
 - **Port:** the build was served on **:4177**, not :4175, because :4175 is taken by the fun playtester's `playtest/cycle/dist-next` server. I didn't stop it.
 
-`phone-check/` and `phone-shots/` are not committed: they're check scripts with paths to this PC, and screenshots.
+`phone-check/` (check scripts with paths to this PC) and `phone-shots/` (screenshots) were never committed, and were removed on 2026-11-29. The results here can't be rerun without rewriting those scripts.
 
 ### Final audit
 
