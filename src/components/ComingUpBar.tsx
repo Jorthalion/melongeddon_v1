@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { ArrowDown, ArrowUp, Crown, Droplet, TriangleAlert } from "lucide-react";
 import { BOARDS, deepWave, DOOR_LETTER, DOOR_NAME, EXIT_COLOR, EXIT_NAME, NATIVE_INFO, exitCostText, type WaveGroup } from "@/game/engine";
 import { describeEnemy, fruitFromGroup } from "@/game/enemyInfo";
@@ -12,6 +12,8 @@ import type { GameApi } from "@/components/ui";
 /** Settings: the Coming up bar is on unless switched off. */
 export const WAVEBAR_KEY = "melongeddon-wavebar";
 const EVENT = "melongeddon:wavebar";
+/** The phoneland variant in styles.css. */
+const PHONE_SIDEWAYS = "(pointer: coarse) and (orientation: landscape) and (max-height: 500px)";
 export const waveBarOn = () => load(WAVEBAR_KEY) !== "off";
 export function setWaveBar(on: boolean) {
   save(WAVEBAR_KEY, on ? "" : "off");
@@ -86,6 +88,34 @@ export function ComingUpBar({ api }: { api: GameApi }) {
     const t = window.setInterval(() => setTick((n) => n + 1), 400);
     return () => window.clearInterval(t);
   }, [hud.phase]);
+  // A phone on its side: the chips wrap onto rows with one in view, so none is ever cut by the threat pips;
+  // "+N" turns to the next row. Elsewhere `rest` stays 0 and nothing changes.
+  const list = useRef<HTMLUListElement>(null);
+  const [rest, setRest] = useState(0);
+  const measure = () => {
+    const ul = list.current;
+    if (!ul || !window.matchMedia(PHONE_SIDEWAYS).matches) return setRest(0);
+    const kids = [...ul.children] as HTMLElement[];
+    const wide = kids.reduce((n, k) => n + k.offsetWidth, 0) + 4 * Math.max(0, kids.length - 1);
+    // The button takes room itself: judge by the room there is without it.
+    const room = ul.clientWidth + (more.current ? more.current.offsetWidth + 8 : 0);
+    const row = kids.filter((k) => Math.abs(k.offsetTop - ul.scrollTop) < k.offsetHeight / 2).length;
+    setRest(wide <= room ? 0 : kids.length - row);
+  };
+  const more = useRef<HTMLButtonElement>(null);
+  useLayoutEffect(measure);
+  useEffect(() => {
+    window.addEventListener("resize", measure);
+    return () => window.removeEventListener("resize", measure);
+  }, []);
+  const turn = () => {
+    const ul = list.current;
+    if (!ul) return;
+    const last = ul.scrollTop + ul.clientHeight >= ul.scrollHeight - 2;
+    ul.scrollTop = last ? 0 : ul.scrollTop + ul.clientHeight + 4;
+    setOpen(null);
+    measure();
+  };
   // Esc or a click elsewhere closes an open card.
   useEffect(() => {
     if (open == null) return;
@@ -123,7 +153,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
       <div className="flex items-center gap-2">
         <p className="shrink-0 text-[0.6875rem] leading-tight tracking-[0.14em] text-gold uppercase">
           {between ? `Next · wave ${preview.index + 1}` : "Still to come"}
-          <span className="hidden normal-case tracking-normal text-muted sm:inline"> · {preview.name}</span>
+          <span className="hidden normal-case tracking-normal text-muted sm:inline phoneland:hidden"> · {preview.name}</span>
         </p>
         {BOARDS[hud.map].heights && (deepWave(preview.index + 1, hud.waveCount || null, hud.difficulty) || (between && hud.plugged)) ? (
           <span
@@ -135,12 +165,12 @@ export function ComingUpBar({ api }: { api: GameApi }) {
             <span className="hidden sm:inline">{deepWave(preview.index + 1, hud.waveCount || null, hud.difficulty) ? "Floods the middle floor" : "Starts flooded"}</span>
           </span>
         ) : null}
-        <ul className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5" aria-label="Enemies coming">
+        <ul ref={list} onScroll={measure} className="flex min-w-0 flex-1 items-center gap-1 overflow-x-auto py-0.5 phoneland:relative phoneland:h-10 phoneland:snap-y phoneland:snap-mandatory phoneland:flex-wrap phoneland:content-start phoneland:gap-y-2 phoneland:overflow-x-hidden phoneland:overflow-y-auto phoneland:[scrollbar-width:none] phoneland:[&::-webkit-scrollbar]:hidden" aria-label="Enemies coming">
           {chips.map((g, i) => {
             const marks = badges(g);
             const src = enemySpriteSrc(g);
             return (
-              <li key={i} className="relative shrink-0">
+              <li key={i} className="relative shrink-0 phoneland:snap-center">
                 <button
                   type="button"
                   aria-expanded={open === i}
@@ -176,13 +206,13 @@ export function ComingUpBar({ api }: { api: GameApi }) {
                   {marks.length ? (
                     <span className="flex gap-0.5">
                       {marks.map((m) => (
-                        <span key={m.text} title={m.title} className="hidden rounded px-0.5 text-[0.8125rem] leading-tight sm:inline" style={{ color: m.tone, border: `1px solid ${m.tone}55` }}>
+                        <span key={m.text} title={m.title} className="hidden rounded px-0.5 text-[0.8125rem] leading-tight sm:inline phoneland:hidden" style={{ color: m.tone, border: `1px solid ${m.tone}55` }}>
                           {m.text}
                         </span>
                       ))}
                       {/* Phones: one dot per mark; the card has the detail. */}
                       {marks.map((m) => (
-                        <span key={`${m.text}-dot`} className="size-1.5 rounded-full sm:hidden" style={{ backgroundColor: m.tone }} aria-hidden="true" />
+                        <span key={`${m.text}-dot`} className="size-1.5 rounded-full sm:hidden phoneland:block" style={{ backgroundColor: m.tone }} aria-hidden="true" />
                       ))}
                     </span>
                   ) : null}
@@ -192,6 +222,11 @@ export function ComingUpBar({ api }: { api: GameApi }) {
           })}
           {!preview.groups.length ? <li className="text-muted">Nothing left to come.</li> : null}
         </ul>
+        {rest > 0 ? (
+          <button ref={more} type="button" data-more-chips aria-label={`${rest} more kinds coming: show the next`} className="touch-hit hidden h-9 w-11 shrink-0 place-items-center rounded-md border border-line/70 text-parchment phoneland:grid" onClick={turn}>
+            +{rest}
+          </button>
+        ) : null}
         {/* Threat: pips against tonight's other waves, and against the wave before. */}
         <div className="flex shrink-0 items-center gap-1" title={`Threat ${preview.pips} of 5 against tonight's waves${preview.trend === "up" ? ", tougher than the last" : preview.trend === "down" ? ", a breather after the last" : ""}`}>
           <span className="flex gap-0.5" aria-label={`Threat ${preview.pips} of 5`}>

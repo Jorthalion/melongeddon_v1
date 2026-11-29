@@ -247,6 +247,22 @@ It applies on every device.
 
 **Bosses:** they weren't stalled before, and the thaw frees them sooner. In a one-minute probe on the Greenhouse, a boss under 1, 2, 3 and 6 cannons walked two tiles in 5, 6, 7 and 8 s, against 8, 9.4, 10.4 and 13.5 s without the rule.
 
+### 12a. The Dig's find buttons ran under the close button on 320 px phones: fixed
+
+**What changed.** With a find waiting, the open Dig's panel on narrow touch screens puts the name and Sell on top and the three finds in a row of their own. The panel keeps its height. **Files:** `GameHUD.tsx`, `tests/tips-layout.test.ts`.
+
+**Checked** with real taps on iPhone SE, Galaxy S9+, iPhone 15 and Pixel 7: each find button is hit and takes the find, Close is hit at its middle, and the page is as wide as the screen. Before, on the two 320 px phones, Study mark hit Close and the page was 339 px wide.
+
+### 12d. Sideways: two tips at once, and a cut Coming up chip: fixed
+
+**What changed.** A phone on its side shows one tip; the next comes after "Got it". Chips show their marks as dots, as upright phones do (tap a chip for the words), and the wave's name is hidden. If they still don't fit, "+N" turns to the next chips. **Files:** `MelonGame.tsx`, `ComingUpBar.tsx`, `tests/tips-layout.test.ts`.
+
+**Checked** in the Sorting Room on five waves each, on Pixel 7, Galaxy S5, iPhone SE and iPhone 15 sideways: one tip, no cut chip, every chip reachable.
+
+**Left.** 12b (two tips on an upright iPhone SE) and 5c upright are unchanged. A tip's "more" and "Got it" are under 44 px tall: the earlier audit hid tips, so its "no small targets" result didn't cover them. On an iPhone SE sideways the one-line tip shows only a letter or two until "more" is tapped, and Start wave wraps to three lines.
+
+**Desktop:** at six window sizes, with the Dig open and with two tips and five chips, every element's box and computed style match the build before.
+
 ---
 
 ## For the phone bot and other harnesses

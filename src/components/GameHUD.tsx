@@ -883,7 +883,7 @@ function DragonButtons({ api, towerId, onGesture }: { api: GameApi; towerId: num
 }
 
 /** Dr. Samodovol's Archaeological Dig: choose what a waiting find is. */
-function DigButtons({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
+function DigButtons({ api, onGesture, row = false }: { api: GameApi; onGesture: () => void; row?: boolean }) {
   const hud = api.world.hud;
   if (hud.digFinds <= 0) return <span className="self-center text-[0.8125rem] text-muted">Digging…</span>;
   const finds = [
@@ -892,14 +892,14 @@ function DigButtons({ api, onGesture }: { api: GameApi; onGesture: () => void })
     { id: "mark" as const, label: "Study mark", title: `A lost treatise: a Study mark on your best tower tonight (+${Math.round(DOCTOR.markDmg * 100)}% damage, +${Math.round(DOCTOR.markRange * 100)}% reach).`, off: false },
   ];
   return (
-    <span className="flex flex-wrap gap-1" role="group" aria-label={`Dig find${hud.digFinds > 1 ? `s (${hud.digFinds})` : ""}`}>
+    <span className={`flex flex-wrap gap-1 ${row ? "touch:max-sm:order-last touch:max-sm:basis-full touch:max-sm:flex-nowrap" : ""}`} role="group" aria-label={`Dig find${hud.digFinds > 1 ? `s (${hud.digFinds})` : ""}`}>
       {finds.map((f) => (
         <button
           key={f.id}
           type="button"
           title={f.title}
           disabled={f.off}
-          className="h-9 touch:h-11 cursor-pointer rounded-lg border border-[#e6c36a] bg-[#e6c36a]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40"
+          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-[#e6c36a] bg-[#e6c36a]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""}`}
           onClick={() => {
             onGesture();
             tone(320, 0.08, "triangle", 0.04);
@@ -939,14 +939,17 @@ function TowerInspector({
   const read = api.statsOf(tower.id) ?? towerReadout(hud.hero, tower.kind, tower.mods, hud.upgrades);
   const canFit = fittingsFor(tower.kind).length > 0;
   const aims = api.targetOf(tower.id) != null;
+  // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
+  // below (side by side with the icon they ran under the close button and off a 320 px screen).
+  const finds = !column && tower.kind === "dig" && hud.digFinds > 0;
   return (
     <div
-      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? "flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3" : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"}`}
+      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? "flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3" : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
     >
       <div className={column ? "flex items-center gap-3" : "contents"}>
-      <TowerIcon kind={tower.kind} className="h-12 w-12 shrink-0" />
+      <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""}`} />
       {/* Name and type, then the numbers: side by side on wider screens, one under the other on phones. */}
-      <div className={`min-w-0 flex-1 ${column ? "" : "sm:flex sm:items-center sm:gap-4"}`}>
+      <div className={`min-w-0 flex-1 ${column ? "" : "sm:flex sm:items-center sm:gap-4"} ${finds ? "touch:max-sm:max-h-9 touch:max-sm:overflow-hidden" : ""}`}>
         <div className={`min-w-0 ${column ? "" : "sm:w-48 sm:shrink-0"}`}>
         <p className={`font-display text-lg leading-none font-semibold ${column ? "" : "truncate"}`}>
           {tower.great ? `Great ${TOWERS[tower.kind].name}` : TOWERS[tower.kind].name}
@@ -985,7 +988,7 @@ function TowerInspector({
           </div>
         </div>
       ) : null}
-      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"}`}>
+      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"} ${finds ? "touch:max-sm:contents" : ""}`}>
         {tower.kind === "geese" ? (
           <span className="flex gap-1" role="group" aria-label="Anti-Geese Protocol trigger">
             {(["auto", "manual"] as const).map((mode) => {
@@ -1035,7 +1038,7 @@ function TowerInspector({
           </button>
         ) : null}
         <DragonButtons api={api} towerId={tower.id} onGesture={onGesture} />
-        {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} /> : null}
+        {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} row={finds} /> : null}
         {canFit ? (
           <button
             type="button"

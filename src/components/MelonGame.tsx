@@ -431,7 +431,7 @@ export function MelonGame() {
   // The tips have one place, never over the board or the Coming up bar (see TipCard).
   const tipDock = (where: string, fit: "full" | "line") => (
     <TipFit.Provider value={fit}>
-      <div data-tip-dock={where} className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
+      <div data-tip-dock={where} className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
         <Tips api={api} tutorial={!hud.tutorial && !hud.guide} />
       </div>
     </TipFit.Provider>
@@ -477,7 +477,8 @@ export function MelonGame() {
         <aside aria-label="Build" className="flex min-h-0 shrink-0 flex-col" style={{ width: layout.left }}>
           {/* Short landscape screens: Mynxi's box heads the build column, so the board keeps all its height. */}
           {side && tutorOn ? <div key={hud.guide ?? "tips"} className="max-h-[55%] shrink-0 overflow-y-auto pt-2"><MynxiTutor api={api} onGesture={gesture} small /></div> : null}
-          {/* Side layout: the tips also head the build column (capped, scrolling), never the board column. */}
+          {/* Side layout: the tips also head the build column (capped, scrolling), never the board column.
+              A phone shows one at a time (tipDock): the next comes when it is dismissed. */}
           {side ? <div className="max-h-[40%] shrink-0 overflow-y-auto px-3 pt-2">{tipDock("side", "line")}</div> : null}
           <BuildFooter
             api={api}

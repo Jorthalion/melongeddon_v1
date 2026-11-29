@@ -66,3 +66,16 @@ test("side layout (a phone on its side): the tips head the build column, not the
   // The Back room tab never overhangs a short board.
   assert.match(src("Shop.tsx"), /absolute top-1\/2 right-0 z-10 flex max-h-\[calc\(100%-0\.5rem\)\]/);
 });
+
+test("a phone on its side: one tip at a time, and the Coming up chips never run under the threat pips", () => {
+  assert.ok(src("MelonGame.tsx").includes("phoneland:[&>[data-tip]~[data-tip]]:hidden"));
+  const bar = src("ComingUpBar.tsx");
+  assert.match(bar, /phoneland:flex-wrap[^"]*phoneland:overflow-x-hidden/);
+  assert.match(bar, /data-more-chips/);
+});
+
+test("a Dig with a find on a narrow touch screen: the finds get their own row, clear of the close button", () => {
+  const hud = src("GameHUD.tsx");
+  assert.match(hud, /finds \? "touch:max-sm:flex-wrap/);
+  assert.match(hud, /row \? "touch:max-sm:order-last touch:max-sm:basis-full/);
+});
