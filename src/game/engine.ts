@@ -1475,8 +1475,8 @@ export function createWorld(
   /** Seconds of combat so far (trick-shot hit timing). */
   let clock = 0;
   let queue: QueueItem[] = [];
-  /** The Bell Tower: a Chimer hurried the clock since the last strike. */
-  let bellRushed = false;
+  /** The Bell Tower: seconds the Chimers have moved the next strike forward (see tickBell). */
+  let bellGain = 0;
   /** The Siege: paratroopers waiting to land (their queue item, health scale and landing time), and goose-cat pairs that have fought ("goose:cat"). */
   let drops: Array<{ q: QueueItem; scale: number; t: number }> = [];
   const fought = new Set<string>();
@@ -2583,13 +2583,14 @@ export function createWorld(
     // Each Chimer on the board runs the clock faster.
     const chimers = world.enemies.filter((e) => e.native === "chimer" && e.hp > 0).length;
     const rush = Math.min(NATIVES.chimerMax, 1 + NATIVES.chimerRush * chimers);
-    if (rush > 1) bellRushed = true;
+    bellGain += dt * (rush - 1);
     bell.next -= dt * rush;
     if (bell.next > 0) return;
     bell.next = FLOOR.bellEvery;
     bell.quiet = FLOOR.bellQuiet;
-    if (bellRushed) world.runLog.chimerEarly += 1;
-    bellRushed = false;
+    // Early only if the Chimers pulled it forward by a real margin: kill them fast and the strike still counts as on time.
+    if (bellGain >= NATIVES.chimerEarly) world.runLog.chimerEarly += 1;
+    bellGain = 0;
     const x = (spot[0] + 1) * CELL;
     const y = (spot[1] + 1) * CELL;
     cue("fire", "bell");
@@ -6322,7 +6323,7 @@ export function createWorld(
       world.hud.phase = "combat";
       // The Bell Tower's clock counts from the start of each wave.
       if (world.bell) world.bell = { next: FLOOR.bellEvery, quiet: 0 };
-      bellRushed = false;
+      bellGain = 0;
       world.vines = new Map();
       if (world.heights.size) {
         waterDeep = deepWave(cleared + 1, world.hud.night === "endless" ? null : nightLength(world.hud.night), world.hud.difficulty);
@@ -6978,7 +6979,7 @@ export function createWorld(
       if (!RUN_PHASES.includes(h.phase) || h.guide != null || h.tutorial || nightDone || !h.hero) return null;
       const { sfx: _sfx, hover: _hover, ...rest } = world;
       const vars: RunVars = {
-        nextId, cleared, waveLost, shortcutNoted, clock, queue, bellRushed, drops, fought, absurdDrops, stillBuilt, prevPick,
+        nextId, cleared, waveLost, shortcutNoted, clock, queue, bellGain, drops, fought, absurdDrops, stillBuilt, prevPick,
         tally, credit, queueCursor, spawnClock, karlReward, lecture, lectureNow, archive, archiveNow, doctorCarry, dmgAtWave,
         reached, absorbed, materialNoted, windUsed, goldenUsed, towerKinds, lastMode, promptNext, objectedWave, objectedNight,
         waterDeep, waterStart, drainPlugged, jamNext, deathVia, shardsFlying,
@@ -7020,7 +7021,8 @@ export function createWorld(
       shortcutNoted = v.shortcutNoted;
       clock = v.clock;
       queue = v.queue;
-      bellRushed = v.bellRushed;
+      // Saves from before bellGain kept only "rushed": count those as early, as they were.
+      bellGain = typeof v.bellGain === "number" ? v.bellGain : v.bellRushed ? NATIVES.chimerEarly : 0;
       drops = v.drops;
       refill(fought, v.fought);
       absurdDrops = v.absurdDrops;

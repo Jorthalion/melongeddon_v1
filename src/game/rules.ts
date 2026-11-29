@@ -3020,6 +3020,8 @@ export const NATIVES = {
   /** Chimer: each one alive runs the clock this much faster, up to `chimerMax` times. */
   chimerRush: 0.25,
   chimerMax: 2,
+  /** Quiet Hours: a strike counts as early (`runLog.chimerEarly`) once the Chimers have moved it this many seconds forward. */
+  chimerEarly: 3,
   /** Gargoyle Gourd: speed while the clock silences the towers, and damage taken the rest of the time. */
   gargoyleAwake: 3,
   gargoyleSkin: 0.75,

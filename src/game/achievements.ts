@@ -4,7 +4,7 @@
  * Checked when a night ends (see finishNight in the engine). Saved under its own key, apart from
  * MetaStats, and never by dev mode, tests or the simulator.
  */
-import { ARMOURS, SIEGE_BOX_CATS, baseMap, DIFFICULTIES, HEROES, KEEPER_TOWERS, armourFrom, type ArmourId, type Difficulty, type DoorId, type ExitId, type HeroId, type MapId, type NightId, type TowerKind } from "./rules.ts";
+import { ARMOURS, NATIVES, SIEGE_BOX_CATS, baseMap, DIFFICULTIES, HEROES, KEEPER_TOWERS, armourFrom, type ArmourId, type Difficulty, type DoorId, type ExitId, type HeroId, type MapId, type NightId, type TowerKind } from "./rules.ts";
 import { PICKABLE_MAPS, type MetaStats } from "./meta.ts";
 import { MAX_SLIPS, SLIPS, type SlipId } from "./slips.ts";
 import { DEFAULT_COSMETICS, ROOM_IDS, START_ROOMS, legacyRooms, type Cosmetics, type RoomId } from "./catalogue.ts";
@@ -495,7 +495,9 @@ const LIST: Array<Omit<Achievement, "tier">> = [
   {
     id: "chimer",
     name: "Quiet Hours",
-    blurb: "Win the Bell Tower with no strike coming early because of a Chimer.",
+    // A strike is early once the Chimers have moved it NATIVES.chimerEarly seconds forward (it used to be any rush at all,
+    // even for a frame; the human bot never avoided it in 32 wins).
+    blurb: `Win the Bell Tower with no strike hurried ${NATIVES.chimerEarly} s or more by Chimers.`,
     shelf: "workshop",
     check: (c) => c.won && c.map === "belltower" && c.log.chimerEarly === 0,
   },
