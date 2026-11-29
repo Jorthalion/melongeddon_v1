@@ -43,6 +43,12 @@ test("Last Stand: a lone tower grows with each wave cleared, and a second tower 
   assert.equal(grown.dmg, Math.round(plain.dmg * (1 + 5 * LONE_TOWER.dmgPerWave)));
   assert.ok(Math.abs(grown.interval - plain.interval / (1 + 5 * LONE_TOWER.pacePerWave)) < 1e-9);
 
+  // The bonus is the standing tower's: a preview of the next one (which would end it) shows plain numbers.
+  const next = api.previewStats("melon");
+  assert.equal(next.dmg, plain.dmg);
+  assert.equal(next.interval, plain.interval);
+  assert.equal(next.why.interval.length, 0, "and no reason given for a bonus it lacks");
+
   // A second tower switches it off, and selling it doesn't bring it back (sold ones count).
   const second = buildMelon(api);
   assert.equal(api.statsOf(melon.id)!.dmg, plain.dmg);

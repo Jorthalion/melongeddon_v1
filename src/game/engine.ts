@@ -1924,8 +1924,9 @@ export function createWorld(
    * Last Stand (LONE_TOWER): on a story night, the only tower built so far gets stronger with every wave
    * cleared. Returns [damage multiplier, fire-rate multiplier]: [1, 1] once a second tower has been built.
    */
-  const loneMul = (): [number, number] => {
-    if (world.hud.night === "endless" || world.towers.length !== 1) return [1, 1];
+  const loneMul = (tower: Tower): [number, number] => {
+    // Only the tower on the floor: a preview's throwaway tower would be the second, which ends it.
+    if (world.hud.night === "endless" || world.towers.length !== 1 || world.towers[0].id !== tower.id) return [1, 1];
     let built = 0;
     for (const n of Object.values(world.runLog.built)) built += n ?? 0;
     const cleared = Math.max(0, world.hud.wave - 1);
@@ -2632,7 +2633,7 @@ export function createWorld(
   const statsCore = (tower: Tower) => {
     const perked = withPerks(tower.kind, towerReadout(world.hud.hero, tower.kind, tower.mods, world.hud.upgrades));
     // Last Stand: a lone tower grows with each wave cleared (see loneMul).
-    const [loneDmg, lonePace] = PASSIVE.includes(tower.kind) ? [1, 1] : loneMul();
+    const [loneDmg, lonePace] = PASSIVE.includes(tower.kind) ? [1, 1] : loneMul(tower);
     const plain = loneDmg === 1 ? perked : { ...perked, dmg: perked.dmg === 0 ? 0 : Math.max(1, Math.round(perked.dmg * loneDmg)), interval: perked.interval / lonePace };
     // A Copycat's copy of a heavy cannon hits for a share of the original.
     const read = tower.copied && COPY_HEAVY_KINDS.includes(tower.kind) ? { ...plain, dmg: Math.max(1, Math.round(plain.dmg * CANNON.copyHeavyDmg)) } : plain;
