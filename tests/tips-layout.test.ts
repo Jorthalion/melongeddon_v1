@@ -79,3 +79,11 @@ test("a Dig with a find on a narrow touch screen: the finds get their own row, c
   assert.match(hud, /finds \? "touch:max-sm:flex-wrap/);
   assert.match(hud, /row \? "touch:max-sm:order-last touch:max-sm:basis-full/);
 });
+
+test("a phone on its side: a waiting Dig find sits under Start wave, and the column returns to the top for it", () => {
+  const hud = src("GameHUD.tsx");
+  assert.match(hud, /sticky top-0 [^"]*phoneland:-order-2/);
+  assert.match(hud, /touch:flex phoneland:-order-1">/);
+  assert.match(hud, /sideFinds \? "phoneland:-order-1"/);
+  assert.match(hud, /if \(digUp && bar\.current[^\n]*scrollTop = 0/);
+});

@@ -263,6 +263,14 @@ It applies on every device.
 
 **Desktop:** at six window sizes, with the Dig open and with two tips and five chips, every element's box and computed style match the build before.
 
+### 12e. Sideways: the Dig's finds were below the fold, and its title ran under the close button: fixed
+
+**What changed.** On a phone on its side, the "Dig find ready" row and an open Dig with a find go right under Start wave, above the tabs, and the build column returns to the top when one appears. In the open Dig the finds come straight after the name. The Dig's icon is hidden there so the name fits beside the close button. **Files:** `GameHUD.tsx`, `tests/tips-layout.test.ts`.
+
+**Checked.** The phone bot's re-test (Dig part, run from a copy): 54/54, against 44/54 on the build before; 138/138 on all six phones. Also with real taps on Pixel 7, Galaxy S5, iPhone 15 and iPhone SE sideways, with and without a tip and with the column scrolled down first; and on the last wave, whose Start button is longer, on the Pixel 7 and Galaxy S5. Desktop: every element's box and style match the build before, at six sizes.
+
+**Left.** On an iPhone SE sideways with a tip showing, Study mark in the open Dig is partly below the screen; its middle can be tapped.
+
 ---
 
 ## For the phone bot and other harnesses

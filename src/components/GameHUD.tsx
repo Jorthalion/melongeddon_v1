@@ -40,7 +40,7 @@ import {
   ROOST_STAGES,
   theName,
 } from "@/game/engine";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { tone } from "@/game/audio";
 import { TowerIcon } from "@/components/TowerIcon";
 import { checkoutCount } from "@/components/CheckoutCard";
@@ -303,8 +303,16 @@ export function BuildFooter({
   const selected = hud.selected == null ? null : (api.world.towers.find((t) => t.id === hud.selected) ?? null);
   /** The guide holds the wave until its current step is done (pressing it says why). */
   const held = hud.guide != null && GUIDE_HOLDS.includes(hud.guide);
+  // A phone on its side: a waiting Dig find (its row, or the open Dig) goes right under Start wave, and the column
+  // goes back to the top when it comes up, so the finds never need a scroll.
+  const digUp = column && hud.digFinds > 0 && (selected ? (selected.kind === "dig" ? "panel" : null) : phase === "prep" && api.world.towers.some((t) => t.kind === "dig") ? "row" : null);
+  const bar = useRef<HTMLElement>(null);
+  useLayoutEffect(() => {
+    if (digUp && bar.current && window.matchMedia("(pointer: coarse) and (orientation: landscape) and (max-height: 500px)").matches) bar.current.scrollTop = 0;
+  }, [digUp, hud.digFinds]);
   return (
     <footer
+      ref={bar}
       data-board-controls
       className={
         column
@@ -313,7 +321,7 @@ export function BuildFooter({
       }
     >
       {/* Side column: Start wave (and the Back room) stay pinned at the top while the column scrolls. */}
-      <div className={column && backRoom ? "sticky top-0 z-10 -mt-3 flex shrink-0 items-stretch gap-2 bg-ink pt-3" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
+      <div className={column && backRoom ? "sticky top-0 z-10 -mt-3 flex shrink-0 items-stretch gap-2 bg-ink pt-3 phoneland:-order-2" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
       {phase === "combat" ? (
         <div className={`flex min-h-12 shrink-0 flex-col justify-center ${backRoom ? "min-w-0 flex-1" : ""}`}>
           <div className={`flex items-baseline justify-between gap-3 ${column ? "flex-wrap gap-y-0.5" : ""}`}>
@@ -379,9 +387,9 @@ export function BuildFooter({
       </div>
       {/* Touch: a waiting Dig find shows in the build bar, not only inside the Dig's own panel (a 6 px "!" on a phone). */}
       {!selected && phase === "prep" && hud.digFinds > 0 && api.world.towers.some((t) => t.kind === "dig") ? (
-        <div className="hidden shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#e6c36a]/60 bg-[#e6c36a]/10 px-2 py-1 touch:flex">
+        <div className="hidden shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#e6c36a]/60 bg-[#e6c36a]/10 px-2 py-1 touch:flex phoneland:-order-1">
           <span className="text-[0.8125rem] font-semibold text-gold">Dig find ready{hud.digFinds > 1 ? ` (${hud.digFinds})` : ""}:</span>
-          <DigButtons api={api} onGesture={gesture} />
+          <DigButtons api={api} onGesture={gesture} side={column} />
         </div>
       ) : null}
       {selected ? (
@@ -883,7 +891,7 @@ function DragonButtons({ api, towerId, onGesture }: { api: GameApi; towerId: num
 }
 
 /** Dr. Samodovol's Archaeological Dig: choose what a waiting find is. */
-function DigButtons({ api, onGesture, row = false }: { api: GameApi; onGesture: () => void; row?: boolean }) {
+function DigButtons({ api, onGesture, row = false, side = false, inPanel = false }: { api: GameApi; onGesture: () => void; row?: boolean; side?: boolean; inPanel?: boolean }) {
   const hud = api.world.hud;
   if (hud.digFinds <= 0) return <span className="self-center text-[0.8125rem] text-muted">Digging…</span>;
   const finds = [
@@ -892,14 +900,14 @@ function DigButtons({ api, onGesture, row = false }: { api: GameApi; onGesture: 
     { id: "mark" as const, label: "Study mark", title: `A lost treatise: a Study mark on your best tower tonight (+${Math.round(DOCTOR.markDmg * 100)}% damage, +${Math.round(DOCTOR.markRange * 100)}% reach).`, off: false },
   ];
   return (
-    <span className={`flex flex-wrap gap-1 ${row ? "touch:max-sm:order-last touch:max-sm:basis-full touch:max-sm:flex-nowrap" : ""}`} role="group" aria-label={`Dig find${hud.digFinds > 1 ? `s (${hud.digFinds})` : ""}`}>
+    <span className={`flex flex-wrap gap-1 ${row ? "touch:max-sm:order-last touch:max-sm:basis-full touch:max-sm:flex-nowrap" : ""} ${side ? (inPanel ? "phoneland:-order-1 phoneland:-mr-7" : "phoneland:w-full") : ""}`} role="group" aria-label={`Dig find${hud.digFinds > 1 ? `s (${hud.digFinds})` : ""}`}>
       {finds.map((f) => (
         <button
           key={f.id}
           type="button"
           title={f.title}
           disabled={f.off}
-          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-[#e6c36a] bg-[#e6c36a]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""}`}
+          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-[#e6c36a] bg-[#e6c36a]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""} ${side ? "phoneland:flex-auto phoneland:px-0.5" : ""}`}
           onClick={() => {
             onGesture();
             tone(320, 0.08, "triangle", 0.04);
@@ -942,21 +950,24 @@ function TowerInspector({
   // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
   // below (side by side with the icon they ran under the close button and off a 320 px screen).
   const finds = !column && tower.kind === "dig" && hud.digFinds > 0;
+  // A phone on its side: no icon (the name needs the width), and with a find the buttons come straight after the name.
+  const sideDig = column && tower.kind === "dig";
+  const sideFinds = sideDig && hud.digFinds > 0;
   return (
     <div
-      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? "flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3" : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
+      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? `flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3 ${sideFinds ? "phoneland:-order-1" : ""}` : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
     >
-      <div className={column ? "flex items-center gap-3" : "contents"}>
-      <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""}`} />
+      <div className={column ? `flex items-center gap-3 ${sideFinds ? "phoneland:-order-2" : ""}` : "contents"}>
+      <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""} ${sideDig ? "phoneland:hidden" : ""}`} />
       {/* Name and type, then the numbers: side by side on wider screens, one under the other on phones. */}
       <div className={`min-w-0 flex-1 ${column ? "" : "sm:flex sm:items-center sm:gap-4"} ${finds ? "touch:max-sm:max-h-9 touch:max-sm:overflow-hidden" : ""}`}>
         <div className={`min-w-0 ${column ? "" : "sm:w-48 sm:shrink-0"}`}>
-        <p className={`font-display text-lg leading-none font-semibold ${column ? "" : "truncate"}`}>
+        <p className={`font-display text-lg leading-none font-semibold ${column ? "" : "truncate"} ${sideDig ? "phoneland:text-base phoneland:leading-none phoneland:[overflow-wrap:anywhere]" : ""}`}>
           {tower.great ? `Great ${TOWERS[tower.kind].name}` : TOWERS[tower.kind].name}
         </p>
         {/* Phones: the aim menu takes the type line's place, so the panel keeps its height. */}
         <p
-          className={`mt-1 text-[0.6875rem] tracking-[0.16em] text-gold uppercase ${column ? "" : "truncate"} ${!column && aims ? "hidden sm:block" : ""}`}
+          className={`mt-1 text-[0.6875rem] tracking-[0.16em] text-gold uppercase ${column ? "" : "truncate"} ${!column && aims ? "hidden sm:block" : ""} ${sideFinds ? "phoneland:hidden" : ""}`}
         >
           {TYPE_INFO[TOWER_TYPE[tower.kind]].name} · {TOWERS[tower.kind].role}
           {tower.kind === "bombard" && api.roostOf(tower.id) ? <span className="text-[#8fc0ff]"> · {ROOST_STAGES[api.roostOf(tower.id)!.stage]}</span> : null}
@@ -988,7 +999,7 @@ function TowerInspector({
           </div>
         </div>
       ) : null}
-      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"} ${finds ? "touch:max-sm:contents" : ""}`}>
+      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"} ${finds ? "touch:max-sm:contents" : ""} ${sideFinds ? "phoneland:contents" : ""}`}>
         {tower.kind === "geese" ? (
           <span className="flex gap-1" role="group" aria-label="Anti-Geese Protocol trigger">
             {(["auto", "manual"] as const).map((mode) => {
@@ -1038,7 +1049,7 @@ function TowerInspector({
           </button>
         ) : null}
         <DragonButtons api={api} towerId={tower.id} onGesture={onGesture} />
-        {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} row={finds} /> : null}
+        {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} row={finds} side={sideFinds} inPanel /> : null}
         {canFit ? (
           <button
             type="button"
