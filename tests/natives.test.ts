@@ -343,13 +343,27 @@ test("Chimer: each one alive runs the clock 25% faster (two: 1.5×), capped at 2
   assert.ok(Math.abs(run(0) - 1) < 0.02, "none: normal");
   assert.ok(Math.abs(run(2) - 1.5) < 0.02, "two: 1.5×");
   assert.ok(Math.abs(run(6) - NATIVES.chimerMax) < 0.02, "six: capped at 2×");
-  // A rushed strike counts against Quiet Hours.
-  w.runLog.chimerEarly = 0;
-  w.enemies = [base, { ...base, id: -300, native: "chimer" }];
-  w.bell = { next: 0.5, quiet: 0 };
-  seconds(api, 0.5);
+  // Quiet Hours: a strike counts as early only once the Chimers have moved it NATIVES.chimerEarly seconds forward.
+  // A strike with no Chimers first, so the rushes above start from nothing.
+  w.enemies = [base];
+  w.bell = { next: 0.05, quiet: 0 };
+  seconds(api, 0.1);
   assert.ok(w.bell.quiet > 0, "struck");
-  assert.equal(w.runLog.chimerEarly, 1);
+  w.runLog.chimerEarly = 0;
+  const six = [base, ...Array.from({ length: 6 }, (_, i) => ({ ...base, id: -300 - i, native: "chimer" as const }))];
+  // At 2× the clock gains a second a second: half the margin gained, so the strike is on time.
+  const margin = NATIVES.chimerEarly;
+  w.enemies = six.map((e) => ({ ...e }));
+  w.bell = { next: margin, quiet: 0 };
+  seconds(api, margin / 2 + 0.1);
+  assert.ok(w.bell.quiet > 0, "struck");
+  assert.equal(w.runLog.chimerEarly, 0, "a short rush isn't early");
+  // Half a second past the margin: early.
+  w.enemies = six.map((e) => ({ ...e }));
+  w.bell = { next: 2 * (margin + 0.5), quiet: 0 };
+  seconds(api, margin + 0.6);
+  assert.ok(w.bell.quiet > 0, "struck");
+  assert.equal(w.runLog.chimerEarly, 1, "a long rush is early");
 });
 
 test("Gargoyle Gourd: 3× speed while the towers are silent, 25% less damage otherwise, and the stairs still apply", () => {

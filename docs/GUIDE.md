@@ -985,7 +985,7 @@ If you played before the Catalogue existed, nothing is lost: on the first load e
 - **Opened by Mistake**: Kill a Parcel before its wrapping comes off.
 - **Weeded**: Win the Greenhouse without a single Sprout growing into a melon.
 - **Pruned**: Kill 10 Creeping Squash, across all nights.
-- **Quiet Hours**: Win the Bell Tower with no strike coming early because of a Chimer.
+- **Quiet Hours**: Win the Bell Tower with no strike hurried 3 s or more by Chimers. (Each Chimer alive gains the clock a quarter of a second a second, so one left walking for 12 s, or two for 6 s, is too long.)
 - **Caught Napping**: Kill a Gargoyle Gourd while the clock is silencing your towers.
 
 **Atlas Room** (13)
