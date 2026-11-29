@@ -275,7 +275,7 @@ It applies on every device.
 
 **What changed.** On a PC whose main pointer is the mouse, a pinch on the touch screen zoomed the board with no button to undo it. The zoom button now shows there while the board is zoomed (28 px, in the tab row). Every night starts unzoomed: the title, setup and poster screens reset the zoom, so a restarted or resumed night does too. Within a night the zoom stays between waves. A zoom of 1% or less snaps back to the whole board. Taps still act on lift. **Files:** `MelonGame.tsx`, `tests/tips-layout.test.ts`.
 
-**Checked** with real touch events and a mouse pointer at 1280x800, 1920x1080, 760x480, 900x500, 1000x560, 640x900 and 600x800: the button can be clicked and restores the board, the board doesn't move when it appears, Restart and New night start unzoomed, a pinch builds nothing, a tap builds on lift. The build before stays at 3x through all of it. Resuming a saved night with the zoom on was not run: it can only start from the title, which resets it.
+**Checked** with real touch events and a mouse pointer at 1280x800, 1920x1080, 760x480, 900x500, 1000x560, 640x900 and 600x800: the button can be clicked and restores the board, the board doesn't move when it appears, Restart and New night start unzoomed, a pinch builds nothing, a tap builds on lift. The build before stays at 3x through all of it. A resumed night starts unzoomed too: run by the "Melongeddon testing project" session on this build, not by this one.
 
 ### PC bug 2. Side layout: the Start wave row covered the top 4 px of the tabs: fixed
 
