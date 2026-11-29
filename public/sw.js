@@ -7,6 +7,9 @@
  */
 const CACHE = "melongeddon-__BUILD_ID__";
 
+// Music lives in its own cache, kept across builds (a replaced track gets a new file name).
+const MUSIC = "music-melongeddon-1";
+
 self.addEventListener("install", (event) => {
   event.waitUntil(
     (async () => {
@@ -18,6 +21,16 @@ self.addEventListener("install", (event) => {
     })(),
   );
 });
+
+/** The game fetches a track whole, so there are no byte ranges to answer. */
+async function music(req) {
+  const cache = await caches.open(MUSIC);
+  const hit = await cache.match(req, { ignoreSearch: true });
+  if (hit) return hit;
+  const fresh = await fetch(req);
+  if (fresh.status === 200) await cache.put(req, fresh.clone()).catch(() => {}); // a full disk only costs the saved copy
+  return fresh;
+}
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
@@ -31,6 +44,10 @@ self.addEventListener("activate", (event) => {
 self.addEventListener("fetch", (event) => {
   const req = event.request;
   if (req.method !== "GET" || new URL(req.url).origin !== self.location.origin) return;
+  if (new URL(req.url).pathname.endsWith(".mp3")) {
+    event.respondWith(music(req));
+    return;
+  }
   if (req.mode === "navigate") {
     event.respondWith(
       (async () => {

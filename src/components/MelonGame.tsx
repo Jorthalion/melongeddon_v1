@@ -4,7 +4,7 @@ import { BOARDS, KEEPER_NAMES, RUN_KEY, createWorld, runSummary, stepWorld } fro
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawWorld } from "@/game/draw";
-import { isMusicOn, isMuted, playSfx, setMusicMode, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
+import { isMusicOn, isMuted, playSfx, setMusicPhase, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
 import { useHotkeys } from "@/components/hotkeys";
 import { TipFit, Tips } from "@/components/TutorialHint";
 
@@ -156,7 +156,7 @@ export function MelonGame() {
         for (const cue of sfx) playSfx(cue);
         sfx.length = 0;
       }
-      setMusicMode(api.world.hud.phase === "combat" ? "combat" : "calm");
+      setMusicPhase(api.world.hud.phase);
       const rect = canvas.getBoundingClientRect();
       // The backing store follows the board's real on-screen size, so sprites stay sharp on 4K screens
       // (capped at about 4096 px wide for performance).
