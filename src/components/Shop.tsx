@@ -65,7 +65,7 @@ function FittingCard({ api, kind, hovered, got, price }: { api: ScreenProps["api
  * gives it to every tower of that kind, now and for the rest of the night. Each kind has its own
  * price (40, then 30 more per upgrade it has), and you can buy them only between waves.
  */
-export function BackRoomTab({ api, onGesture, docked = false, compact = false }: ScreenProps & { docked?: boolean; compact?: boolean }) {
+export function BackRoomTab({ api, onGesture, docked = false, compact = false, keyHint = false }: ScreenProps & { docked?: boolean; compact?: boolean; keyHint?: boolean }) {
   const hud = api.world.hud;
   const kind = hud.workshop;
   /** Which build tab's kinds are folded open (one at a time); null = follow the kind being shown. */
@@ -92,8 +92,8 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false }:
         type="button"
         data-board-controls
         data-backroom-button
-        title="Back room: upgrade every tower of a kind"
-        className="flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-[#c6a15a] bg-[#2c1a20] px-3 text-sm leading-tight font-semibold text-gold"
+        title={keyHint ? "Back room (B): upgrade every tower of a kind" : "Back room: upgrade every tower of a kind"}
+        className="relative flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-[#c6a15a] bg-[#2c1a20] px-3 text-sm leading-tight font-semibold text-gold"
         onClick={() => {
           onGesture();
           tone(200, 0.06, "triangle", 0.03);
@@ -102,6 +102,8 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false }:
       >
         <Wrench className="size-4" aria-hidden="true" />
         Back room
+        {/* In the corner, so it takes no room (a touch screen hides every kbd). */}
+        {keyHint ? <kbd className="absolute top-1 right-1 rounded border border-line px-1 font-sans text-[0.6875rem] font-normal text-muted">B</kbd> : null}
       </button>
     );
   }

@@ -271,6 +271,20 @@ It applies on every device.
 
 **Left.** On an iPhone SE sideways with a tip showing, Study mark in the open Dig is partly below the screen; its middle can be tapped.
 
+### PC bug 1. Touch laptops: the board could get stuck zoomed: fixed
+
+**What changed.** On a PC whose main pointer is the mouse, a pinch on the touch screen zoomed the board with no button to undo it. The zoom button now shows there while the board is zoomed (28 px, in the tab row). Every night starts unzoomed: the title, setup and poster screens reset the zoom, so a restarted or resumed night does too. Within a night the zoom stays between waves. A zoom of 1% or less snaps back to the whole board. Taps still act on lift. **Files:** `MelonGame.tsx`, `tests/tips-layout.test.ts`.
+
+**Checked** with real touch events and a mouse pointer at 1280x800, 1920x1080, 760x480, 900x500, 1000x560, 640x900 and 600x800: the button can be clicked and restores the board, the board doesn't move when it appears, Restart and New night start unzoomed, a pinch builds nothing, a tap builds on lift. The build before stays at 3x through all of it. Resuming a saved night with the zoom on was not run: it can only start from the title, which resets it.
+
+### PC bug 2. Side layout: the Start wave row covered the top 4 px of the tabs: fixed
+
+**What changed.** A sticky box stops at its scroller's padding, which pushed the row 12 px down. The column's top padding is now inside the row. Coarse sideways phones had the same overlap and are fixed too. The Back room button there shows its B hint again on PCs (a touch screen hides it).
+
+**Desktop change that stays:** in short windows the Back room button is in the build column, beside a narrower Start wave, and not on the board. **Files:** `GameHUD.tsx`, `Shop.tsx`, `tests/tips-layout.test.ts`.
+
+**Checked:** Start wave and the Damage tab are at 047d377's heights at 760x480, 900x500 and 1000x560 (85 and 141 at 760x480), 8 px apart, also on Pixel 7, Galaxy S5, iPhone 15 and iPhone SE sideways; the row stays at the top when the column scrolls. Against 047d377 at 15 window sizes and ten screens each, only the side layout's four board screens (900x500, 760x480) differ. The Back room screen sometimes differs by about 43 px, but so does 047d377 against itself.
+
 ---
 
 ## For the phone bot and other harnesses

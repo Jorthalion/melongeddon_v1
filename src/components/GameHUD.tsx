@@ -316,12 +316,13 @@ export function BuildFooter({
       data-board-controls
       className={
         column
-          ? "flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto border-r border-line px-3 py-3"
+          ? `flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto border-r border-line px-3 ${backRoom ? "pb-3" : "py-3"}`
           : "flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-4 sm:py-3"
       }
     >
-      {/* Side column: Start wave (and the Back room) stay pinned at the top while the column scrolls. */}
-      <div className={column && backRoom ? "sticky top-0 z-10 -mt-3 flex shrink-0 items-stretch gap-2 bg-ink pt-3 phoneland:-order-2" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
+      {/* Side column: Start wave (and the Back room) stay pinned at the top while the column scrolls. The column's top
+          padding is in here: a sticky box stops short of its scroller's padding, so padding there pushed it onto the tabs. */}
+      <div className={column && backRoom ? "sticky top-0 z-10 flex shrink-0 items-stretch gap-2 bg-ink pt-3 phoneland:-order-2" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
       {phase === "combat" ? (
         <div className={`flex min-h-12 shrink-0 flex-col justify-center ${backRoom ? "min-w-0 flex-1" : ""}`}>
           <div className={`flex items-baseline justify-between gap-3 ${column ? "flex-wrap gap-y-0.5" : ""}`}>

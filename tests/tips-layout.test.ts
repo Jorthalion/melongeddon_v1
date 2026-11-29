@@ -36,7 +36,7 @@ test("phones: the back room button leaves the board for the build bar", () => {
   assert.match(game, /!wide && \(!\(narrow \|\| side\) \|\| hud\.workshop != null\) \? <BackRoomTab/);
   assert.match(game, /backRoom=\{narrow[^}]*<BackRoomTab[^>]*compact/);
   // A phone on its side too: the button heads the build column instead of covering the board's right edge.
-  assert.match(game, /backRoom=\{side[^}]*<BackRoomTab[^>]*compact/);
+  assert.match(game, /backRoom=\{side[^}]*<BackRoomTab[^>]*compact keyHint/);
 });
 
 test("Mynxi's lesson card sits above the board, never over it or the Coming up bar", () => {
@@ -86,4 +86,18 @@ test("a phone on its side: a waiting Dig find sits under Start wave, and the col
   assert.match(hud, /touch:flex phoneland:-order-1">/);
   assert.match(hud, /sideFinds \? "phoneland:-order-1"/);
   assert.match(hud, /if \(digUp && bar\.current[^\n]*scrollTop = 0/);
+});
+
+test("a touch laptop can pinch the board: the zoom button shows while zoomed, and every night starts unzoomed", () => {
+  const game = src("MelonGame.tsx");
+  assert.ok(game.includes("showPlace && !hud.menu && (coarse || zoomed) ?"));
+  assert.ok(game.includes("viewRef.current.zoom = z > 1.01 ? z : 1;"), "a zoom too small for the button must not stay on");
+  assert.match(game, /if \(phase !== "coldopen" && phase !== "select" && phase !== "poster"\) return;\n[^}]*viewRef\.current\.zoom = 1;\n\s*setZoomed\(false\);\n\s*\}, \[phase\]\);/);
+});
+
+test("side layout: the pinned Start wave row holds the column's top padding, so it can't sit on the tabs", () => {
+  const hud = src("GameHUD.tsx");
+  assert.ok(hud.includes('px-3 ${backRoom ? "pb-3" : "py-3"}'), "padding on the scroller pushes the sticky row down");
+  assert.match(hud, /"sticky top-0 z-10 flex [^"]*pt-3/);
+  assert.match(src("Shop.tsx"), /keyHint \? <kbd [^>]*>B<\/kbd>/);
 });

@@ -206,8 +206,10 @@ export function MelonGame() {
   // Touch on the board. A tap acts when the finger lifts, on the nearest tile it can use (api.snapTap), so a
   // thumb a little off a 20 px tile still lands. Two fingers pinch the board bigger; one finger pans it while zoomed.
   const setZoom = (zoom: number) => {
-    viewRef.current.zoom = Math.min(MAX_ZOOM, Math.max(1, zoom));
-    setZoomed(viewRef.current.zoom > 1.01);
+    const z = Math.min(MAX_ZOOM, Math.max(1, zoom));
+    // A hair over 1 is the whole board: no zoom is ever left on without the button to undo it.
+    viewRef.current.zoom = z > 1.01 ? z : 1;
+    setZoomed(z > 1.01);
   };
   const touchDown = (e: React.PointerEvent<HTMLCanvasElement>) => {
     e.currentTarget.setPointerCapture?.(e.pointerId);
@@ -397,6 +399,14 @@ export function MelonGame() {
   }, [api]);
 
   const phase = hud.phase;
+  // Every night (new, restarted or resumed) starts on one of these screens: it begins with the whole board in view.
+  useEffect(() => {
+    if (phase !== "coldopen" && phase !== "select" && phase !== "poster") return;
+    touches.current.clear();
+    gestureRef.current = null;
+    viewRef.current.zoom = 1;
+    setZoomed(false);
+  }, [phase]);
   const coarse = coarsePointer();
   /** How much bigger the tiles get when the board fills its box (the zoom button's step). */
   const fillGain = canvasBox.width > 0 && canvasBox.height > 0 ? fillZoom(canvasBox.width, canvasBox.height, api.world.w, api.world.h) : 1;
@@ -437,13 +447,14 @@ export function MelonGame() {
     </TipFit.Provider>
   );
 
-  // Touch: the zoom button sits at the end of the build bar's tab row, off the board.
-  const zoomButton = showPlace && !hud.menu && coarse ? (
+  // Touch: the zoom button sits at the end of the build bar's tab row, off the board. A touch laptop (its main
+  // pointer is the mouse) can pinch too, so it gets the button whenever the board is zoomed: the mouse's way back.
+  const zoomButton = showPlace && !hud.menu && (coarse || zoomed) ? (
           <button
             type="button"
             aria-label={zoomed ? "Show the whole board" : "Zoom the board in"}
             aria-pressed={zoomed}
-            className="grid size-11 shrink-0 place-items-center rounded-lg border border-line/70 text-parchment"
+            className="grid size-7 touch:size-11 shrink-0 place-items-center rounded-lg border border-line/70 text-parchment"
             onClick={() => {
               gesture();
               if (zoomed) setZoom(1);
@@ -485,7 +496,7 @@ export function MelonGame() {
             onGesture={gesture}
             column
             tools={zoomButton}
-            backRoom={side && !hud.menu && (phase === "prep" || phase === "combat") ? <BackRoomTab api={api} onGesture={gesture} compact /> : null}
+            backRoom={side && !hud.menu && (phase === "prep" || phase === "combat") ? <BackRoomTab api={api} onGesture={gesture} compact keyHint /> : null}
           />
         </aside>
       ) : null}
