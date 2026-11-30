@@ -671,7 +671,7 @@ export function describeStats(kind: TowerKind, read: { dmg: number; range: numbe
   if (kind === "underlings")
     return `DMG ${read.dmg} vials at the drowsiest fruit · a sleeper hit: +${Math.round((VAEL_VALUES.reportAmp - 1) * 100)}% from her towers for ${VAEL_VALUES.reportTime}s · ${tiles} · ${read.interval.toFixed(1)}s`;
   if (kind === "spire") return `No damage · Lights Out every ${VAEL_VALUES.lightsOutEvery}s: every drowsy fruit falls asleep`;
-  if (kind === "flask") return `No shot · puddle every ${read.interval.toFixed(1)}s from each tile · ${tiles} · spills to ${CANNON.flaskMaxTiles} tiles`;
+  if (kind === "flask") return `No shot · puddle every ${read.interval.toFixed(1)}s · ${tiles}`;
   if (kind === "desk") return `No shot · banks ${CANNON.deskBank} a wave · melons within ${tiles} eat it`;
   if (kind === "lectern") return `No shot · notes the fruit that got furthest; that kind is slower next wave · publishes after ${DOCTOR.publishAfter} waves`;
   if (kind === "study") return `No shot · each wave marks its best tower within ${tiles}: +${Math.round(DOCTOR.markDmg * 100)}% damage, +${Math.round(DOCTOR.markRange * 100)}% reach (${DOCTOR.maxMarks} at most)`;

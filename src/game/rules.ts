@@ -937,9 +937,9 @@ export const TOWERS: Record<TowerKind, { name: string; blurb: string; cost: numb
   },
   flask: {
     name: "Unstoppered",
-    blurb: "Vael's second. A tipped flask that drips a slow puddle from where it stands. After each wave it may spill onto a neighbouring floor tile (1 in 3, up to four tiles), and every stretch of carpet a spill can reach is wet for the rest of the night: fire there burns 40% weaker and shorter, and every other puddle lasts half again as long. Selling it doesn't dry the carpet. Sells for a flat 35.",
+    blurb: "Vaelithra's second, opened by two fully upgraded towers. A tipped flask that never shoots: it drips a slow puddle under the fruit from where it stands. In her puddles, drowsy fruit take a doze hit every second, and a fruit that falls asleep sleeps half again as long. Sells for a flat 35.",
     cost: 110,
-    role: "Spill",
+    role: "Drip",
   },
   underlings: {
     name: "The Underlings",
@@ -1268,13 +1268,8 @@ export const CANNON = {
   compostSeeds: 15,
   /** Reserve Desk: seeds banked per wave survived, and how close a melon must come to eat the bank (px). */
   deskBank: 8,
-  /** Unstoppered: chance to spill onto one more tile after each wave, the most tiles it can cover, and its flat sell price. */
-  flaskSpillChance: 1 / 3,
-  flaskMaxTiles: 4,
+  /** Unstoppered: its flat sell price. */
   flaskRefund: 35,
-  /** Unstoppered wet carpet: fire damage and duration there (×), and how much longer other puddles last (×). */
-  wetFire: 0.6,
-  wetPuddle: 1.5,
   /** Vaelithra pays this much more for the first tower of each kind she places in a night. */
   vaelFirstPremium: 20,
   /** The Copycat: the "one step harder" each copy gets. Melon reach (px), mortar splash (px), still puddle
@@ -1478,7 +1473,7 @@ function baseReadout(hero: HeroId | null, kind: TowerKind, mods: ModId[], upgrad
   // The Post (pamphlet) hits each fruit on its straight for a share of the plain cannon base (14, Heavy Caliber 22), and has no reach circle.
   // It stays on the base, not the melon cannon's own boost, so its tuned hit didn't move when melons got stronger.
   if (kind === "pamphlet") return { dmg: Math.round((14 + (upgradesOwned.includes("caliber") ? PICKS.caliberDmg : 0)) * CANNON.pamphletHit), range: 0, interval: 0 };
-  // The Unstoppered drips like a Still from its own tile (its spills wet the carpet instead).
+  // The Unstoppered drips like a Still from its own tile.
   if (kind === "flask") return baseReadout(hero, "still", mods, upgradesOwned);
   // The Copycat itself does nothing; the copy it makes uses the copied kind's numbers.
   if (kind === "copycat") return { dmg: 0, range: 0, interval: 0 };
@@ -1815,7 +1810,7 @@ export function fittingsFor(kind: TowerKind): ModDef[] {
 /** Share of spent seeds returned when a tower is sold. */
 export const SELL_PERCENT = 70;
 
-/** What selling a tower returns: 70% of what it cost to build. The Unstoppered is a flat 35, however far it spilled. */
+/** What selling a tower returns: 70% of what it cost to build. The Unstoppered is a flat 35. */
 export function refundFor(kind: TowerKind, paid: number) {
   if (kind === "flask") return CANNON.flaskRefund;
   return sellValue(paid);
@@ -4445,7 +4440,7 @@ export const COMBO = {
   spreadEvery: 1,
   spreadRadius: 40,
   spreadTime: 2,
-  /** Damp guards, damp rooms and wet carpet: spread rate ×. Husks catch it more easily: preferred, and twice as likely. */
+  /** Damp guards and damp rooms: spread rate ×. Husks catch it more easily: preferred, and twice as likely. */
   dampSpread: 0.5,
   // ── Explosions.
   /** A splash in a puddle grows it ×, once. */

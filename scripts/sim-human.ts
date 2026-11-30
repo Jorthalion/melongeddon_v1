@@ -58,7 +58,7 @@ export type Place =
   | "drop" // reaches a paratrooper landing
   | "door" // the free tile nearest the door (Mynxi's Desk)
   | "useless" // the tile worst for shooting (the Lectern helps nobody)
-  | "flask" // carpet, few free neighbours to spill onto, no Fire cannon beside it
+  | "flask" // carpet, few free neighbours, no Fire cannon beside it
   | "kit" // the old bots' own spot finder (Copycat, Post, Quackmission)
   | "pump"; // the Flooded Basement: where a Sump Pump keeps the most towers dry
 
@@ -532,7 +532,7 @@ export function makeHuman(kit: HumanKit) {
     return offer.find((id) => ks.some((k) => CANNON_UPGRADES[k] === id)) ?? offer.find((id) => ks.some((k) => upgradeAffects(id, k))) ?? null;
   };
 
-  /** The next cannon in the cycle (Vael, planning a Flask, keeps Fire off the wet carpet); the abuse bot's pick instead. */
+  /** The next cannon in the cycle (Vael, planning a Flask, takes no Fire cannon: fire wakes her sleepers); the abuse bot's pick instead. */
   const coreWant = (skip: Set<TowerKind>): Want | null => {
     if (abuser) return abuseWant(skip);
     for (let i = 0; i < CORE.length; i++) {

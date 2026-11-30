@@ -67,14 +67,13 @@ His third keeper tower and the second foot. Match the **Foot of the Law** art (`
 | `sig-honey.png` | A **giant bare human foot**, realistic and slightly veiny, wearing a flared **emerald-green velvet cuff** embroidered in gold with a **scales-of-justice emblem**, its heel dipped into a big round **earthenware honey pot** with a carved wooden honey dipper resting on the rim. **Thick golden honey drips** off the heel and toes and runs down the side of the pot. The pot sits on a small round **walnut pedestal** with a brass band, a couple of fat bees buzzing near the toes, a little honeycomb on the pedestal. Comic and absurd, but dignified, like a courtroom monument. 3/4 top-down view, transparent background. |
 | `honey-print.png` | A single **bare-foot footprint made of glossy golden honey**, seen from **directly above**, toes pointing **right**: a rounded heel, the arch narrower, five toe prints, thick sticky drips and a few tiny bubbles, a warm highlight on the honey. Only the footprint, lying flat. Transparent background, no shadow, 512 × 512. |
 
-#### Unstoppered, Vaelithra's (done: `public/sprites/sig-flask.webp` and `spill-flask.webp`)
+#### Unstoppered, Vaelithra's (done: `public/sprites/sig-flask.webp`)
 
-Both in the game; the code-drawn flask and puddle are only fallbacks while they load. The first is the tower on its own tile; the second is laid on each extra tile it spills onto, so it must read as **flat on the floor** and tile neatly beside the first.
+In the game; the code-drawn flask is only a fallback while it loads.
 
 | File name | Prompt (after the style line) |
 |---|---|
 | `sig-flask.png` | A large **round-bottomed alchemist's glass flask lying tipped over on its side**, its **cork stopper popped out** and lying beside it, glowing **emerald-green potion** pouring from the long neck into a spreading puddle on a small patch of dark wood floor. Brass collar on the neck, a crimson cord and a small parchment label tied around it (no readable text), faint green vapour curling up, a couple of bubbles in the glass. Elegant potion-maker's glassware, a little mischievous. 3/4 top-down view, transparent background. |
-| `spill-flask.png` | A **flat puddle of glowing emerald-green potion** seen from above at the same 3/4 angle, irregular rounded edges, a few small **broken glass shards** and bubbles in it, a soft green glow on its surface. Only the puddle, lying flat, filling most of a square tile. No flask, no wood, no shadow. Transparent background. |
 
 #### The Mimic, Ooze Clues' (done: `public/sprites/sig-copycat.webp`)
 

@@ -23,7 +23,7 @@ A board can now list `floors`: straight runs of carpet tiles marked as `belt`, `
   - Belts: dark rubber with amber chevrons that scroll the carpet's way.
   - Stairs: treads with an arrow, blue going up (slow), orange coming down (fast).
   - Beds: soil with swaying shoots and a soft green pulse; healing fruit puff green sparks.
-- **Everything else is unchanged:** Pamphlet straights, the Copycat, wet carpet and the Driver all work as before.
+- **Everything else is unchanged:** Pamphlet straights, the Copycat and the Driver all work as before.
 
 ## The maps
 

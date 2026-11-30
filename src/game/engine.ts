@@ -378,8 +378,6 @@ interface Tower {
   copied?: boolean;
   /** Pipe Organ: chords played (every third is a crescendo). */
   chord?: number;
-  /** Unstoppered: the extra tiles it has spilled onto, each dripping on its own timer. */
-  spill?: Array<{ c: number; r: number; x: number; y: number; cd: number }>;
   /** Seeds spent on this tower (build + shop mods). Sell refunds a share of it. */
   paid: number;
   /** Waves cleared when it was built (the History Lectern publishes and the Dig digs by the waves since). */
@@ -1010,8 +1008,6 @@ export interface World {
   writing: { x: number; y: number; life: number }[];
   rings: Ring[];
   stomps: Stomp[];
-  /** Carpet cells the Unstoppered's spills have soaked ("c,r"), for the rest of the night. */
-  wet: Set<string>;
   flyers: Flyer[];
   stains: Stain[];
   /** Drawing only: status trails and combo marks on the carpet (capped at STATUS_LOOK.maxMarks, cleared with the wave). */
@@ -1425,7 +1421,6 @@ export function createWorld(
     writing: [],
     rings: [],
     stomps: [],
-    wet: new Set<string>(),
     flyers: [],
     stains: [],
     marks: [],
@@ -1896,10 +1891,10 @@ export function createWorld(
 
   const cellCenter = (c: number, r: number) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 });
 
-  /** The tower on a tile: its own tile, or one an Unstoppered has spilled onto. */
+  /** The tower on a tile. */
   const towerAt = (c: number, r: number) =>
     world.towers.find(
-      (t) => (t.c === c && t.r === r) || (t.great != null && t.great.c === c && t.great.r === r) || (t.spill?.some((s) => s.c === c && s.r === r) ?? false),
+      (t) => (t.c === c && t.r === r) || (t.great != null && t.great.c === c && t.great.r === r),
     );
   const occupied = (c: number, r: number) => towerAt(c, r) != null;
 
@@ -1955,80 +1950,27 @@ export function createWorld(
     };
   };
   /**
-   * Unstoppered: every tile it covers drips like a Still, on its own timer. Each tile picks the
-   * fruit farthest along in its reach, preferring one not already standing in a puddle.
+   * Unstoppered: drips like a Still under the fruit farthest along in its reach, preferring one not
+   * already standing in a puddle. The puddle is one of her own (Deep sleep and Fumes work in it).
    */
-  const dripFlask = (tower: Tower, dt: number) => {
+  const dripFlask = (tower: Tower) => {
+    if (tower.cd > 0) return;
     const stats = statsFor(tower);
-    const spread = hasMod(tower, "spread");
-    const cling = hasMod(tower, "cling");
-    // It drips from its own tile only: its spills wet the carpet instead of dripping (see spillFlask).
-    void dt;
-    const tiles: Array<{ x: number; y: number; cd: number; set: (cd: number) => void }> = [
-      { x: tower.x, y: tower.y, cd: tower.cd, set: (cd) => (tower.cd = cd) },
-    ];
-    for (const tile of tiles) {
-      if (tile.cd > 0) continue;
-      let best: Enemy | null = null;
-      let bestScore = -Infinity;
-      for (const e of world.enemies) {
-        if (e.hp <= 0 || Math.hypot(e.x - tile.x, e.y - tile.y) > stats.range) continue;
-        const wet = world.pools.some((p) => !p.hot && Math.hypot(e.x - p.x, e.y - p.y) < p.r);
-        const score = progScore(e) - (wet ? 1e6 : 0);
-        if (score > bestScore) {
-          bestScore = score;
-          best = e;
-        }
+    let best: Enemy | null = null;
+    let bestScore = -Infinity;
+    for (const e of world.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - tower.x, e.y - tower.y) > stats.range) continue;
+      const puddled = world.pools.some((p) => !p.hot && Math.hypot(e.x - p.x, e.y - p.y) < p.r);
+      const score = progScore(e) - (puddled ? 1e6 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = e;
       }
-      if (!best) continue;
-      tile.set(stats.interval);
-      addPool(best.x, best.y, spread, cling);
-      world.pools[world.pools.length - 1].vael = true;
     }
-  };
-
-  /**
-   * Unstoppered: after a wave, maybe spill onto a neighbouring floor tile (toward carpet it hasn't
-   * soaked yet). Every carpet cell the new tile can reach is wet for the rest of the night.
-   */
-  const spillFlask = (tower: Tower): boolean => {
-    const covered = [{ c: tower.c, r: tower.r }, ...(tower.spill ?? [])];
-    if (covered.length >= CANNON.flaskMaxTiles || Math.random() >= CANNON.flaskSpillChance) return false;
-    const range = statsFor(tower).range;
-    const reach = (c: number, r: number) => {
-      const p = cellCenter(c, r);
-      const out: string[] = [];
-      for (const key of world.pathCells) {
-        const [pc, pr] = key.split(",").map(Number);
-        const q = cellCenter(pc, pr);
-        if (Math.hypot(q.x - p.x, q.y - p.y) <= range) out.push(key);
-      }
-      return out;
-    };
-    const have = new Set(covered.flatMap((t) => reach(t.c, t.r)));
-    const options: Array<{ c: number; r: number; fresh: number }> = [];
-    for (const t of covered)
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const c = t.c + dc;
-        const r = t.r + dr;
-        const key = `${c},${r}`;
-        if (!inMap(c, r) || world.pathCells.has(key) || world.vergeCells.has(key) || world.shelfCells.has(key) || occupied(c, r)) continue;
-        if (options.some((o) => o.c === c && o.r === r)) continue;
-        const cells = reach(c, r);
-        if (!cells.length) continue; // a tile that can't reach the carpet would be wasted
-        options.push({ c, r, fresh: cells.filter((k) => !have.has(k)).length });
-      }
-    if (!options.length) return false;
-    // Spill toward new carpet when it can; otherwise anywhere that still reaches it.
-    const most = Math.max(...options.map((o) => o.fresh));
-    const best = options.filter((o) => o.fresh === most);
-    const pick = best[Math.floor(Math.random() * best.length)];
-    const p = cellCenter(pick.c, pick.r);
-    (tower.spill ??= []).push({ c: pick.c, r: pick.r, x: p.x, y: p.y, cd: 0.4 });
-    for (const key of reach(pick.c, pick.r)) world.wet.add(key);
-    float(p.x, p.y - 20, "spill!", "#9fd27a");
-    world.rings.push({ x: p.x, y: p.y, r: 26, life: 0.6, max: 0.6, color: "120,180,90" });
-    return true;
+    if (!best) return;
+    tower.cd = stats.interval;
+    addPool(best.x, best.y, hasMod(tower, "spread"), hasMod(tower, "cling"));
+    world.pools[world.pools.length - 1].vael = true;
   };
 
   /** The Copycat's copy of `source`'s fittings: step kinds also get the hidden step. */
@@ -3507,7 +3449,6 @@ export function createWorld(
   const resetRunState = () => {
     resetRunLog();
     lastMode = {};
-    world.wet = new Set();
     lecture = null;
     lectureNow = null;
     archive.clear();
@@ -3717,8 +3658,6 @@ export function createWorld(
     }
   };
 
-  /** Is (x, y) on carpet the Unstoppered has soaked? */
-  const wetAt = (x: number, y: number) => world.wet.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
   const addPool = (x: number, y: number, wide = false, cling = false, extra = 0) => {
     const sticky = has("sticky");
     const vial = has("vial") || has("distill");
@@ -3727,7 +3666,6 @@ export function createWorld(
     if (wide) r += 16;
     r += extra;
     if (cling) life += 1.2;
-    if (wetAt(x, y)) life *= CANNON.wetPuddle;
     if (world.heights.size && floodedAt(x, y)) r *= BASEMENT.puddleWide;
     world.pools.push({ x, y, r, life, max: life, hot: false, burn: 0, owner: credit ?? undefined });
   };
@@ -3740,10 +3678,6 @@ export function createWorld(
         world.rings.push({ x, y, r: 18, life: 0.4, max: 0.4, color: "220,225,230" });
         return;
       }
-    }
-    if (wetAt(x, y)) {
-      life *= CANNON.wetFire;
-      burn *= CANNON.wetFire;
     }
     world.pools.push({ x, y, r: 34, life, max: life, hot: true, burn, owner: credit ?? undefined });
   };
@@ -4269,7 +4203,7 @@ export function createWorld(
     // Wildfire: burning and slowed (not frozen), it passes the fire to one neighbour a second.
     const burning = Boolean(fire) || (e.burnT ?? 0) > 0;
     if (burning && e.hp > 0 && e.slow > 0 && e.slow < COMBO.wildfireSpeed) {
-      const damp = e.guard === "damp" || world.hud.map === "overflow" || BOARDS[world.hud.map].damp || wetAt(e.x, e.y);
+      const damp = e.guard === "damp" || world.hud.map === "overflow" || BOARDS[world.hud.map].damp;
       const rate = (fitted("fire", "wildfire") ? 2 : 1) * (damp ? COMBO.dampSpread : 1);
       e.wildAcc = (e.wildAcc ?? 0) + (dt / COMBO.spreadEvery) * rate;
       if (e.wildAcc >= 1) {
@@ -4660,7 +4594,7 @@ export function createWorld(
     }
     if (shot.element === "potion") {
       // Puddle upgrades (Alchemy) reach the cauldron: Sticky spreads it, Vial and Distilled make it bite.
-      const life = CANNON.cauldronLife * (has("sticky") ? PICKS.stickyLife : 1) * fx.poolLife * (wetAt(e.x, e.y) ? CANNON.wetPuddle : 1);
+      const life = CANNON.cauldronLife * (has("sticky") ? PICKS.stickyLife : 1) * fx.poolLife;
       world.pools.push({
         x: e.x,
         y: e.y,
@@ -4706,7 +4640,7 @@ export function createWorld(
       e.honeyed = Math.max(e.honeyed ?? 0, shot.cover);
     }
     if (shot.lock) {
-      const life = CANNON.quackLockLife * (wetAt(e.x, e.y) ? CANNON.wetPuddle : 1);
+      const life = CANNON.quackLockLife;
       world.pools.push({ x: e.x, y: e.y, r: CANNON.quackLockRadius, life, max: life, hot: false, burn: 0, owner: shot.owner, crater: true });
     }
     if (shot.owner != null && fx.confidence > 0 && popsBefore != null && tallyFor(shot.owner).pops > popsBefore) {
@@ -4986,9 +4920,6 @@ export function createWorld(
       }
     }
     reached.clear();
-    // The Unstoppered's spill line rides after whatever the wave-end message is, so it isn't lost.
-    let spilled = false;
-    for (const flask of world.towers) if (flask.kind === "flask" && spillFlask(flask)) spilled = true;
     for (const desk of world.towers) {
       if (desk.kind !== "desk" || desk.idle || soaked(desk)) continue;
       desk.bank = (desk.bank ?? 0) + CANNON.deskBank;
@@ -5083,7 +5014,6 @@ export function createWorld(
       world.hud.waveName = upcoming.name;
       world.hud.log = `Wave ${cleared} cleared.`;
     }
-    if (spilled) world.hud.log = `${world.hud.log} Vaelithra: “That was not in the notes.”`;
     if (world.hud.plugged) world.hud.log = `${world.hud.log} A Drain Gourd's plugged the drain.`;
     if (lectureLine) world.hud.log = `${world.hud.log} ${lectureLine}`;
     if (studyLine) world.hud.log = `${world.hud.log} ${studyLine}`;
@@ -5528,7 +5458,7 @@ export function createWorld(
         continue;
       }
       if (tower.kind === "flask") {
-        dripFlask(tower, dt);
+        dripFlask(tower);
         continue;
       }
       if (tower.kind === "spire") {
