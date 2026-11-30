@@ -200,7 +200,7 @@ Build cannons on the open **floor** beside the carpet: never on the carpet itsel
 2. **Setup (New night)** has two pages.
    - **Who holds the stacks?** Eight faces (keys `1`–`8`). Tap one to see that keeper's one line (the thing you'll feel on wave one) and every tower only they can build, with its cost (the signature first; locked ones show a padlock and the Grand Catalogue room that opens them). Keepers whose room isn't restored yet are dimmed with a padlock and "Unlock: <Room>"; tapping one opens the Grand Catalogue at that room. Under the faces, **N fragments, Grand Catalogue** opens the Catalogue right there. The **Lv** badge is their level (see [Keepers](#keepers)). Press **Next: the night** (`Enter`).
    - **The night**, with your keeper's face in the corner (tap it, or press `Esc`, to change keeper):
-     - **Night**: Midnight (night one), The Overflow (night two), The Siege (night three; open once you've won the Overflow) or Endless.
+     - **Night**: Midnight (night one), The Overflow (night two), The Siege (night three; open once you've won the Overflow), Endless or Acquisitions (draft your towers as you go).
      - **Room**: the map. More unlock as you play. On the Overflow, you choose **late slips** instead (see [Late slips](#late-slips)). The Siege is always in the Courtyard.
      - **Difficulty**: Story, Normal, Melongeddon or Overdue.
      - **Bookmark**: one small perk you've earned (see [Bookmarks](#bookmarks)).
@@ -806,6 +806,14 @@ The Matriarch and General Mittens each pay **+2 stacks** when they fall, like Ka
 ### Endless
 
 No last wave. Waves keep coming and keep getting tougher, Karl arrives every fifth wave, and you get an upgrade pick after waves 1, 2, 4 and 6, then every third wave. Your best Endless wave is saved separately.
+
+### Acquisitions
+
+A separate mode: pick **Acquisitions** as the Night on Setup. It's Midnight's 21 waves in any open room, without the story. You start with only the **Melon cannon** and your keeper's **signature tower**; every other build card says **Draft** and can't be placed yet.
+
+After each of the first 20 waves you take one card from a **draft**: two new towers and one upgrade. A tower you draft is yours for the rest of the night. Unlocks still count: trick cannons need your keeper's level, heavy cannons turn up once the Heavy tab would open, Vaelithra's later towers once she has fully upgraded enough towers, and the Sump Pump only in the Flooded Basement. The back room only sells upgrades for towers in your lineup. When no tower is left to draft, the draft is three upgrades.
+
+Dr. Samodovol still gets the **Doctor's pick**, and the Legal Elf's **Prompt Drop** comes after the draft. A win counts like any other won story night.
 
 ## Rooms (maps)
 

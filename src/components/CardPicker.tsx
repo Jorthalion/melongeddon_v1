@@ -2,6 +2,9 @@ import {
   CANNON_UPGRADES,
   UPGRADE_KIND,
   KEEPER_NAMES,
+  TOWERS,
+  TOWER_TYPE,
+  TYPE_INFO,
   UPGRADE_SCOPE,
   UNHINGED,
   isKeeperUpgrade,
@@ -48,7 +51,7 @@ export function CardOverlay({
         {hudPhase === "upgrade" ? (
           <>
             <div className="flex items-baseline justify-between gap-3">
-              <h2 id="card-title" className="font-display text-2xl font-semibold phoneland:text-xl">Between the waves</h2>
+              <h2 id="card-title" className="font-display text-2xl font-semibold phoneland:text-xl">{hud.night === "draft" ? "Acquisitions" : "Between the waves"}</h2>
               {/* Check what's already checked out before choosing (C). */}
               <button
                 type="button"
@@ -65,6 +68,10 @@ export function CardOverlay({
             <p className="mt-1 text-sm text-muted">
               {hud.offer.some((u) => UNHINGED.includes(u.id as UpgradeId))
                 ? "Prompt Drop: an extra pick. One card is unhinged. Read the fine print."
+                : hud.night === "draft"
+                ? hud.draftOffer.length
+                  ? `A new tower for the lineup, or an upgrade. ${hud.drafted.length} tower${hud.drafted.length === 1 ? "" : "s"} so far.`
+                  : "Every tower you can draft is in the lineup. Upgrades only from here."
                 : lastShelf(hud) && hud.night === "midnight"
                 ? "The last shelf. The fruit after this is not just thicker."
                 : lastShelf(hud) && hud.night === "overflow"
@@ -81,6 +88,36 @@ export function CardOverlay({
             </p>
             {/* A phone on its side: the choices side by side, so none is cut off below the fold. */}
             <div className="mt-4 flex flex-col gap-2 phoneland:mt-2 phoneland:grid phoneland:grid-cols-3">
+              {/* Acquisitions: tower cards first. Taking one adds it to the lineup for the rest of the run. */}
+              {hud.draftOffer.map((kind, i) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className="relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-[#6fa8c6] bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a]"
+                  onClick={() => {
+                    onGesture();
+                    tone(420, 0.09, "triangle", 0.04);
+                    api.draftTower(kind);
+                  }}
+                >
+                  <span className="shrink-0 phoneland:hidden">
+                    <TowerIcon kind={kind} className="size-10" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="font-semibold">{TOWERS[kind].name}</span>
+                      <span className="text-xs font-semibold text-[#8fc3dd]">New tower</span>
+                      <span className="rounded-full border border-line/70 px-1.5 text-[0.6875rem] leading-4 text-muted">
+                        {TOWERS[kind].role} · {TYPE_INFO[TOWER_TYPE[kind]].name} · {TOWERS[kind].cost === 0 ? "Free" : `${TOWERS[kind].cost} seeds`}
+                      </span>
+                    </span>
+                    <span className="mt-1 block text-sm text-muted">{TOWERS[kind].blurb}</span>
+                  </span>
+                  <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
+                    {i + 1}
+                  </kbd>
+                </button>
+              ))}
               {hud.offer.map((u, i) => {
                 const id = u.id as UpgradeId;
                 const own = isKeeperUpgrade(hud.hero, id);
@@ -110,7 +147,7 @@ export function CardOverlay({
                     </span>
                     {/* The hotkey: a keycap in the corner, so it doesn't read as a step number. */}
                     <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
-                      {i + 1}
+                      {i + 1 + hud.draftOffer.length}
                     </kbd>
                     {/* Dr. Samodovol's extra book: a real upgrade from further along the shelves, marked as his. */}
                     {/* The Legal Elf's Prompt Drop: a joke with teeth. */}

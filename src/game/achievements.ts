@@ -183,7 +183,7 @@ export interface Ledger {
 
 /** The nights with a last wave. */
 export type StoryNight = Exclude<NightId, "endless">;
-export const STORY_NIGHTS: StoryNight[] = ["midnight", "overflow", "siege"];
+export const STORY_NIGHTS: StoryNight[] = ["midnight", "overflow", "siege", "draft"];
 
 export function emptyLedger(): Ledger {
   return {

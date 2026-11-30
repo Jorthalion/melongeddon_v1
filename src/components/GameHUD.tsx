@@ -91,7 +91,7 @@ export function GameHeader({
                 : hud.hero
                   ? <span className={hud.golden > 0 ? "font-semibold text-[#ffd65a] [text-shadow:0_0_8px_rgba(255,214,90,0.8)]" : ""}>{KEEPER_NAMES[hud.hero].name}</span>
                   : "Midnight Library"}
-            {inRun ? ` · ${BOARDS[hud.map].name}${hud.night === "endless" ? " · Endless" : ""}` : ""}
+            {inRun ? ` · ${BOARDS[hud.map].name}${hud.night === "endless" ? " · Endless" : hud.night === "draft" ? " · Acquisitions" : ""}` : ""}
           </p>
         </div>
         {hud.dev ? (
@@ -420,7 +420,9 @@ export function BuildFooter({
             // Vaelithra's ladder: her later towers open tonight as she fully upgrades towers.
             const step = hud.hero === "vael" ? VAEL_LADDER.indexOf(id) : -1;
             const vaelWait = step >= 0 && step >= hud.vaelOpen;
-            const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait;
+            // Acquisitions: only the towers drafted into the lineup can be built.
+            const undrafted = hud.night === "draft" && !hud.drafted.includes(id);
+            const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait || undrafted;
             // The numbers it will really have once built: fittings, perks, the room (api.previewStats).
             const read = api.previewStats(id);
             return (
@@ -429,7 +431,9 @@ export function BuildFooter({
                 type="button"
                 aria-pressed={on}
                 title={
-                  goal
+                  undrafted
+                    ? `${TOWERS[id].name}: not in your lineup. Draft it between waves. ${TOWERS[id].blurb}`
+                    : goal
                     ? `${TOWERS[id].name}: locked. ${goal} ${TOWERS[id].blurb}`
                     : vaelWait
                     ? `${vaelLockLine(id, hud.fullyUpgraded)} ${TOWERS[id].blurb}`
@@ -460,7 +464,7 @@ export function BuildFooter({
                 <span className={`block truncate leading-tight font-semibold ${column ? "text-sm" : "mt-0.5 text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}>{column ? TOWERS[id].name : SHORT_NAME[id]}</span>
                 <span className={`block truncate leading-tight text-parchment ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}><CardStat kind={id} read={read} /></span>
                 <span className={`block truncate leading-tight text-muted ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs"}`}>
-                  {goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost}
+                  {undrafted ? "Draft" : goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost}
                   <span className="hidden sm:inline"> · {TOWERS[id].role}</span>
                 </span>
                 </span>
