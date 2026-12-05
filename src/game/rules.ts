@@ -1443,15 +1443,22 @@ export const CANNON = {
  */
 export const TRICK_LEVEL: Partial<Record<TowerKind, number>> = { boomerang: 2, orrery: 3, plane: 5, quill: 7, globe: 9 };
 
+/** Mynxi's first tower of the night costs at most this. */
+export const MYNXI_FIRST_COST = 40;
+
 /**
- * What the next tower of `kind` costs. Mynxi's first build of the night is 40. Vaelithra pays
- * `CANNON.vaelFirstPremium` more for the first of each kind she places tonight (`builtKinds` lists
- * the kinds already placed this night; selling one doesn't take it off the list).
+ * What the next tower of `kind` costs (before the Bulk Order bookmark). `builtKinds` lists the kinds
+ * already placed this night; selling one doesn't take it off the list. `sigLess` is what the keeper's
+ * perks take off their own tower (Mynxi's Reserved Shelf). Vaelithra pays `CANNON.vaelFirstPremium` more
+ * for the first of each kind she places tonight. Mynxi's first tower of the night, of any kind, costs
+ * `MYNXI_FIRST_COST` (or its own price, if that is lower): once a night, so selling it and building again
+ * costs the full price. (`_placed`, the towers on the board, is no longer used.)
  */
-export function buildCost(hero: HeroId | null, placed: number, kind: TowerKind, builtKinds: readonly TowerKind[] = []) {
-  if (hero === "mynxi" && placed === 0) return 40;
-  if (hero === "vael" && !builtKinds.includes(kind)) return TOWERS[kind].cost + CANNON.vaelFirstPremium;
-  return TOWERS[kind].cost;
+export function buildCost(hero: HeroId | null, _placed: number, kind: TowerKind, builtKinds: readonly TowerKind[] = [], sigLess = 0) {
+  const list = hero === "vael" && !builtKinds.includes(kind) ? TOWERS[kind].cost + CANNON.vaelFirstPremium : TOWERS[kind].cost;
+  const own = Math.max(0, list - sigLess);
+  if (hero === "mynxi" && builtKinds.length === 0) return Math.min(MYNXI_FIRST_COST, own);
+  return own;
 }
 
 export function towerReadout(hero: HeroId | null, kind: TowerKind, mods: ModId[], upgradesOwned: UpgradeId[]): { dmg: number; range: number; interval: number } {

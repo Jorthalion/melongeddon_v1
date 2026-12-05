@@ -126,7 +126,7 @@ export function PerkPicker({ api, onGesture }: { api: ReturnType<typeof createWo
       <p className="mt-1.5 text-xs text-muted">
         {level >= MAX_LEVEL
           ? "Top level. Swap perks before any night."
-          : "Keepers earn XP for every wave they clear, more on harder difficulties and for a win."}
+          : "Keepers earn XP for every wave they clear (later waves pay more), more on harder difficulties and for a win."}
       </p>
     </div>
   );

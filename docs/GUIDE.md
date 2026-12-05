@@ -301,7 +301,7 @@ Perks that name a keeper's signature tower ("The Scales take 18%") don't affect 
 
 | Keeper | Starts with | Perk | Signature tower |
 |---|---|---|---|
-| **Mynxi**, Head librarian | 12 stacks, 150 seeds | Her first cannon costs 40; her cannons reach farther | **Card Catalogue** (90): long reach; every shot chains into two more fruit. Also **Reserve Desk** (30): see below |
+| **Mynxi**, Head librarian | 12 stacks, 150 seeds | Her first tower of the night costs 40, whatever it is (only the first: sell it and build again, and that costs the full price); her cannons reach farther | **Card Catalogue** (90): long reach; every shot chains into two more fruit. Also **Reserve Desk** (30): see below |
 | **Vaelithra**, Potions division | 11 stacks, 120 seeds | Her shots make fruit **drowsy** (see [Slows](#slows-ice-drowsy-daze-and-puddles)). **New kinds cost more, the back room costs less:** the first tower of each kind she places in a night costs 20 seeds more (the second is the normal price, and selling the first doesn't bring the extra back), and her back-room upgrades cost 25, then 15 more per upgrade that kind has | **R&D Cauldron** (85, so 105 the first time): a potion puddle that slows and poisons. Also **Unstoppered** (110, so 130 the first time): see below |
 | **Sir Michael**, Dragon Knight | 11 stacks, 145 seeds, no cannon | Ordinary shots, and he builds big. On the intro, with the board in view, he chooses his **armour** for the night: **Azure Plate** (+3 stacks, 10 fewer seeds), **Dragonscale Mail** (his Hoard starts with 60 and saves 25%, but 2 fewer stacks), **Emberforged Armour** (from level 3: Great towers and the Roost hit 20% harder and leave blue fire, but merging costs 25% more) or **Wyrmrider Harness** (from level 5: the Roost starts as a Whelp, but In the Zone stops at +10%). **The Dragon's Hoard**: a fifth of every seed he spends on ordinary towers and the back room is saved, and pays first for his big things. **Great towers**: tap a tower with another of the same kind right beside it and press **Make Great**: they merge into one Great tower across both tiles, with two and a half times the damage and a quarter more reach. **In the Zone**: every wave he clears without losing a stack, his Great towers, Gate and Roost hit 5% harder, up to 20%. Losing a stack resets it | **Dragonfire Trebuchet** (110): a huge, slow splash that knocks non-boss fruit back one tile (more with Heavier Pumpkins). Also **The Dragon Gate** (300, the Hoard pays first): a gatehouse with a dragon's-head arch, built right beside the carpet. Every few seconds it slams a portcullis on the carpet next to it: nothing gets past for 3 seconds (Karl for 1; husks too), and its crossbows shoot everything held there. And **The Dragon's Roost** (200, the Hoard pays first): a nest with an egg that grows with every wave it stands through: a **Whelp** after 2 (short blue breath), a **Drake** after 5 (a longer burst), and a **Great Dragon** after 9 that strikes the biggest crowd anywhere on the board for 500, shoves everything but Karl back a tile and sets the carpet burning. Between waves, **Feed** it (50) once to grow it a wave faster |
 | **Legal Elf**, Legal advisor | 12 stacks, 150 seeds | **Objection!** once a wave: what's on the last three tiles before the door is thrown back and made sticky (see below). His towers work as a court case, and his feet earn seeds | **Scales of Justice** (95): hits the heaviest fruit in reach for a share of its health; kills pay a fee; more from a fruit that's stopped or sticky, and double the fee. Also **Foot of the Law** (85): a giant foot stamps the busiest stretch of carpet in reach every few seconds, for a little damage and a short stop on everything under it, husks included; a sticky fruit stays stopped twice as long; each fruit it stomps pays 1 seed (3 a stomp at most). And **Honeyed Heel** (75): sticky footprints; anything sticky takes 25% more damage, husks included |
@@ -318,18 +318,18 @@ For trying everything without earning it first. Open **Settings** (on the title 
 - a blue **DEV** badge next to the game's name;
 - a **Dev: +500 seeds** button in the pause menu during a night.
 
-Nothing you do in developer mode counts: wins, best waves, lifetime stats and keeper XP are not saved. Press **Developer mode** again to switch it off; the game reloads with your real progress exactly as it was. Your last setup is kept, so if it uses a map you haven't unlocked yet, the game falls back to the Stacks and says so.
+Nothing you do in developer mode counts: wins, best waves, lifetime stats and keeper XP are not saved. Press **Developer mode** again to switch it off; the game reloads with your real progress exactly as it was. A night played in developer mode stays a developer night: on a phone, its **Resume** button only comes back with developer mode on. Your last setup is kept, so if it uses a map you haven't unlocked yet, the game falls back to the Stacks and says so.
 
 ## Keeper levels and perks
 
 Every keeper has their own level, from 1 to 10, saved between runs. A keeper earns XP only when you play them:
 
-- **10 XP for every wave cleared**, in any night, including Endless.
+- **XP for every wave cleared**, in any night, including Endless. Later waves pay more: on Normal, Midnight's wave 1 pays 1 XP and its wave 21 pays 19, so the 21 waves add up to 210 (10 a wave on average). The Overflow and the Siege (15 waves) go from 1 to 19 too, 150 in all. In Endless each wave pays what the same wave of Midnight does, and every wave after the 21st pays 19.
 - **+50 XP for winning** Midnight or the Overflow.
 - Difficulty scales both: Story ×0.5, Normal ×1, Melongeddon ×1.5, Overdue ×2.
 - On the Overflow, [late slips](#late-slips) add more on top.
 
-A Normal win is worth 200 XP. Level 2 takes 100 XP, and each level after costs 30 more than the last, so level 10 (1,980 XP in total) takes roughly 10–20 nights. The end-of-night card shows the XP you earned and your progress.
+A Normal Midnight win is worth 260 XP (210 for the waves, 50 for the win). Level 2 takes 100 XP, and each level after costs 30 more than the last, so level 10 (1,980 XP in total) takes roughly 10–20 nights. The end-of-night card shows the XP you earned and your progress.
 
 At levels **2, 4, 6, 8 and 10** a new row of two perks opens on the setup screen. One perk per row is active (the first is picked for you when the row opens). You can swap any open row before any night; perks can't be changed mid-run, and a level reached during a night applies from the next one.
 
@@ -340,7 +340,7 @@ At levels **2, 4, 6, 8 and 10** a new row of two perks opens on the setup screen
 | 2 | **Petty Cash**: Start with 30 more seeds. | **Late Returns**: Every kill pays 1 more seed. |
 | 4 | **Cross-Reference**: The Card Catalogue chains to one more fruit. | **Long Desk**: The Card Catalogue reaches 20% farther. |
 | 6 | **Quiet, Please**: All your cannons hit 8% harder. | **Overdue Notices**: +10 seeds after every wave. |
-| 8 | **Card Index**: The Card Catalogue hits 30% harder. | **Reserved Shelf**: The Card Catalogue costs 30 seeds less. |
+| 8 | **Card Index**: The Card Catalogue hits 30% harder. | **Reserved Shelf**: The Card Catalogue costs 30 seeds less. (It doesn't stack with her 40-seed first tower.) |
 | 10 | **Second Catalogue**: You can build two Card Catalogues. | **Dewey's Decree**: Catalogue chains lose no damage. |
 
 **Vaelithra**
