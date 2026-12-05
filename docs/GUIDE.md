@@ -469,14 +469,14 @@ A Finnish fantasy author dropped into a medieval world, knighted for his size an
 | Long Reader | 95 | Sees the whole board; one huge, slow shot at the toughest fruit |
 | Still | 45 | No shot; leaves a slowing puddle on a timer |
 | Fire cannon | 70 | Leaves fire on the carpet that burns whoever stands in it. Prefers the front fruit that isn't burning yet |
-| Freeze cannon | 65 | Stops fruit cold for a moment. Prefers the front fruit that isn't frozen yet |
+| Freeze cannon | 65 | Stops fruit cold for a moment. Prefers the front fruit that isn't frozen yet. Back room: **Deeper frost**, **Deep Freeze**, **Black Ice**, **Shrapnel** |
 | Shush Bell | 70 | Every few seconds, stuns everything nearby (husked corn only stops for half as long) |
 | Fly Hive | 65 | Fruit flies that find targets anywhere on the board. Fast fruit can dodge them ("miss"): corn about one fly in four, more on harder nights; a melon, or anything slowed or stopped, never. Past seven hives, every hive flies 5% less often for each extra one (at most 70% slower) |
 | Reading Lamp | 60 | No shot; cannons next to it reach farther and fire faster |
 | Ink Well | 55 | Marks fruit so they take 25% more damage from everything |
 | Peeler | 60 | Strips shells, husks and damp so other cannons hit normally, and whatever it hits takes 25% more damage for 3 seconds |
 | Bookworm | 75 | Burrows into fruit for damage over time: full in pumpkins and Karl, 40% of that in everything else. Goes for pumpkins and Karl first |
-| Compost Heap | 70 | No shot; pays seeds at the end of every wave |
+| Compost Heap | 70 | No shot; pays seeds at the end of every wave. Back room: **Rich loam** (pays half again as much) and **Fertile ground** (cannons on the 8 tiles around it, corners included, hit 10% harder; two heaps don't add up) |
 | Sump Pump | 90 | The Flooded Basement only. No shot; keeps its own tile and the eight round it dry, however high the water gets |
 | Boomerang Bookend | 70 | Throws a bookend in a wide loop out to the lead fruit and back; hits everything it passes, once each way |
 | Orrery | 80 | Three brass planets circle it nonstop and hit any fruit they sweep through. Put it on a corner so the carpet crosses the orbit twice |

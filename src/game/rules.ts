@@ -1266,6 +1266,8 @@ export const CANNON = {
   /** Husks: share of a direct shot's damage that gets through. */
   huskShot: 0.5,
   compostSeeds: 15,
+  /** Compost Heap's Fertile ground fitting: cannons on the 8 tiles around a heap hit this much harder (heaps don't stack). */
+  compostFertile: 1.1,
   /** Reserve Desk: seeds banked per wave survived, and how close a melon must come to eat the bank (px). */
   deskBank: 8,
   /** Unstoppered: its flat sell price. */
@@ -1507,7 +1509,7 @@ function baseReadout(hero: HeroId | null, kind: TowerKind, mods: ModId[], upgrad
     if (kind === "driver") return { dmg: 0, range, interval: CANNON.driverEvery };
     return { dmg, range, interval };
   }
-  const farther = mods.some((id) => id === "reach" || id === "arc" || id === "flare" || id === "coldreach");
+  const farther = mods.some((id) => id === "reach" || id === "arc" || id === "flare");
   const range =
     (kind === "still" ? (hero === "mynxi" ? 118 : 96) + (lamp ? PICKS.lampReachStill : 0) : (hero === "mynxi" ? 176 : 132) + (lamp ? PICKS.lampReach : 0)) +
     (farther ? 28 : 0) +
@@ -1521,7 +1523,7 @@ function baseReadout(hero: HeroId | null, kind: TowerKind, mods: ModId[], upgrad
   if (kind === "melon") dmg = Math.round(dmg * CANNON.melonDmg * (upgrades.includes("bounce") ? CANNON.prizeMelon : 1) * (mods.includes("ripe") ? CANNON.ripeMelon : 1));
   if (kind === "mortar") dmg = Math.round(dmg * CANNON.mortarDmg);
   if (kind === "fire") dmg = Math.round(dmg * 0.65);
-  if (kind === "freeze") dmg = Math.round(dmg * (mods.includes("brittle") ? 0.7 : 0.45));
+  if (kind === "freeze") dmg = Math.round(dmg * 0.45);
   if (kind === "still") dmg = 0;
   return { dmg, range, interval };
 }
@@ -1548,14 +1550,13 @@ export type ModId =
   | "hotter"
   | "flare"
   | "hold"
-  | "brittle"
-  | "coldreach"
   | "loud"
   | "swarm"
   | "wick"
   | "bright"
   | "indelible"
   | "loam"
+  | "fertile"
   | "venom"
   | "whetstone"
   | "dressing"
@@ -1598,6 +1599,7 @@ export const MODS: ModDef[] = [
   { id: "bright", name: "Brighter flame", blurb: "Cannons in its light get a bigger boost.", kinds: ["lantern"] },
   { id: "indelible", name: "Indelible ink", blurb: "The mark lasts longer and stings more.", kinds: ["ink"] },
   { id: "loam", name: "Rich loam", blurb: "The heap pays half again as much.", kinds: ["compost"] },
+  { id: "fertile", name: "Fertile ground", blurb: "Cannons on the tiles around the heap hit 10% harder.", kinds: ["compost"] },
   { id: "venom", name: "Hungrier worms", blurb: "The burrowing does half again as much damage.", kinds: ["bookworm"] },
   { id: "whetstone", name: "Whetstone", blurb: "The blade hits 25% harder.", kinds: ["lionblade"] },
   { id: "dressing", name: "Field Dressing", blurb: "It puts 3 stacks back after each wave instead of 2.", kinds: ["lionblade"] },
@@ -1612,8 +1614,6 @@ export const MODS: ModDef[] = [
   { id: "hotter", name: "Hotter fire", blurb: "Anything standing in the patch burns faster.", kinds: ["fire"] },
   { id: "flare", name: "Long flare", blurb: "Throws the fire farther.", kinds: ["fire"] },
   { id: "hold", name: "Deeper frost", blurb: "The freeze holds for another beat.", kinds: ["freeze"] },
-  { id: "brittle", name: "Brittle ice", blurb: "The frozen shot hits harder.", kinds: ["freeze"] },
-  { id: "coldreach", name: "Long chill", blurb: "Freezes farther down the carpet.", kinds: ["freeze"] },
   { id: "deepfreeze", name: "Deep Freeze", blurb: "Its hits add three frost instead of two.", kinds: ["freeze"] },
   { id: "blackice", name: "Black Ice", blurb: "A fruit with three frost takes 15% more from everything.", kinds: ["freeze"] },
   { id: "shrapnel", name: "Shrapnel", blurb: "A shattered fruit's ice shards fly half as far again.", kinds: ["freeze"] },
@@ -1744,6 +1744,8 @@ export function fittingDetail(kind: TowerKind, id: ModId): string {
       return `The mark lasts ${CANNON.inkTime * 1.5} seconds instead of ${CANNON.inkTime}, and a marked fruit takes ${Math.round((CANNON.inkBonus + 0.1 - 1) * 100)}% more damage instead of ${Math.round((CANNON.inkBonus - 1) * 100)}%.`;
     case "loam":
       return `The heap pays ${Math.round(CANNON.compostSeeds * 1.5)} seeds instead of ${CANNON.compostSeeds}.`;
+    case "fertile":
+      return `Cannons on the 8 tiles around the heap, corners included, hit ${Math.round((CANNON.compostFertile - 1) * 100)}% harder. Two heaps don't add up.`;
     case "venom":
       return `The worms burrow for ${Math.round(CANNON.wormDps * 1.5)} damage a second instead of ${CANNON.wormDps}.`;
     case "whetstone":
@@ -1760,8 +1762,6 @@ export function fittingDetail(kind: TowerKind, id: ModId): string {
       return `Lobs ${tiles(28)} farther.`;
     case "flare":
       return `Throws the fire ${tiles(28)} farther.`;
-    case "coldreach":
-      return `Freezes ${tiles(28)} farther down the carpet.`;
     case "drip":
       return "A puddle every 1 second instead of every 1.45.";
     case "spread":
@@ -1774,8 +1774,6 @@ export function fittingDetail(kind: TowerKind, id: ModId): string {
       return "The fire patch burns for 34 damage a second instead of 22.";
     case "hold":
       return "The freeze holds a fruit 0.55 seconds longer.";
-    case "brittle":
-      return "The frozen shot hits for 70% of a cannon shot instead of 45%.";
     case "deepfreeze":
       return `Each hit adds ${COMBO.deepFreezeHit} frost instead of ${COMBO.freezeHit}, so one hit freezes a fruit solid.`;
     case "blackice":

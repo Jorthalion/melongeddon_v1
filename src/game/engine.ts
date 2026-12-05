@@ -2611,6 +2611,14 @@ export function createWorld(
     }
     return out;
   };
+  /** Fertile ground (a Compost Heap fitting): a cannon on one of the 8 tiles around a dry heap hits harder. Heaps don't stack. */
+  const fertile = <T extends { dmg: number }>(tower: Tower, read: T): T & { fed?: boolean } => {
+    if (read.dmg <= 0) return read;
+    const fed = world.towers.some(
+      (h) => h.kind === "compost" && h !== tower && h.mods.includes("fertile") && !soaked(h) && Math.max(Math.abs(h.c - tower.c), Math.abs(h.r - tower.r)) === 1,
+    );
+    return fed ? { ...read, dmg: Math.max(1, Math.round(read.dmg * CANNON.compostFertile)), fed: true } : read;
+  };
   /** A tower's numbers: statsCore, plus how many fruit a Ballista's spear goes through. */
   const statsFor = (tower: Tower) => {
     const s = statsCore(tower);
@@ -2635,7 +2643,7 @@ export function createWorld(
     const hasted = haste > 1 ? { ...studied, interval: studied.interval / haste, quick: true, powered: aura > 1 } : studied;
     // The aura adds punch, too: towers in it hit harder.
     const punched = CANNON.quackPunch > 0 && quackHaste(tower) > 1 ? { ...hasted, dmg: Math.round(hasted.dmg * (1 + CANNON.quackPunch)) } : hasted;
-    const base = dragonStats(tower, punched);
+    const base = fertile(tower, dragonStats(tower, punched));
     if (base.range >= GLOBAL_RANGE) return base;
     // Reading Lamp: the best lamp in reach boosts this cannon (lamps do not stack).
     let boost: { range: number; pace: number } | null = null;
@@ -2662,7 +2670,7 @@ export function createWorld(
     const mods = [...new Set([...(world.hud.fitted[kind] ?? []), ...extra])];
     const p = at ? cellCenter(at.c, at.r) : { x: -1e6, y: -1e6 };
     const ghost: Tower = { id: -1, c: at?.c ?? -1, r: at?.r ?? -1, x: p.x, y: p.y, cd: 0, aim: 0, orange: false, kind, mods, paid: 0 };
-    const now: { dmg: number; range: number; interval: number; lit?: boolean; quick?: boolean; powered?: boolean; pierce?: number } = statsFor(ghost);
+    const now: { dmg: number; range: number; interval: number; lit?: boolean; fed?: boolean; quick?: boolean; powered?: boolean; pierce?: number } = statsFor(ghost);
     const base = towerReadout(world.hud.hero, kind, [], world.hud.upgrades);
     const fitted = towerReadout(world.hud.hero, kind, mods, world.hud.upgrades);
     const perked = withPerks(kind, fitted);
@@ -2678,6 +2686,7 @@ export function createWorld(
     if (perked.dmg !== fitted.dmg) why.dmg.push(`keeper perks ${pct(fitted.dmg, perked.dmg)}`);
     if (perked.range !== fitted.range) why.range.push(`keeper perks ${tiles(perked.range - fitted.range)}`);
     if (perked.interval !== fitted.interval) why.interval.push(`keeper perks ${pace(fitted.interval, perked.interval)}`);
+    if (now.fed) why.dmg.push(`Fertile ground nearby +${Math.round((CANNON.compostFertile - 1) * 100)}%`);
     if (now.range !== perked.range) why.range.push(`${now.lit ? "Reading Lamp nearby" : "the dark"} ${pct(perked.range, now.range)}`);
     if (now.interval !== perked.interval) {
       const from = [now.lit ? "Reading Lamp nearby" : "", now.powered ? (world.hud.golden > 0 ? "Quackarot golden" : "Quack-Liber aura") : "", fx.closeReading && world.runLog.doctorTaken ? "Close Reading" : ""].filter(Boolean).join(", ");
