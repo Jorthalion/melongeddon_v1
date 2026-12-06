@@ -71,174 +71,35 @@ test("it drips a slow puddle from its own tile", () => {
   assert.ok(pooled, "a puddle appeared");
 });
 
-test("it spills onto open floor that reaches the carpet, never onto the carpet or a cannon, and stops at four tiles", () => {
+test("it never spills: after waves with Unstoppered standing, every floor tile beside it can still be built on", () => {
   const api = onBoard({ ...ALL_UNLOCKED });
   const flask = build(api, "flask");
   assert.ok(flask);
   const w = api.world;
   const real = Math.random;
-  Math.random = () => 0; // the spill always cooperates
+  Math.random = () => 0; // any chance-based spill would happen every wave
   try {
-    for (let n = 0; n < 8; n++) clearWave(api);
+    for (let n = 0; n < 4; n++) {
+      clearWave(api);
+      assert.doesNotMatch(w.hud.log, /not in the notes/);
+    }
   } finally {
     Math.random = real;
   }
-  const tiles = [{ c: flask.c, r: flask.r }, ...(flask.spill ?? [])];
-  assert.equal(tiles.length, CANNON.flaskMaxTiles);
-  for (const s of flask.spill ?? []) {
-    const key = `${s.c},${s.r}`;
-    assert.ok(!w.pathCells.has(key) && !w.shelfCells.has(key), `${key} is open floor`);
-    assert.ok(tiles.some((t) => t !== s && Math.abs(t.c - s.c) + Math.abs(t.r - s.r) === 1), `${key} touches the flask`);
-    assert.ok(
-      [...w.pathCells].some((k) => {
-        const [c, r] = k.split(",").map(Number);
-        return Math.hypot((c - s.c) * CELL, (r - s.r) * CELL) <= api.statsOf(flask.id)!.range;
-      }),
-      `${key} reaches the carpet`,
-    );
-    assert.equal(w.towers.filter((t) => t.c === s.c && t.r === s.r).length, 0, `${key} holds no cannon`);
+  w.hud.seeds = 5000;
+  let built = 0;
+  for (const [a, b] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+    const c = flask.c + a;
+    const r = flask.r + b;
+    const k = `${c},${r}`;
+    if (c < 0 || r < 0 || c >= w.cols || r >= w.rows || w.pathCells.has(k) || w.shelfCells.has(k) || w.vergeCells.has(k)) continue;
+    api.dismissSelection();
+    api.chooseBuild("melon");
+    api.pointer(center(c), center(r), "down");
+    assert.ok(w.towers.some((t) => t.kind === "melon" && t.c === c && t.r === r), `a melon fits on ${k}`);
+    built++;
   }
-
-  // A spill tile can't be built on, and tapping it picks the flask.
-  const s = flask.spill![0];
-  api.chooseBuild("melon");
-  const before = w.towers.length;
-  api.pointer(center(s.c), center(s.r), "down");
-  assert.equal(w.towers.length, before, "no cannon on a spill tile");
-  assert.equal(w.hud.selected, flask.id);
-});
-
-test("every carpet cell a spill can reach is wet for the rest of the night, and selling the flask doesn't dry it", () => {
-  const api = onBoard({ ...ALL_UNLOCKED });
-  const flask = build(api, "flask");
-  assert.ok(flask);
-  const w = api.world;
-  assert.equal(w.wet.size, 0, "dry to start");
-  const real = Math.random;
-  Math.random = () => 0;
-  let said = "";
-  try {
-    api.startWave();
-    for (let i = 0; i < 60 * 240 && w.hud.phase === "combat"; i++) {
-      w.enemies.length = 0;
-      stepWorld(w, 1 / 60);
-    }
-    said = w.hud.log; // before the upgrade pick writes its own line
-    if (w.hud.phase === "upgrade") api.pickUpgrade(w.hud.offer[0].id);
-  } finally {
-    Math.random = real;
-  }
-  const spill = flask.spill?.[0];
-  assert.ok(spill, "it spilled");
-  assert.match(said, /That was not in the notes\./);
-  const range = api.statsOf(flask.id)!.range;
-  const reach = [...w.pathCells].filter((k) => {
-    const [c, r] = k.split(",").map(Number);
-    return Math.hypot((c - spill.c) * CELL, (r - spill.r) * CELL) <= range;
-  });
-  assert.ok(reach.length > 0);
-  for (const k of reach) assert.ok(w.wet.has(k), `${k} is wet`);
-  for (const k of w.wet) assert.ok(w.pathCells.has(k), `${k}: only carpet gets wet`);
-  const wet = w.wet.size;
-  api.pointer(flask.x, flask.y, "down");
-  api.sellSelected();
-  assert.equal(w.towers.length, 0);
-  assert.equal(w.wet.size, wet, "still wet after selling");
-});
-
-test("spill tiles don't drip: only the flask's own tile does", () => {
-  const api = onBoard({ ...ALL_UNLOCKED });
-  const flask = build(api, "flask");
-  assert.ok(flask);
-  const w = api.world;
-  const real = Math.random;
-  Math.random = () => 0;
-  try {
-    for (let n = 0; n < 3; n++) clearWave(api);
-  } finally {
-    Math.random = real;
-  }
-  assert.ok((flask.spill ?? []).length >= 2);
-  api.startWave();
-  let drips = 0;
-  for (let i = 0; i < 60 * 20 && w.hud.phase === "combat"; i++) {
-    for (const e of w.enemies) if (e.maxHp < 99999) e.hp = e.maxHp = 99999;
-    const before = w.pools.filter((p) => !p.hot).length;
-    const cdBefore = flask.cd;
-    stepWorld(w, 1 / 60);
-    const made = w.pools.filter((p) => !p.hot).length - before;
-    if (made > 0) {
-      drips += made;
-      assert.equal(made, 1, "one puddle at a time");
-      assert.ok(flask.cd > cdBefore, "and only when the flask's own timer fired");
-    }
-  }
-  assert.ok(drips >= 1, "it dripped");
-});
-
-test("on wet carpet, fire burns at 0.6 for 0.6 as long, and a Still's puddle lasts 1.5 times as long", () => {
-  const api = onBoard({ ...ALL_UNLOCKED });
-  const w = api.world;
-  const cell = [...w.pathCells][3];
-  const [c, r] = cell.split(",").map(Number);
-  const x = center(c);
-  const y = center(r);
-  /** Get a fruit standing still on the cell, with every tower holding fire. */
-  const fruitOnCell = () => {
-    api.startWave();
-    for (let i = 0; i < 600 && w.enemies.length === 0; i++) {
-      for (const t of w.towers) t.cd = 99;
-      stepWorld(w, 1 / 60);
-    }
-    const e = w.enemies[0];
-    e.x = x;
-    e.y = y;
-    e.speed = 0;
-    e.hp = e.maxHp = 9999;
-    w.enemies = [e];
-    w.shots = [];
-    w.pools = [];
-    return e;
-  };
-  const done = () => {
-    w.enemies = [];
-    w.hud.phase = "prep";
-  };
-  // A Fire cannon's shot landing on the fruit leaves a fire patch.
-  const patch = (wet: boolean) => {
-    const e = fruitOnCell();
-    w.wet = wet ? new Set([cell]) : new Set();
-    w.shots.push({ id: 1e7, x, y, tx: x, ty: y, target: e.id, dmg: 0, life: 1, bounces: 0, orange: false, splash: 0, element: "fire", procs: false, splashRatio: 0, chill: 0, freezeExtra: 0, fireLife: 2.4, fireBurn: 22 });
-    for (const t of w.towers) t.cd = 99;
-    stepWorld(w, 1 / 60);
-    const pool = w.pools.find((p) => p.hot)!;
-    assert.ok(pool, "a fire patch");
-    done();
-    return pool;
-  };
-  const dry = patch(false);
-  const wet = patch(true);
-  assert.ok(Math.abs(wet.burn - dry.burn * CANNON.wetFire) < 1e-9, `burn ${wet.burn} vs ${dry.burn}`);
-  assert.ok(Math.abs(wet.max - dry.max * CANNON.wetFire) < 1e-9, "and it goes out sooner");
-
-  // A Still's puddle on the same cell.
-  const still = build(api, "still");
-  assert.ok(still);
-  const puddle = (wet: boolean) => {
-    fruitOnCell();
-    w.wet = wet ? new Set([cell]) : new Set();
-    for (const t of w.towers) t.cd = t === still ? 0 : 99;
-    still.x = x + 30;
-    still.y = y;
-    stepWorld(w, 1 / 60);
-    const pool = w.pools.find((p) => !p.hot && Math.hypot(p.x - x, p.y - y) < 4);
-    assert.ok(pool, "the Still dripped on the cell");
-    done();
-    return pool.max;
-  };
-  const dryLife = puddle(false);
-  const wetLife = puddle(true);
-  assert.ok(Math.abs(wetLife - dryLife * CANNON.wetPuddle) < 1e-9, `puddle ${wetLife} vs ${dryLife}`);
+  assert.ok(built >= 1, "there was an open neighbour to try");
 });
 
 test("Vaelithra pays 20 more for the first of each kind tonight; the second is the normal price", () => {
@@ -298,18 +159,10 @@ test("Vaelithra's back room: 25, then 15 more per upgrade the kind has; the Elf'
   assert.equal(api.shopPriceFor("melon"), 40);
 });
 
-test("selling it pays a flat 35, however far it spilled", () => {
+test("selling it pays a flat 35", () => {
   const api = onBoard({ ...ALL_UNLOCKED });
   const flask = build(api, "flask");
   assert.ok(flask);
-  const real = Math.random;
-  Math.random = () => 0;
-  try {
-    for (let n = 0; n < 4; n++) clearWave(api);
-  } finally {
-    Math.random = real;
-  }
-  assert.ok((flask.spill ?? []).length > 0);
   const seeds = api.world.hud.seeds;
   api.dismissSelection();
   api.pointer(flask.x, flask.y, "down");

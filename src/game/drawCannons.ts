@@ -1591,42 +1591,6 @@ export function drawFootShape(ctx: CanvasRenderingContext2D, scale: number) {
   ctx.restore();
 }
 
-/** An Unstoppered spill tile: a spreading green puddle with glass shards, centred on (x, y). */
-export function drawSpillTile(ctx: CanvasRenderingContext2D, x: number, y: number, t: number) {
-  ctx.save();
-  ctx.translate(x, y + 4);
-  const wob = Math.sin(t * 1.6 + x * 0.05) * 1.2;
-  const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 20);
-  g.addColorStop(0, "rgba(140,210,110,0.85)");
-  g.addColorStop(1, "rgba(70,140,60,0.55)");
-  ctx.fillStyle = g;
-  ctx.beginPath();
-  ctx.moveTo(-17, 0);
-  ctx.bezierCurveTo(-18, -9 - wob, -4, -12, 4, -9);
-  ctx.bezierCurveTo(14, -12 + wob, 19, -3, 16, 3);
-  ctx.bezierCurveTo(19, 10, 5, 12 + wob, -3, 9);
-  ctx.bezierCurveTo(-12, 12, -19, 8, -17, 0);
-  ctx.fill();
-  ctx.strokeStyle = "rgba(200,240,170,0.5)";
-  ctx.lineWidth = 1;
-  ctx.stroke();
-  // A couple of glass shards.
-  ctx.fillStyle = "rgba(220,235,240,0.75)";
-  ctx.beginPath();
-  ctx.moveTo(-8, -3);
-  ctx.lineTo(-4, -6);
-  ctx.lineTo(-5, -1);
-  ctx.closePath();
-  ctx.fill();
-  ctx.beginPath();
-  ctx.moveTo(7, 2);
-  ctx.lineTo(11, 0);
-  ctx.lineTo(9, 5);
-  ctx.closePath();
-  ctx.fill();
-  ctx.restore();
-}
-
 /** The Dragon's Roost's nest: a ring of twigs on a stone, around (0, 0). */
 function drawNest(ctx: CanvasRenderingContext2D) {
   shadow(ctx, 0, 0, 20);

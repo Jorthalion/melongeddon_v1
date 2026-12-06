@@ -200,7 +200,7 @@ Build cannons on the open **floor** beside the carpet: never on the carpet itsel
 2. **Setup (New night)** has two pages.
    - **Who holds the stacks?** Eight faces (keys `1`–`8`). Tap one to see that keeper's one line (the thing you'll feel on wave one) and every tower only they can build, with its cost (the signature first; locked ones show a padlock and the Grand Catalogue room that opens them). Keepers whose room isn't restored yet are dimmed with a padlock and "Unlock: <Room>"; tapping one opens the Grand Catalogue at that room. Under the faces, **N fragments, Grand Catalogue** opens the Catalogue right there. The **Lv** badge is their level (see [Keepers](#keepers)). Press **Next: the night** (`Enter`).
    - **The night**, with your keeper's face in the corner (tap it, or press `Esc`, to change keeper):
-     - **Night**: Midnight (night one), The Overflow (night two), The Siege (night three; open once you've won the Overflow) or Endless.
+     - **Night**: Midnight (night one), The Overflow (night two), The Siege (night three; open once you've won the Overflow), Endless or Acquisitions (draft your towers as you go).
      - **Room**: the map. More unlock as you play. On the Overflow, you choose **late slips** instead (see [Late slips](#late-slips)). The Siege is always in the Courtyard.
      - **Difficulty**: Story, Normal, Melongeddon or Overdue.
      - **Bookmark**: one small perk you've earned (see [Bookmarks](#bookmarks)).
@@ -240,7 +240,7 @@ After the guide, the next waves show short tips. They never sit on the board: on
   - **Start wave** (between waves) or the wave progress bar (during a wave).
   - **Build tabs:** Damage, Control, Support, your Keeper tab and Trick.
   - **Build bar:** after you build, the same cannon stays picked, so each tap on the floor builds another until you pick something else or run out of seeds; tap a built cannon to open it. Up to five cannons with their damage (and, on wider screens, seconds between shots) and price, so you can compare before you build. Towers that never deal damage say "No damage". Hover a card for its full numbers. On the Keeper tab the box beside the cards shows the picked tower's full numbers too. Pick one, then tap the floor.
-  - **Inspector** (when a cannon is selected): its type, stats, its kind's upgrades, **Upgrades** (opens the back room on its kind) and **Sell**. Below the stats, **Tonight** shows what it has done this night: damage dealt, fruit popped, and its share of all your damage. A cannon gets credit for its own puddles, fire patches and burrowing worms too. The count starts again each night.
+  - **Inspector** (when a cannon is selected): its type, stats, its kind's upgrades, **Upgrades** (opens the back room on its kind; once the kind has every upgrade, it says **Fully upgraded** with a **See upgrades** button instead) and **Sell**. Below the stats, **Tonight** shows what it has done this night: damage dealt, fruit popped, and its share of all your damage. A cannon gets credit for its own puddles, fire patches and burrowing worms too. The count starts again each night.
   - **Log line:** what just happened.
 
 ## Controls
@@ -277,7 +277,7 @@ Each keeper changes your start and has a **signature tower** that only they can 
   - **Unstoppered, Deep sleep and Fumes:** a fruit that falls asleep in one of her puddles (the Cauldron's or Unstoppered's) sleeps **50% longer**, and a drowsy fruit standing in one takes a **doze hit every second**.
   - **The Underlings** (120): hooded interns throw a light sleeping draught every 3 s at the **drowsiest** fruit in reach (most doze hits, then longest drowsy, then furthest along). A **sleeping** fruit they hit has a **report filed**: it takes **30% more** from her towers for 4 s.
   - **The Nexus Spire** (220): every **15 s** (12 with Overtime) the lights go out and **every drowsy fruit on the board falls asleep** at once (bosses for 0.3 s). Husks, Express Corn on a belt and fruit still resting are left alone. No damage of its own.
-- **Vaelithra's Unstoppered** (110 seeds). Opens on her ladder (above). It's a tipped flask that never shoots. It drips a slow puddle from the tile it stands on. After each wave there's a 1 in 3 chance it spills onto a neighbouring floor tile, up to four tiles. It only spills where the new tile can reach the carpet, never onto the carpet, a bookshelf or a tile with a cannon, and it heads for carpet it hasn't soaked yet. Spill tiles don't drip and can't be built on. Instead, **every stretch of carpet a spill tile can reach is wet for the rest of the night** (a cool sheen with ripples), and the log says "That was not in the notes." On wet carpet, **fire burns 40% weaker and goes out 40% sooner**, and **every other puddle (Still, Cauldron, the flask's own drip) lasts half again as long**. Selling the flask doesn't dry the carpet. The Still's back-room upgrades work on its drip. Selling it pays a flat 35, however far it spilled.
+- **Vaelithra's Unstoppered** (110 seeds). Opens on her ladder (above). It's a tipped flask that never shoots. It drips a slow puddle under the fruit in reach, and takes up only its own tile. The Still's back-room upgrades work on its drip. Selling it pays a flat 35.
 - **The Legal Elf's Foot of the Law** (85 seeds): see the table above.
 - **The Legal Elf's Honeyed Heel** (75 seeds). A big bare foot dipped in honey. Every few seconds it steps onto the carpet just ahead of the fruit and leaves a **sticky footprint** that lasts 7 seconds (up to three at once). It doesn't slow anything. Anything walking through gets honey on it (a little amber drip on top, and a "sticky" float) and **takes 25% more damage from everything for 4 seconds**, husks included. It does no damage of its own, so put it where your hardest hitters are aiming. Stomp a sticky fruit and it's stuck fast (below).
 
@@ -301,7 +301,7 @@ Perks that name a keeper's signature tower ("The Scales take 18%") don't affect 
 
 | Keeper | Starts with | Perk | Signature tower |
 |---|---|---|---|
-| **Mynxi**, Head librarian | 12 stacks, 150 seeds | Her first cannon costs 40; her cannons reach farther | **Card Catalogue** (90): long reach; every shot chains into two more fruit. Also **Reserve Desk** (30): see below |
+| **Mynxi**, Head librarian | 12 stacks, 150 seeds | Her first tower of the night costs 40, whatever it is (only the first: sell it and build again, and that costs the full price); her cannons reach farther | **Card Catalogue** (90): long reach; every shot chains into two more fruit. Also **Reserve Desk** (30): see below |
 | **Vaelithra**, Potions division | 11 stacks, 120 seeds | Her shots make fruit **drowsy** (see [Slows](#slows-ice-drowsy-daze-and-puddles)). **New kinds cost more, the back room costs less:** the first tower of each kind she places in a night costs 20 seeds more (the second is the normal price, and selling the first doesn't bring the extra back), and her back-room upgrades cost 25, then 15 more per upgrade that kind has | **R&D Cauldron** (85, so 105 the first time): a potion puddle that slows and poisons. Also **Unstoppered** (110, so 130 the first time): see below |
 | **Sir Michael**, Dragon Knight | 11 stacks, 145 seeds, no cannon | Ordinary shots, and he builds big. On the intro, with the board in view, he chooses his **armour** for the night: **Azure Plate** (+3 stacks, 10 fewer seeds), **Dragonscale Mail** (his Hoard starts with 60 and saves 25%, but 2 fewer stacks), **Emberforged Armour** (from level 3: Great towers and the Roost hit 20% harder and leave blue fire, but merging costs 25% more) or **Wyrmrider Harness** (from level 5: the Roost starts as a Whelp, but In the Zone stops at +10%). **The Dragon's Hoard**: a fifth of every seed he spends on ordinary towers and the back room is saved, and pays first for his big things. **Great towers**: tap a tower with another of the same kind right beside it and press **Make Great**: they merge into one Great tower across both tiles, with two and a half times the damage and a quarter more reach. **In the Zone**: every wave he clears without losing a stack, his Great towers, Gate and Roost hit 5% harder, up to 20%. Losing a stack resets it | **Dragonfire Trebuchet** (110): a huge, slow splash that knocks non-boss fruit back one tile (more with Heavier Pumpkins). Also **The Dragon Gate** (300, the Hoard pays first): a gatehouse with a dragon's-head arch, built right beside the carpet. Every few seconds it slams a portcullis on the carpet next to it: nothing gets past for 3 seconds (Karl for 1; husks too), and its crossbows shoot everything held there. And **The Dragon's Roost** (200, the Hoard pays first): a nest with an egg that grows with every wave it stands through: a **Whelp** after 2 (short blue breath), a **Drake** after 5 (a longer burst), and a **Great Dragon** after 9 that strikes the biggest crowd anywhere on the board for 500, shoves everything but Karl back a tile and sets the carpet burning. Between waves, **Feed** it (50) once to grow it a wave faster |
 | **Legal Elf**, Legal advisor | 12 stacks, 150 seeds | **Objection!** once a wave: what's on the last three tiles before the door is thrown back and made sticky (see below). His towers work as a court case, and his feet earn seeds | **Scales of Justice** (95): hits the heaviest fruit in reach for a share of its health; kills pay a fee; more from a fruit that's stopped or sticky, and double the fee. Also **Foot of the Law** (85): a giant foot stamps the busiest stretch of carpet in reach every few seconds, for a little damage and a short stop on everything under it, husks included; a sticky fruit stays stopped twice as long; each fruit it stomps pays 1 seed (3 a stomp at most). And **Honeyed Heel** (75): sticky footprints; anything sticky takes 25% more damage, husks included |
@@ -318,18 +318,18 @@ For trying everything without earning it first. Open **Settings** (on the title 
 - a blue **DEV** badge next to the game's name;
 - a **Dev: +500 seeds** button in the pause menu during a night.
 
-Nothing you do in developer mode counts: wins, best waves, lifetime stats and keeper XP are not saved. Press **Developer mode** again to switch it off; the game reloads with your real progress exactly as it was. Your last setup is kept, so if it uses a map you haven't unlocked yet, the game falls back to the Stacks and says so.
+Nothing you do in developer mode counts: wins, best waves, lifetime stats and keeper XP are not saved. Press **Developer mode** again to switch it off; the game reloads with your real progress exactly as it was. A night played in developer mode stays a developer night: on a phone, its **Resume** button only comes back with developer mode on. Your last setup is kept, so if it uses a map you haven't unlocked yet, the game falls back to the Stacks and says so.
 
 ## Keeper levels and perks
 
 Every keeper has their own level, from 1 to 10, saved between runs. A keeper earns XP only when you play them:
 
-- **10 XP for every wave cleared**, in any night, including Endless.
+- **XP for every wave cleared**, in any night, including Endless. Later waves pay more: on Normal, Midnight's wave 1 pays 1 XP and its wave 21 pays 19, so the 21 waves add up to 210 (10 a wave on average). The Overflow and the Siege (15 waves) go from 1 to 19 too, 150 in all. In Endless each wave pays what the same wave of Midnight does, and every wave after the 21st pays 19.
 - **+50 XP for winning** Midnight or the Overflow.
 - Difficulty scales both: Story ×0.5, Normal ×1, Melongeddon ×1.5, Overdue ×2.
 - On the Overflow, [late slips](#late-slips) add more on top.
 
-A Normal win is worth 200 XP. Level 2 takes 100 XP, and each level after costs 30 more than the last, so level 10 (1,980 XP in total) takes roughly 10–20 nights. The end-of-night card shows the XP you earned and your progress.
+A Normal Midnight win is worth 260 XP (210 for the waves, 50 for the win). Level 2 takes 100 XP, and each level after costs 30 more than the last, so level 10 (1,980 XP in total) takes roughly 10–20 nights. The end-of-night card shows the XP you earned and your progress.
 
 At levels **2, 4, 6, 8 and 10** a new row of two perks opens on the setup screen. One perk per row is active (the first is picked for you when the row opens). You can swap any open row before any night; perks can't be changed mid-run, and a level reached during a night applies from the next one.
 
@@ -340,7 +340,7 @@ At levels **2, 4, 6, 8 and 10** a new row of two perks opens on the setup screen
 | 2 | **Petty Cash**: Start with 30 more seeds. | **Late Returns**: Every kill pays 1 more seed. |
 | 4 | **Cross-Reference**: The Card Catalogue chains to one more fruit. | **Long Desk**: The Card Catalogue reaches 20% farther. |
 | 6 | **Quiet, Please**: All your cannons hit 8% harder. | **Overdue Notices**: +10 seeds after every wave. |
-| 8 | **Card Index**: The Card Catalogue hits 30% harder. | **Reserved Shelf**: The Card Catalogue costs 30 seeds less. |
+| 8 | **Card Index**: The Card Catalogue hits 30% harder. | **Reserved Shelf**: The Card Catalogue costs 30 seeds less. (It doesn't stack with her 40-seed first tower.) |
 | 10 | **Second Catalogue**: You can build two Card Catalogues. | **Dewey's Decree**: Catalogue chains lose no damage. |
 
 **Vaelithra**
@@ -520,7 +520,7 @@ Status effects build on each other. Small coloured dots under a fruit show what 
 - **Frost (0–3).** Only ice adds frost: a Freeze cannon hit adds two and holds the fruit as before, and a Cold rind hit adds one. Other slows aren't ice and add none (see [Slows](#slows-ice-drowsy-daze-and-puddles)). One frost slows to 80%, two to 55%, three freezes it solid (then it drops back to two). The meter drops one 1.2 seconds after the last was added (damp fruit: twice as long). Bosses stop at two; husks never take frost. Three frost also tints the fruit pale blue.
 - **Shatter.** The first **splash** on a fruit with two or more frost (a Mortar, Juicy Explosions, Splatter, the Trebuchet, a Quack-Liber ki blast, the Roost's dragonfire) shatters it: that hit does **half again**, its frost goes to zero, and **ice shards** hit every other fruit within a tile for 25% of the hit (40% at three frost). Shards are splash, so pits shrug them off. Any stings, poison or fire on it go off at once. Aimed shots (Melon, Spitter, Ballista, Long Reader, Telescope) never shatter.
 - **Thermal shock.** **Ice, then fire:** a Fire cannon shot, or walking into a fire patch, on a frosted fruit thaws it at once and bursts for 60% more ("HISS"). It doesn't bake a raw pumpkin. **Fire, then ice:** a Freeze hit on a burning fruit puts the fire out for 1.5 seconds, even standing in the patch. It's still steaming for those seconds, so a growth bed doesn't heal it either. So put the Freeze cannon earlier on the carpet than the Fire cannon.
-- **Wildfire.** A burning fruit that's slowed but not frozen (frost, a daze, drowsy or a slowing puddle) sets a neighbour within about a tile alight every second, for two seconds. Damp fruit, damp rooms and wet carpet halve it; husks catch it first.
+- **Wildfire.** A burning fruit that's slowed but not frozen (frost, a daze, drowsy or a slowing puddle) sets a neighbour within about a tile alight every second, for two seconds. Damp fruit and damp rooms halve it; husks catch it first.
 - **Explosions** spread a puddle by half (once), make a fire patch burn half again as hard for a second, and Electrified Rounds' spark reaches twice as far to a fruit with frost.
 
 **Afflictions** (damage over time that stacks)
@@ -589,7 +589,7 @@ The **Back room** is a tab on the right edge of the board; on a phone it's a but
 - **Each tower names its own reach and pace upgrades.** They do the same thing everywhere (reach farther, cycle faster), but each tower calls them what they are: the Melon's **Longer barrel** and **Oiled breech** (plus its own **Ripe core**: 20% more damage), the Spitter's **Long straw** and **Deep breath**, the Ballista's **Taut string** and **Ratchet winch**, the Orrery's **Wider orbit** and **Spin faster**, the Fly Hive's **Queen bee**, the Shush Bell's **Lighter clapper**, the Organ's **Bellows**, and so on.
 - **An upgrade belongs to the kind, not to one tower.** Buy Longer barrel for the Melon cannon and every Melon cannon on the floor reaches farther, and so does every one you build later tonight. A Mimic copying a Melon cannon gets it too.
 - **Each kind has its own price.** A kind's first upgrade costs 40 seeds, then 30 more for each upgrade it already has (40, 70, 100…). Upgrading Melon cannons never makes Mortar upgrades dearer.
-- **No cap.** Buy every upgrade a kind has, if you can pay for it. Each one can be bought once.
+- **No cap.** Buy every upgrade a kind has, if you can pay for it. Each one can be bought once. When a kind has them all, its towers say **Fully upgraded** when you select one.
 - **Between waves only.** You can open the tab and look during a wave; buying waits until it's over.
 - **They last the night.** Upgrades aren't part of a tower's price, so selling a tower refunds 70% of what you paid to build it, and its kind keeps the upgrades.
 
@@ -599,7 +599,7 @@ Mynxi's first upgrade of the night costs 15, and the Back-room Key bookmark make
 
 ## Upgrade picks
 
-After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Midnight also has one after wave 15), you choose one upgrade from three: 7 shelves on a 15-wave night, 11 on Midnight. Each upgrade is small and specific. Dr. Samodovol's shelves show four: the fourth is the Doctor's pick, a real upgrade from further along (see [Keepers](#keepers)). Upgrades last for the whole night.
+After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Midnight also has one after wave 15), you choose one upgrade from three: 7 shelves on a 15-wave night, 11 on Midnight. Each upgrade is small and specific, and its card gives the exact numbers. Dr. Samodovol's shelves show four: the fourth is the Doctor's pick, a real upgrade from further along (see [Keepers](#keepers)). Upgrades last for the whole night.
 
 - **The first two shelves** set your keeper's path with named cards (the table below), and each choice shapes which come next.
 - **From the third shelf on**, most cards are **tower picks** for the kinds you've built, most-built first: a kind *hits harder* (+10% damage), *fires faster* (+8%) or *reaches farther* (+7%). A tower pick can be taken up to **3 times** (the card shows II or III), and it only changes that one kind. A tower that does no damage (the Still, the Shush Bell) gets no damage pick, and one that already reaches the whole board gets no reach pick. Keeper towers, room towers and helpers (Reading Lamp, Compost Heap) get none. Each later shelf also has a cannon's own upgrade if you've built that cannon, and one named card.
@@ -607,16 +607,16 @@ After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Mi
 | Upgrade | What it does | Affects |
 |---|---|---|
 | Rapid Rind | Fire 15% faster | Cannon, Precision |
-| Reading Lamp | See farther down the carpet | Cannon, Precision |
-| Heavy Caliber | Hit harder, reload slower | Cannon |
-| Juicy Explosions | Hits burst, splashing everyone close | Cannon (not the Melon cannon) |
-| Knight's Splatter | Each hit chips everyone near the target | Cannon (not the Melon cannon) |
-| Electrified Rounds | Impacts spark into a nearby fruit | Cannon (not the Melon cannon) |
+| Reading Lamp | Reach 0.5 tiles farther (a Still 0.2) | Cannon, Precision |
+| Heavy Caliber | +4 damage before each cannon's own multiplier (14 becomes 18), 12% longer between shots | Cannon |
+| Juicy Explosions | Every hit bursts: 5 damage to each fruit within 0.8 tiles | Cannon (not the Melon cannon) |
+| Knight's Splatter | Every hit chips 6 damage into each fruit within 0.7 tiles | Cannon (not the Melon cannon) |
+| Electrified Rounds | Every hit sparks 9 damage into the nearest other fruit within 1.9 tiles (farther with frost) | Cannon (not the Melon cannon) |
 | Prize Melons | Melon cannons hit 12% harder | Melon cannon |
-| Sticky Pulp / Trial Vial / Distilled Batch | Stronger, longer-lasting slowing puddles | Alchemy |
+| Sticky Pulp / Trial Vial / Distilled Batch | Sticky: puddles slow to 45% speed (was 78%), last 3.2 s (was 1.8) and reach 1.1 tiles (was 0.8). Vial: smaller puddles (0.6 tiles, 2.6 s) at 55% speed. Distilled: 38% speed and 16 damage a second, and chills slow to 48%. Cauldron puddles: Sticky +20% longer, Vial +4 and Distilled +8 damage a second | Alchemy |
 | Seed Cache | +30 seeds now (can be taken again) | Seeds |
 | Overdue Fines | Every kill pays 3 extra seeds | Seeds |
-| Barbed Spears, Footnotes, Stinging Flies, Ink Blot, Interest | Each boosts one specific tower (Ballista, Long Reader, Fly Hive, Ink Well, Compost Heap). Offered only once you've built that tower | That tower |
+| Barbed Spears, Footnotes, Stinging Flies, Ink Blot, Interest | Each boosts one tower and is offered only once you've built it. Barbed Spears: Ballistas fire 18% faster, and a spear slows what it goes through to 62% speed for 1.5 s. Footnotes: Long Readers fire 39% faster, and each hit inks for 4 s (+25% damage taken). Stinging Flies: Hives fire 18% faster, and each fly hits a second fruit. Ink Blot: Ink Wells fire 61% faster, marks give +45% instead of +25%, and a marked fruit that pops inks everything within 1.3 tiles. Interest: after each wave, every Compost Heap pays 12 more seeds plus 10% of your unspent seeds (up to 20) | That tower |
 
 ### Checkout card
 
@@ -806,6 +806,14 @@ The Matriarch and General Mittens each pay **+2 stacks** when they fall, like Ka
 ### Endless
 
 No last wave. Waves keep coming and keep getting tougher, Karl arrives every fifth wave, and you get an upgrade pick after waves 1, 2, 4 and 6, then every third wave. Your best Endless wave is saved separately.
+
+### Acquisitions
+
+A separate mode: pick **Acquisitions** as the Night on Setup. It's Midnight's 21 waves in any open room, without the story. You start with only the **Melon cannon** and your keeper's **signature tower**; every other build card says **Draft** and can't be placed yet.
+
+After each of the first 20 waves you take a tower and an upgrade from a **draft**, in either order: it offers two new towers and two upgrades, and you take one of each. A tower you draft is yours for the rest of the night. Don't like the towers? **New towers** (or `R`) deals two others: twice a night for free, then for 30 seeds, 50, 70 and so on (each one 20 more). The upgrade cards stay as they are. Unlocks still count: trick cannons need your keeper's level, heavy cannons turn up once the Heavy tab would open, Vaelithra's later towers once she has fully upgraded enough towers, and the Sump Pump only in the Flooded Basement. The back room only sells upgrades for towers in your lineup. When no tower is left to draft, the draft is three upgrades and you take one.
+
+Dr. Samodovol still gets the **Doctor's pick**, and the Legal Elf's **Prompt Drop** comes after the draft. A win counts like any other won story night.
 
 ## Rooms (maps)
 

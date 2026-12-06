@@ -72,7 +72,7 @@ const COSMETIC_BLURB = {
 /** Keeper towers a room opens, in one line (their full text is long). */
 const TOWER_BLURB: Partial<Record<string, string>> = {
   desk: "Mynxi's bank: no shot, it saves 8 seeds every wave you survive, until a melon walks past and eats it.",
-  flask: "Vaelithra's leaking flask: drips a slowing puddle and spreads, soaking the carpet so fire burns weaker and puddles last longer.",
+  flask: "Vaelithra's leaking flask: drips slowing puddles. Drowsy fruit in them nod off, and sleep longer.",
 };
 /** The first sentence of a longer description. */
 const firstSentence = (text: string) => text.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? text;

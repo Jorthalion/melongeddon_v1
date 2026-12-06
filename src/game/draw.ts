@@ -1,6 +1,6 @@
 import { asset } from "../lib/asset.ts";
 import { BOARDS, EXIT_COLOR, CANNON, FLOOR, CARPET_DYE, CELL, SIEGE, gateStrip, VERGE_NOTE, bindLeg, carpetLegs, GLOBAL_RANGE, PASSIVE, carpetInReach, reachShape, roundedSpot, roostStageFor, boardLegs, carpetInReachAll, nearestSegment, VAEL_VALUES, type TowerKind, type World } from "./engine";
-import { DRAWN_KINDS, drawBoomerangShape, drawCannon, drawGlobeShape, drawPlaneShape, drawQuillShape, drawShot, drawFootShape, drawSpillTile, drawRoost, drawGreatPlinth } from "./drawCannons.ts";
+import { DRAWN_KINDS, drawBoomerangShape, drawCannon, drawGlobeShape, drawPlaneShape, drawQuillShape, drawShot, drawFootShape, drawRoost, drawGreatPlinth } from "./drawCannons.ts";
 import {
   STATUS_LOOK,
   applyStatusMotion,
@@ -210,7 +210,6 @@ const SPRITE_SRC = {
   flyStomp: asset("sprites/fly-stomp.webp"),
   flyGlobe: asset("sprites/fly-globe.webp"),
   honeyPrint: asset("sprites/honey-print.webp"),
-  spillFlask: asset("sprites/spill-flask.webp"),
   planetGold: asset("sprites/fly-planet-gold.webp"),
   planetBlue: asset("sprites/fly-planet-blue.webp"),
   planetRed: asset("sprites/fly-planet-red.webp"),
@@ -531,7 +530,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   if (look?.light) drawRoomLight(ctx, world, look.light);
   ctx.save();
   if (isBand(world)) ctx.clip(bandShape(world.points));
-  drawWet(ctx, world);
   ctx.restore();
   drawBasement(ctx, world, art);
   drawBell(ctx, world);
@@ -1053,12 +1051,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.fill();
   }
 
-  // Unstoppered spill tiles sit on the floor under everything else.
-  for (const t of world.towers)
-    for (const s of t.spill ?? []) {
-      if (ready(art.spillFlask)) blitFit(ctx, art.spillFlask, s.x, s.y + 2, 50, 42);
-      else drawSpillTile(ctx, s.x, s.y, world.anim);
-    }
   // Sold (or spent) towers sink away, their build run backwards. A board cleared all at once just goes.
   const standing = new Set(world.towers);
   const gone = [...lastTowers].filter((t) => !standing.has(t));
@@ -2651,7 +2643,6 @@ function drawChute(ctx: CanvasRenderingContext2D, world: World, end: { x: number
   ctx.restore();
 }
 
-/** The Unstoppered's wet carpet: a cool sheen and a few slow ripples on each soaked cell. */
 /**
  * Belts, stairs and growth beds, drawn over the carpet so a fast or healing stretch never looks
  * like plain carpet: belts are dark rubber with amber chevrons that run the carpet's way, stairs are
@@ -2897,25 +2888,6 @@ function drawDrops(ctx: CanvasRenderingContext2D, world: World) {
     const p = roundedSpot(world.points, c * CELL + CELL / 2, r * CELL + CELL / 2);
     drawDropMarker(ctx, p.x, p.y, waiting && world.hud.dropWave.includes(i), soon, world.anim);
   });
-}
-
-function drawWet(ctx: CanvasRenderingContext2D, world: World) {
-  if (!world.wet.size) return;
-  ctx.save();
-  for (const key of world.wet) {
-    const [c, r] = key.split(",").map(Number);
-    const x = c * CELL;
-    const y = r * CELL;
-    ctx.fillStyle = "rgba(70,120,150,0.22)";
-    ctx.fillRect(x, y, CELL, CELL);
-    const t = (world.anim * 0.6 + ((c * 7 + r * 13) % 10) / 10) % 1;
-    ctx.strokeStyle = `rgba(170,215,235,${0.35 * (1 - t)})`;
-    ctx.lineWidth = 1.2;
-    ctx.beginPath();
-    ctx.ellipse(x + CELL * 0.5, y + CELL * 0.55, 4 + t * 14, 2 + t * 6, 0, 0, Math.PI * 2);
-    ctx.stroke();
-  }
-  ctx.restore();
 }
 
 function fit(
