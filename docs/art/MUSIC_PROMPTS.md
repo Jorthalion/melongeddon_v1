@@ -13,7 +13,7 @@
 2. **The finale sounds like wave 3.** Karl's last wave plays the same loop as the rest of the night.
 3. **Every night sounds alike.** The Overflow (a flooded basement) and the Siege (geese and cats in the courtyard) have their own maps, enemies and art, but share Midnight's music.
 
-The Title, Setup and the Intro are fine on Midnight Library. The pause menu doesn't need a track: it should duck the music it's on (code, no prompt).
+The Title, Setup and the Intro are fine on Midnight Library. The pause menu doesn't need a track: it already plays the current one at 40%.
 
 ---
 
@@ -56,6 +56,5 @@ The two tracks were made in **Suno**, instrumental. To keep the new ones in the 
 - `consequence`, and `combat` on the last wave (or an Endless Karl wave) → Last Orders.
 - `poster` / `prep` / `combat` / `upgrade` on the Overflow → The Overflow; on the Siege → The Siege; Endless and Acquisitions → The Long Night (or Keepers until it exists).
 - The Grand Catalogue card open → The Grand Catalogue.
-- The pause menu: same track, about half volume.
 
 A track that isn't there yet falls back to today's two, so they can arrive one at a time.

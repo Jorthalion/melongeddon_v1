@@ -36,10 +36,24 @@ export function isMusicOn() {
 export function setMusicOn(next: boolean) {
   musicOn = next;
   save("melongeddon:music", next ? "1" : "0");
-  if (musicBus && ctx) musicBus.gain.setTargetAtTime(next ? MUSIC_LEVEL : 0, ctx.currentTime, 0.2);
+  if (musicBus && ctx) musicBus.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.2);
 }
 
 const MUSIC_LEVEL = 0.55;
+/** How loud the music plays while the pause menu is open, as a share of its usual level. */
+export const PAUSE_DUCK = 0.4;
+let ducked = false;
+
+function musicLevel() {
+  return musicOn ? MUSIC_LEVEL * (ducked ? PAUSE_DUCK : 1) : 0;
+}
+
+/** Quiets the music while the pause menu is open (same track, same place), and brings it back after. */
+export function setMusicDucked(next: boolean) {
+  if (next === ducked) return;
+  ducked = next;
+  if (musicBus && ctx) musicBus.gain.setTargetAtTime(musicLevel(), ctx.currentTime, 0.25);
+}
 
 export function unlockAudio() {
   if (typeof window === "undefined") return;
@@ -54,7 +68,7 @@ export function unlockAudio() {
     sfxBus.gain.value = 0.9;
     sfxBus.connect(master);
     musicBus = ctx.createGain();
-    musicBus.gain.value = musicOn ? MUSIC_LEVEL : 0;
+    musicBus.gain.value = musicLevel();
     musicBus.connect(master);
     noise = ctx.createBuffer(1, ctx.sampleRate, ctx.sampleRate);
     const data = noise.getChannelData(0);
