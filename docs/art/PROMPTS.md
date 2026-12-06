@@ -30,7 +30,7 @@ Every image here is optional: the game already draws a stand-in for each one. Se
 | Status overlays (2) | ice block, flame tongues |
 | Animations (90) | build and idle strips for 30 towers; walk and pop strips for 15 fruit and enemies |
 
-**Still needed:** Dr. Samodovol's Study and Archaeological Dig (`sig-study.png`, `sig-dig.png`, "Dr. Samodovol's second and third" below), and nine of the sixteen keeper portraits (plus a repaint of Quackarot's Level 10) in section 4 (a personal first portrait and a Level 10 one for each keeper). Everything else asked for in this file is in the game.
+**Still needed:** Dr. Samodovol's Study and Archaeological Dig (`sig-study.png`, `sig-dig.png`, "Dr. Samodovol's second and third" below), and nine of the sixteen keeper portraits in section 4 (a personal first portrait and a Level 10 one for each keeper). Everything else asked for in this file is in the game.
 
 ---
 
@@ -378,7 +378,7 @@ Then add the line for that map:
 
 ## 4. Keeper portraits: a personal first portrait and a top-level one
 
-**Done so far:** Dr. Samodovol's first portrait, and both of Vaelithra's, the Legal Elf's and Quackarot's (their `-top` portraits are switched on). Quackarot's Level 10 is a **stand-in to repaint**: it gave him white face feathers, armour instead of the hoodie, and cheering geese; keep his yellow face and orange hoodie and change only what the prompt says. Nine to go, plus that repaint.
+**Done so far:** Dr. Samodovol's first portrait, and both of Vaelithra's, the Legal Elf's and Quackarot's (their `-top` portraits are switched on). Nine to go.
 
 Each keeper gets two portraits:
 
