@@ -4,13 +4,16 @@
  * night, and apply from the next run.
  */
 import type { Difficulty, HeroId } from "./rules.ts";
-import { HEROES } from "./rules.ts";
+import { HEROES, MIDNIGHT_WAVES } from "./rules.ts";
 
 export const MAX_LEVEL = 10;
 /** Levels that open a perk choice. */
 export const PERK_LEVELS = [2, 4, 6, 8, 10] as const;
 
-/** XP for each wave cleared, and on top of that for winning a story night. */
+/**
+ * XP for a wave cleared, on average over a whole night (later waves pay more: see `waveXp`), and on top
+ * of that for winning a story night.
+ */
 export const XP_PER_WAVE = 10;
 export const XP_WIN = 50;
 export const XP_RATE: Record<Difficulty, number> = { easy: 0.5, normal: 1, hard: 1.5, overdue: 2 };
@@ -323,9 +326,10 @@ export function maxedProgress(pick: 0 | 1 = 0): KeeperProgress {
 
 /** Tiers open at the keeper's level get a pick (the first perk if none yet); locked tiers lose theirs. */
 export function normalizeRecord(rec: KeeperRecord): KeeperRecord {
-  const level = levelFor(rec.xp);
+  const xp = Number.isFinite(rec.xp) ? Math.min(XP_MAX, Math.max(0, rec.xp)) : 0;
+  const level = levelFor(xp);
   return {
-    xp: rec.xp,
+    xp,
     picks: PERK_LEVELS.map((at, i) => (level >= at ? (rec.picks[i] === 1 ? 1 : 0) : null)),
     ...(rec.misread ? { misread: true } : {}),
   };
@@ -399,31 +403,88 @@ export function perkFx(hero: HeroId | null, rec: KeeperRecord | undefined): Requ
   return out;
 }
 
-/** XP a cleared wave is worth, and the bonus for a win, at this difficulty. */
-export const waveXp = (difficulty: Difficulty) => Math.round(XP_PER_WAVE * XP_RATE[difficulty]);
+/** The most XP a keeper record holds (far past level 10). A save edited higher is cut down to this. */
+export const XP_MAX = 1_000_000;
+
+/** The average XP a wave pays over a whole night at this difficulty (every wave paid this before later waves paid more). */
+export const avgWaveXp = (difficulty: Difficulty) => Math.round(XP_PER_WAVE * XP_RATE[difficulty]);
+/** Wave XP for the first `k` waves of a `waves`-wave night: wave i weighs 2i / (waves + 1), so the whole night adds up as before. */
+const waveXpSoFar = (difficulty: Difficulty, k: number, waves: number) =>
+  Math.round((avgWaveXp(difficulty) * k * (k + 1)) / (waves + 1));
+
+/**
+ * XP for clearing wave `wave` (1 = the first) of a night of `waves` waves, at this difficulty. Later waves
+ * pay more: wave i weighs 2i / (waves + 1), rounded so that a whole night pays exactly `waves` times
+ * `avgWaveXp` (10 a wave on Normal), as when every wave paid the same. So clearing wave 1 and restarting
+ * earns next to nothing. Endless (`waves` 0) pays as Midnight does wave by wave, and every wave past
+ * Midnight's last pays what that last one does.
+ */
+export function waveXp(difficulty: Difficulty, wave: number, waves: number) {
+  const n = waves > 0 ? Math.floor(waves) : MIDNIGHT_WAVES;
+  if (!Number.isFinite(wave) || !Number.isFinite(n) || n < 1) return 0;
+  const i = Math.max(1, Math.min(n, Math.floor(wave)));
+  return waveXpSoFar(difficulty, i, n) - waveXpSoFar(difficulty, i - 1, n);
+}
 export const winXp = (difficulty: Difficulty) => Math.round(XP_WIN * XP_RATE[difficulty]);
 
 const KEEPERS_KEY = "melongeddon-keepers";
 
-export function loadProgress(): KeeperProgress {
+/** Keeper levels as saved, read defensively: unknown keepers dropped, bad XP 0, XP past `XP_MAX` cut down. */
+export function parseProgress(raw: unknown): KeeperProgress {
   const out = emptyProgress();
-  try {
-    const raw = JSON.parse(localStorage.getItem(KEEPERS_KEY) ?? "{}") as Record<string, Partial<KeeperRecord>>;
-    for (const hero of HEROES) {
-      const r = raw?.[hero];
-      if (!r) continue;
-      const xp = Number(r.xp);
-      const picks = Array.isArray(r.picks) ? r.picks : [];
-      out[hero] = normalizeRecord({
-        xp: Number.isFinite(xp) && xp > 0 ? Math.floor(xp) : 0,
-        picks: PERK_LEVELS.map((_, i) => (picks[i] === 1 ? 1 : picks[i] === 0 ? 0 : null)),
-        misread: r.misread === true,
-      });
-    }
-  } catch {
-    /* start fresh */
+  if (!raw || typeof raw !== "object") return out;
+  for (const hero of HEROES) {
+    const r = (raw as Record<string, Partial<KeeperRecord> | undefined>)[hero];
+    if (!r || typeof r !== "object") continue;
+    const xp = Number(r.xp);
+    const picks = Array.isArray(r.picks) ? r.picks : [];
+    out[hero] = normalizeRecord({
+      xp: Number.isFinite(xp) && xp > 0 ? Math.floor(xp) : 0,
+      picks: PERK_LEVELS.map((_, i) => (picks[i] === 1 ? 1 : picks[i] === 0 ? 0 : null)),
+      misread: r.misread === true,
+    });
   }
   return out;
+}
+
+export function loadProgress(): KeeperProgress {
+  try {
+    return parseProgress(JSON.parse(localStorage.getItem(KEEPERS_KEY) ?? "{}"));
+  } catch {
+    return emptyProgress();
+  }
+}
+
+/**
+ * Keeper levels written by one tab while another may have written since (two tabs open): `base` is what
+ * this tab last read or wrote, `ours` what it holds now, `stored` what is in storage now. XP adds what this
+ * tab earned since `base` onto the stored XP, so neither tab's XP is lost; a perk pick or the misread note
+ * this tab changed wins, anything it didn't change stays as stored.
+ */
+export function mergeProgress(base: KeeperProgress, ours: KeeperProgress, stored: KeeperProgress): KeeperProgress {
+  const out = { ...stored };
+  for (const hero of HEROES) {
+    const b = base[hero];
+    const o = ours[hero];
+    const s = stored[hero];
+    if (!o) continue;
+    if (!b || !s) {
+      out[hero] = o;
+      continue;
+    }
+    const gained = Math.max(0, o.xp - b.xp);
+    const picks = PERK_LEVELS.map((_, i) => (o.picks[i] !== b.picks[i] ? o.picks[i] : s.picks[i]));
+    const misread = o.misread !== b.misread ? o.misread : s.misread;
+    out[hero] = normalizeRecord({ xp: s.xp + gained, picks, misread });
+  }
+  return out;
+}
+
+/** Save keeper levels, merged with whatever another tab saved since `base` (see `mergeProgress`). Returns what was saved. */
+export function saveProgressMerged(base: KeeperProgress, ours: KeeperProgress): KeeperProgress {
+  const merged = mergeProgress(base, ours, loadProgress());
+  saveProgress(merged);
+  return merged;
 }
 
 export function saveProgress(p: KeeperProgress) {

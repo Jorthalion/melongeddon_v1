@@ -7,6 +7,10 @@
 @custom-variant touch (@media (pointer: coarse));
 /* A phone on its side: short, wide and touch. */
 @custom-variant phoneland (@media (pointer: coarse) and (orientation: landscape) and (max-height: 500px));
+/* A short window or phone (an iPhone upright, a 760x480 window): long card lists go compact. */
+@custom-variant short (@media (max-height: 760px));
+/* Very short: an iPhone SE upright, any phone on its side. */
+@custom-variant tiny (@media (max-height: 600px));
 
 @theme {
   --color-ink: #140e12;

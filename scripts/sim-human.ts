@@ -92,6 +92,10 @@ export interface HumanKit {
   avoid?: TowerKind[];
   keeperAt?: Partial<Record<TowerKind, number>>;
   noGreat?: boolean;
+  /** Acquisitions: the towers that can be built right now (undefined: any). */
+  lineup?: () => TowerKind[];
+  /** Acquisitions: cycle only the usual core cannons, not every drafted shooter (--draft focus). */
+  focusLineup?: boolean;
   /** Tests: back-room fittings it never buys (--ban; shelf upgrades are banned in sim-core). */
   ban?: string[];
   /** Scenarios: towers to build first, in this order, each where it belongs (a lamp by the cannons...); --avoid doesn't stop them. */
@@ -422,6 +426,18 @@ export function makeHuman(kit: HumanKit) {
       const w = ok({ kind: step.kind, place: step.place, why: "keeper" });
       if (w) return w;
     }
+    // Acquisitions: one of each other thing it drafted (the plans above don't have them all), since it paid a pick for it.
+    const lineup = kit.lineup?.() ?? [];
+    for (const k of lineup) {
+      if (has(k) || (KEEPER_PLAN[hero] ?? []).some((s) => s.kind === k) || k === "geese") continue;
+      const heavy = k === "press" || k === "organ" || k === "scope";
+      const w =
+        k === "compost" ? (n >= 3 && world.hud.wave <= 10 ? ok({ kind: k, place: "useless", why: "drafted" }) : null)
+        : heavy ? (n >= 6 && world.hud.wave >= 6 ? ok({ kind: k, place: "cover", why: "drafted" }) : null)
+        : isSignature(k) && k !== sig && n >= 4 ? ok({ kind: k, place: PLACE_OF[k] ?? "cover", why: "drafted" })
+        : null;
+      if (w) return w;
+    }
     // Quackarot's Anti-Geese Protocol before a boss or a top-threat wave.
     if (hero === "quack" && world.hud.phase === "prep" && n >= 5 && !has("geese") && !world.hud.geeseSpent && now && (now.groups.some((g) => g.boss) || now.pips >= 4)) {
       const w = ok({ kind: "geese", place: "late", why: "keeper" });
@@ -535,8 +551,12 @@ export function makeHuman(kit: HumanKit) {
   /** The next cannon in the cycle (Vael, planning a Flask, takes no Fire cannon: fire wakes her sleepers); the abuse bot's pick instead. */
   const coreWant = (skip: Set<TowerKind>): Want | null => {
     if (abuser) return abuseWant(skip);
-    for (let i = 0; i < CORE.length; i++) {
-      let k = CORE[(coreBuilt + i) % CORE.length];
+    // Acquisitions: the core is what's been drafted: the usual cycle, plus each other shared shooter once.
+    const lineup = kit.lineup?.();
+    const extra = lineup && !kit.focusLineup ? lineup.filter((k) => isShooter(k) && !isSignature(k) && !CORE.includes(k) && !["peeler", "ink", "press", "organ", "scope"].includes(k)) : [];
+    const core = lineup ? [...CORE.filter((k) => lineup.includes(hero === "vael" && k === "fire" ? "still" : k)), ...extra] : CORE;
+    for (let i = 0; i < core.length; i++) {
+      let k = core[(coreBuilt + i) % core.length];
       if (hero === "vael" && k === "fire") k = "still";
       if (!skip.has(k)) return { kind: k, place: "cover", why: "core" };
     }
@@ -624,6 +644,8 @@ export function makeHuman(kit: HumanKit) {
     // Sir Michael merges pairs into Great towers once the floor has enough cannons (merging early leaves carpet bare).
     if (abuser || shooters().length >= 5) kit.dragonChores();
     const skip = new Set<TowerKind>(kit.avoid ?? []);
+    const lineup = kit.lineup?.();
+    if (lineup) for (const k of Object.keys(TOWERS) as TowerKind[]) if (!lineup.includes(k)) skip.add(k);
     let mods = 0;
     for (let guard = 0; guard < (phase === "prep" ? 12 : 2); guard++) {
       const opening = kit.opener && openerAt < kit.opener.length ? kit.opener[openerAt] : null;
