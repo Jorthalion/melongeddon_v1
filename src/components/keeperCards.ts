@@ -1,5 +1,6 @@
 import { asset } from "@/lib/asset";
 import { KEEPER_START, type HeroId } from "@/game/engine";
+export { keeperPortrait } from "./keeperPortrait";
 
 /**
  * Setup-screen faces for the seven keepers. Each gets one line: the thing you feel on wave one.
@@ -14,6 +15,8 @@ export const KEEPERS: Array<{
   line: string;
   toneHz: number;
   portrait: string;
+  /** Shown instead of `portrait` once the keeper reaches the top level (docs/art/PROMPTS.md section 4). Set it when the painting is in. */
+  portraitTop?: string;
 }> = [
   {
     id: "mynxi",
@@ -88,4 +91,5 @@ export const KEEPERS: Array<{
     portrait: asset("sprites/portrait-asser.webp"),
   },
 ];
+
 
