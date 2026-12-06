@@ -54,6 +54,7 @@ export const KEEPERS: Array<{
     line: "Objection! throws back what's at the door. Honey, stomp, then the Scales pass sentence.",
     toneHz: 330,
     portrait: asset("sprites/portrait-elf.webp"),
+    portraitTop: asset("sprites/portrait-elf-top.webp"),
   },
   {
     id: "ooze",

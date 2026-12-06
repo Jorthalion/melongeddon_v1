@@ -30,7 +30,7 @@ Every image here is optional: the game already draws a stand-in for each one. Se
 | Status overlays (2) | ice block, flame tongues |
 | Animations (90) | build and idle strips for 30 towers; walk and pop strips for 15 fruit and enemies |
 
-**Still needed:** Dr. Samodovol's Study and Archaeological Dig (`sig-study.png`, `sig-dig.png`, "Dr. Samodovol's second and third" below), and thirteen of the sixteen keeper portraits in section 4 (a personal first portrait and a Level 10 one for each keeper). Everything else asked for in this file is in the game.
+**Still needed:** Dr. Samodovol's Study and Archaeological Dig (`sig-study.png`, `sig-dig.png`, "Dr. Samodovol's second and third" below), and eleven of the sixteen keeper portraits in section 4 (a personal first portrait and a Level 10 one for each keeper). Everything else asked for in this file is in the game.
 
 ---
 
@@ -378,7 +378,7 @@ Then add the line for that map:
 
 ## 4. Keeper portraits: a personal first portrait and a top-level one
 
-**Done so far:** Dr. Samodovol's first portrait, and both of Vaelithra's (`portrait-vael-top.webp` is switched on). Thirteen to go.
+**Done so far:** Dr. Samodovol's first portrait, and both of Vaelithra's and the Legal Elf's (their `-top` portraits are switched on). Eleven to go.
 
 Each keeper gets two portraits:
 
