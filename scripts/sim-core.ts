@@ -41,6 +41,7 @@ import {
 } from "../src/game/engine.ts";
 import { ELF_VALUES, carpetAlong, CELL as TILE, type World as SimWorld } from "../src/game/engine.ts";
 import { makeHuman } from "./sim-human.ts";
+import { protectDraft, takeDraft, type Protect, type DraftLog, type DraftStyle } from "./sim-draft.ts";
 
 /**
  * Every bot objects the same way: the Legal Elf presses Objection! when 3 or more fruit, or any fruit with
@@ -111,6 +112,14 @@ export interface RunConfig {
   /** The abuse bot: spam this kind from the start instead of finding the strongest (--abuse KIND), or a combo of kinds
    * split evenly (--abuse fire,freeze). */
   abuse?: TowerKind | TowerKind[];
+  /** Acquisitions: how the bot drafts (default "smart", see sim-draft.ts). */
+  draft?: DraftStyle;
+  /** Acquisitions what-if (the simulator only, not the game): towers already in the lineup. */
+  grant?: TowerKind[];
+  /** Trick and heavy cannons wait for their unlocks, as they do for a player (default: the bots may build any of them). */
+  locks?: boolean;
+  /** Acquisitions what-if (the simulator only, not the game): bad-draft protections. */
+  protect?: Protect;
   /** Tests: called between waves, after the bot has built and just before the wave starts. */
   onPrep?: (world: ReturnType<typeof createWorld>["world"], api: ReturnType<typeof createWorld>) => void;
 }
@@ -156,6 +165,9 @@ export interface RunResult {
   builtBy: Partial<Record<TowerKind, number>>;
   /** The human bot only: why it built what it built ("core", "lamp", "shells ahead", "keeper", "back room"...), counted. */
   tactics?: Record<string, number>;
+  /** Acquisitions: the lineup at the end, and every draft. */
+  drafted?: TowerKind[];
+  drafts?: DraftLog[];
   /** The abuse bot only: the kind it ended up spamming ("fire+freeze" for a combo). */
   abused?: string;
 }
@@ -186,6 +198,11 @@ function mulberry32(seed: number) {
  * bots' runs (sim-results/final10), where Juicy first won 81% of Normal and Hard runs and Rapid first 48%.
  */
 export function smartPick(offer: UpgradeId[], owned: UpgradeId[], board: TowerKind[], wave: number): UpgradeId {
+  return offer.reduce((best, id) => (upgradeScore(id, owned, board, wave) > upgradeScore(best, owned, board, wave) ? id : best), offer[0]);
+}
+
+/** One shelf card's worth to that player (see smartPick). */
+export function upgradeScore(card: UpgradeId, owned: UpgradeId[], board: TowerKind[], wave: number): number {
   const count = (k: TowerKind) => board.filter((b) => b === k).length;
   const cannons = board.filter((k) => k === "melon" || k === "mortar" || k === "fire" || k === "freeze").length;
   // Juicy, Splatter and Electric never go off from a melon cannon.
@@ -217,7 +234,7 @@ export function smartPick(offer: UpgradeId[], owned: UpgradeId[], board: TowerKi
       default: return 1;
     }
   };
-  return offer.reduce((best, id) => (score(id) > score(best) ? id : best), offer[0]);
+  return score(card);
 }
 
 export function simulateRun(config: RunConfig): RunResult {
@@ -234,7 +251,7 @@ export function simulateRun(config: RunConfig): RunResult {
 function play(config: RunConfig, rng: () => number): RunResult {
   // Everything unlocked so any map can be chosen; bookmarks only apply when one is set.
   // Trick cannons normally open with keeper levels; the bots may build any of them.
-  const api = createWorld(() => {}, { meta: ALL_UNLOCKED, keepers: config.keepers, allTricks: true, siegeOpen: true });
+  const api = createWorld(() => {}, { meta: ALL_UNLOCKED, keepers: config.keepers, allTricks: !config.locks, siegeOpen: true });
   const { world } = api;
 
   api.openSetup();
@@ -275,6 +292,7 @@ function play(config: RunConfig, rng: () => number): RunResult {
   };
   resample();
 
+  if (config.grant?.length) world.hud.drafted = [...new Set([...world.hud.drafted, ...config.grant])];
   let placed = 0;
   const spentBy: Partial<Record<TowerKind, number>> = {};
   const builtBy: Partial<Record<TowerKind, number>> = {};
@@ -503,9 +521,9 @@ function play(config: RunConfig, rng: () => number): RunResult {
     return best;
   };
 
-  /** A tile with a tower on it (a Great tower covers two; an Unstoppered's spills count too). */
+  /** A tile with a tower on it (a Great tower covers two). */
   const taken = (c: number, r: number) =>
-    world.towers.some((t) => (t.c === c && t.r === r) || (t.great?.c === c && t.great?.r === r) || (t.spill?.some((x) => x.c === c && x.r === r) ?? false));
+    world.towers.some((t) => (t.c === c && t.r === r) || (t.great?.c === c && t.great?.r === r));
 
   /** Sir Michael between builds: merge a matching pair into a Great tower, and feed the Roost, when he can afford it. */
   const dragonChores = () => {
@@ -600,6 +618,9 @@ function play(config: RunConfig, rng: () => number): RunResult {
           },
           dragonChores,
           avoid: config.avoid,
+          // Acquisitions: only the lineup can be built.
+          lineup: config.night === "draft" ? () => world.hud.drafted : undefined,
+          focusLineup: config.draft === "focus",
           ban: config.ban,
           keeperAt: config.keeperAt,
           noGreat: config.noGreat,
@@ -658,6 +679,7 @@ function play(config: RunConfig, rng: () => number): RunResult {
   const leaks: number[] = [];
   /** Vaelithra: the wave each step of her ladder opened on. */
   const vaelSteps: number[] = [];
+  const drafts: DraftLog[] = [];
   let t = 0;
   let sinceBuild = 0;
   let prevLives = world.hud.lives;
@@ -688,6 +710,11 @@ function play(config: RunConfig, rng: () => number): RunResult {
       api.startWave();
     } else if (phase === "consequence") {
       api.startWave();
+    } else if (phase === "upgrade" && world.hud.draftOffer.length) {
+      if (config.protect) protectDraft(api, config.protect, rng, !config.locks);
+      drafts.push(takeDraft(api, config.draft ?? "smart", rng, config.ban));
+      if (world.hud.draftOffer.length) throw new Error("Bot could not draft");
+      continue;
     } else if (phase === "upgrade") {
       const offered = world.hud.offer.map((u) => u.id);
       const allowed = offered.filter((id) => !(config.ban ?? []).includes(id));
@@ -719,7 +746,8 @@ function play(config: RunConfig, rng: () => number): RunResult {
     } else {
       throw new Error(`Bot stuck in phase ${phase}`);
     }
-    if (world.hud.phase === phase && phase !== "prep") {
+    // An extra shelf (the Elf's Prompt Drop) may follow the first.
+    if (world.hud.phase === phase && phase !== "prep" && !(phase === "upgrade" && world.hud.offer.length)) {
       throw new Error(`Bot could not leave phase ${phase}`);
     }
   }
@@ -767,6 +795,7 @@ function play(config: RunConfig, rng: () => number): RunResult {
     }, {}),
     spentBy,
     builtBy,
+    ...(config.night === "draft" ? { drafted: [...world.hud.drafted], drafts } : {}),
     ...(human ? { tactics: human.why } : {}),
     ...(config.strategy === "abuse" && human?.focus() ? { abused: human.focus()! } : {}),
   };

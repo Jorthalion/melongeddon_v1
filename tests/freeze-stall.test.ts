@@ -1,15 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_UNLOCKED, CELL, THAW, createWorld, emptyProgress, stepWorld, type MapId, type TowerKind } from "../src/game/engine.ts";
+import { ALL_UNLOCKED, CELL, THAW, createWorld, emptyProgress, stepWorld, type HeroId, type MapId, type TowerKind } from "../src/game/engine.ts";
 
 // Issue 1b (phone bot, the Greenhouse, wave 14): a Freeze cannon that fires faster than its freeze
 // lasts held the last fruit of a wave frozen for 36 minutes, with no damage tower in reach, so the
 // wave never ended. One unbroken freeze now lasts THAW.hold at most, then the fruit walks a moment before
 // it can freeze again, so it always creeps on.
-function start(map: MapId = "greenhouse") {
-  const api = createWorld(() => {}, { meta: ALL_UNLOCKED, keepers: emptyProgress(), setup: { night: "midnight", map, hero: "vael" } });
+function start(map: MapId = "greenhouse", hero: HeroId = "vael") {
+  const api = createWorld(() => {}, { meta: ALL_UNLOCKED, keepers: emptyProgress(), setup: { night: "midnight", map, hero } });
   api.openSetup();
-  api.chooseHero("vael");
+  api.chooseHero(hero);
   api.beginNight();
   api.world.hud.seeds = 99999;
   api.world.hud.lives = 999;
@@ -152,4 +152,38 @@ test("a Freeze hit on a thawing fruit still puts out its fire", () => {
   assert.ok((f.doused ?? 0) > 0 && (f.burnT ?? 0) <= 0, "doused");
   assert.ok((f.frost ?? 0) > 0, "and frosted");
   assert.ok(f.freeze <= 0, "but not frozen");
+});
+
+// Fuzzer (Acquisitions, the Greenhouse, wave 14): a Creeping Squash sat on its own vine, healing, for good.
+// A Freeze cannon and two Bell towers took turns: every hush landed on the ice and started the THAW count
+// again, so the freeze never ran out and the fruit never walked. A stop on top of the ice now counts towards
+// the same THAW.hold, and it gets its moment's walk after.
+test("a Bell between Freeze hits doesn't start the thaw count again", () => {
+  const api = start("greenhouse", "mynxi");
+  const w = api.world;
+  const bend = w.points[3];
+  const freeze = buildNear(api, "freeze", bend.x, bend.y);
+  const bell = buildNear(api, "bell", bend.x, bend.y);
+  api.startWave();
+  for (let i = 0; i < 60 * 30 && !w.enemies.length; i++) stepWorld(w, 1 / 60);
+  const f = w.enemies[0];
+  Object.assign(f, { x: bend.x, y: bend.y, wp: 3, hp: 1e9, maxHp: 1e9, guard: "none", shell: 0, boss: false });
+  const at = { x: f.x, y: f.y };
+  let held = 0;
+  let longest = 0;
+  let hushes = 0;
+  for (let i = 0; i < 60 * 60; i++) {
+    w.enemies = [f];
+    // The cannon is always ready again; a hush every two seconds (two bells half a ring apart).
+    freeze.cd = Math.min(freeze.cd, 0.2);
+    bell.cd = i % 120 === 60 ? 0 : 99;
+    stepWorld(w, 1 / 60);
+    if (i % 120 === 60 && f.stunBy === "bell") hushes++;
+    held = f.slow === 0 ? held + 1 / 60 : 0;
+    longest = Math.max(longest, held);
+  }
+  assert.ok(hushes >= 5, `the bell rang on it (${hushes})`);
+  assert.ok(Math.hypot(f.x - at.x, f.y - at.y) > CELL * 2, `it crept on (${Math.round(Math.hypot(f.x - at.x, f.y - at.y))} px in 60 s)`);
+  // The ice holds THAW.hold at most; a hush landing at the very end can add its own stop.
+  assert.ok(longest <= THAW.hold + 1, `held ${longest.toFixed(2)} s at a stretch`);
 });

@@ -75,7 +75,7 @@ test("on the Siege the human bot can aim at Box Cats before they come, and cover
 });
 
 test("the human bot uses the keepers' own towers", () => {
-  // Vael: a Flask, and no Fire cannon on the wet carpet.
+  // Vael: a Flask, and no Fire cannon with it (fire wakes her sleepers).
   let fireWithFlask = false;
   const vael = simulateRun(
     human("vael", "midnight", "annex", {

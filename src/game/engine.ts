@@ -1,6 +1,6 @@
 import {
   CELL, BOARDS, baseMap, withLayouts, takesShortcut, boardSize, CANNON_UPGRADES, DIFFICULTIES, STATS, TOWERS, UPGRADES, WAVES, WAVE_COUNT, nightLength, carpetInReach, reachShape,
-  BALANCE, DROWSY, THAW, PICKS, canTake, isTowerPick, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
+  BALANCE, DROWSY, THAW, PICKS, PUDDLE, fullyFitted, canTake, isTowerPick, pickParts, PICK_KINDS, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, rerollPrice, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
   type Difficulty, type EnemyKind, type Guard, type HeroId, type MapId,
   type ModId, type NightId, type Phase, type SpawnSpec, type TowerKind, type UpgradeDef, type UpgradeId,
   HEROES, KEEPER_NAMES, KEEPER_START, SIGNATURE, KEEPER_TOWERS, isSignature, TOWER_TYPE, groupOf, TRICK_LEVEL, shelfCells,
@@ -31,6 +31,8 @@ import {
   loadMeta,
   loadPick,
   saveMeta,
+  saveMetaMerged,
+  mergeMeta,
   savePick,
   unlockedIds,
   unlockedMaps,
@@ -49,6 +51,8 @@ import {
   normalizeRecord,
   perkFx,
   saveProgress,
+  saveProgressMerged,
+  mergeProgress,
   waveXp,
   winXp,
   PERK_LEVELS,
@@ -66,6 +70,9 @@ import {
   migrate,
   quietContext,
   saveAchievements,
+  saveAchievementsMerged,
+  storedAchievements,
+  mergeAchievements,
   settle,
   tierSum,
   type Ledger,
@@ -378,8 +385,6 @@ interface Tower {
   copied?: boolean;
   /** Pipe Organ: chords played (every third is a crescendo). */
   chord?: number;
-  /** Unstoppered: the extra tiles it has spilled onto, each dripping on its own timer. */
-  spill?: Array<{ c: number; r: number; x: number; y: number; cd: number }>;
   /** Seeds spent on this tower (build + shop mods). Sell refunds a share of it. */
   paid: number;
   /** Waves cleared when it was built (the History Lectern publishes and the Dig digs by the waves since). */
@@ -729,6 +734,12 @@ export interface Hud {
   /** Vaelithra's ladder: how many of her three later towers are open tonight, and fully upgraded towers on the board now. */
   vaelOpen: number;
   fullyUpgraded: number;
+  /** Acquisitions: the towers in your lineup (only these can be built). Empty on every other night. */
+  drafted: TowerKind[];
+  /** Acquisitions: the tower cards on the draft in front of you (beside the upgrade cards in `offer`). */
+  draftOffer: TowerKind[];
+  /** Acquisitions: tower rerolls used this run (the first DRAFT.freeRerolls are free). */
+  draftRerolls: number;
   /**
    * Dr. Samodovol's shelves: the "Doctor's pick" on the current shelf, an extra real upgrade from
    * further along the shelves (two with Second Opinion). Empty for everyone else.
@@ -856,7 +867,7 @@ export interface SetupRecord {
 }
 
 const SETUP_KEY = "melongeddon-setup";
-const NIGHTS: NightId[] = ["midnight", "overflow", "siege", "endless"];
+const NIGHTS: NightId[] = ["midnight", "overflow", "siege", "endless", "draft"];
 
 export const DEFAULT_SETUP: SetupRecord = {
   night: "midnight",
@@ -959,7 +970,8 @@ function readBest(key = BEST_KEY): number {
 
 function writeBest(n: number, key = BEST_KEY) {
   try {
-    localStorage.setItem(key, String(n));
+    // Another tab may hold a better one: keep the higher.
+    localStorage.setItem(key, String(Math.max(n, readBest(key))));
   } catch {
     /* ignore */
   }
@@ -1010,8 +1022,6 @@ export interface World {
   writing: { x: number; y: number; life: number }[];
   rings: Ring[];
   stomps: Stomp[];
-  /** Carpet cells the Unstoppered's spills have soaked ("c,r"), for the rest of the night. */
-  wet: Set<string>;
   flyers: Flyer[];
   stains: Stain[];
   /** Drawing only: status trails and combo marks on the carpet (capped at STATUS_LOOK.maxMarks, cleared with the wave). */
@@ -1107,6 +1117,8 @@ export const RUN_KEY = "melongeddon-run";
 export const RUN_SAVE_VERSION = 1;
 /** The phases a night can be saved in. */
 const RUN_PHASES: Phase[] = ["prep", "combat", "upgrade", "consequence"];
+/** The furthest wave `api.wavePreview` looks at (Endless waves keep growing; past this they would take seconds to list). */
+const PREVIEW_MAX = 999;
 /** Progress the game saves as it goes: a resumed night keeps the stored values, not the ones in the snapshot. */
 const RUN_KEEP_HUD = [
   "best", "endlessBest", "unlocked", "maps", "keepers", "shelves", "ledger", "rooms", "fragments", "fragmentsEarned",
@@ -1127,7 +1139,7 @@ export function encodeRun(value: unknown): string {
 }
 
 /** Read a saved night (null if it isn't one this build can use). */
-export function decodeRun(raw: string): { v: number; world: Record<string, unknown> & { hud: Hud }; vars: RunVars } | null {
+export function decodeRun(raw: string): { v: number; dev?: boolean; world: Record<string, unknown> & { hud: Hud }; vars: RunVars } | null {
   try {
     const snap = JSON.parse(raw, (_key, v) => {
       if (v && typeof v === "object" && !Array.isArray(v)) {
@@ -1137,7 +1149,9 @@ export function decodeRun(raw: string): { v: number; world: Record<string, unkno
       }
       return v;
     });
-    if (!snap || snap.v !== RUN_SAVE_VERSION || !snap.world?.hud || !snap.vars) return null;
+    if (!snap || typeof snap !== "object" || snap.v !== RUN_SAVE_VERSION) return null;
+    if (!snap.world || typeof snap.world !== "object" || !snap.world.hud || typeof snap.world.hud !== "object") return null;
+    if (!snap.vars || typeof snap.vars !== "object") return null;
     if (!RUN_PHASES.includes(snap.world.hud.phase) || !Array.isArray(snap.world.towers)) return null;
     return snap;
   } catch {
@@ -1145,13 +1159,71 @@ export function decodeRun(raw: string): { v: number; world: Record<string, unkno
   }
 }
 
-/** What the Title says about a saved night ("Resume wave 4"), or null if there's none it can use. */
-export function runSummary(raw: string | null): { wave: number; waveCount: number; night: NightId; hero: HeroId; seeds: number; lives: number; maxLives: number } | null {
+/** What the Title shows about a saved night ("Resume wave 4"). */
+export interface RunSummary {
+  wave: number;
+  waveCount: number;
+  night: NightId;
+  hero: HeroId;
+  seeds: number;
+  lives: number;
+  maxLives: number;
+}
+
+/**
+ * What the Title says about a saved night ("Resume wave 4"), or null if there's none it can read. This only
+ * reads it: `api.runInfo` also runs the checks `resumeRun` makes, and is what the Title uses.
+ */
+export function runSummary(raw: string | null): RunSummary | null {
   if (!raw) return null;
   const snap = decodeRun(raw);
   const h = snap?.world.hud;
   if (!h || !h.hero) return null;
   return { wave: h.wave, waveCount: h.waveCount, night: h.night, hero: h.hero, seeds: h.seeds, lives: h.lives, maxLives: h.maxLives };
+}
+
+/** A saved night was played (even in part) in developer mode: it never comes back as a real night. */
+export function devRun(snap: { dev?: boolean; world: { hud: Hud } }) {
+  return snap.dev === true || snap.world.hud.dev === true;
+}
+
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+
+/**
+ * Why a saved night's towers can't stand where they are ("" if they can). Each one (and a Great tower's second
+ * tile) must be on a tile of `map` that can be built on, as the board is with the saved crank `aisles` (the
+ * Compact Stacks), worked out afresh rather than read from the save, and no two may share a tile.
+ */
+export function towerTilesProblem(map: MapId, aisles: unknown, towers: ReadonlyArray<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } | null }>): string {
+  const board = BOARDS[map];
+  if (!board) return `unknown room ${String(map)}`;
+  const { cols, rows } = boardSize(map);
+  let corners = board.corners;
+  let open: number[] | undefined;
+  if (board.bays) {
+    const bays = board.bays;
+    if (!Array.isArray(aisles) || aisles.length !== bays.length || !aisles.every((a, i) => bays[i].aisles.includes(a))) return "the bays' aisles";
+    open = aisles as number[];
+    corners = pathFor(board, open);
+  }
+  const built = buildRoutes({ ...board, corners });
+  const shelves = shelfCells(map, built.cells, built.verge, open);
+  const tracks = trackCells(board);
+  for (const k of built.cells) tracks.delete(k);
+  const sign = board.signpost ? `${board.signpost[0]},${board.signpost[1]}` : "";
+  const used = new Set<string>();
+  for (const t of towers) {
+    const tiles: Array<[unknown, unknown]> = [[t.c, t.r]];
+    if (t.great != null) tiles.push([t.great.c, t.great.r]);
+    for (const [c, r] of tiles) {
+      if (!isInt(c) || !isInt(r) || c < 0 || r < 0 || c >= cols || r >= rows) return `a tower off the board (${String(c)}, ${String(r)})`;
+      const key = `${c},${r}`;
+      if (built.cells.has(key) || built.verge.has(key) || shelves.has(key) || tracks.has(key) || key === sign) return `a tower on a tile nothing can be built on (${key})`;
+      if (used.has(key)) return `two towers on one tile (${key})`;
+      used.add(key);
+    }
+  }
+  return "";
 }
 
 function refill(target: Set<unknown> | Map<unknown, unknown>, src: unknown) {
@@ -1176,6 +1248,10 @@ export function createWorld(
   /** The last-wave card's "Get ready first": back to the board between waves; the start button begins the finale. */
   prepareFinale: () => void;
   pickUpgrade: (id: UpgradeId) => void;
+  /** Acquisitions: take a tower card from the draft into the lineup. */
+  draftTower: (kind: TowerKind) => void;
+  /** Acquisitions: new tower cards on the draft in front of you (free at first, then for seeds). */
+  rerollDraft: () => void;
   chooseHero: (hero: HeroId) => void;
   chooseMap: (map: MapId) => void;
   chooseBuild: (kind: TowerKind) => void;
@@ -1255,6 +1331,15 @@ export function createWorld(
   saveRun: () => string | null;
   /** Title: pick up a night from `saveRun`. A wave comes back paused. False if the save can't be read. */
   resumeRun: (raw: string) => boolean;
+  /**
+   * Title: what "Resume" would bring back from a `saveRun` string, or null if this game would refuse it (it
+   * can't be read, fails the checks, or is a developer-mode night and developer mode is off).
+   */
+  runInfo: (raw: string | null) => RunSummary | null;
+  /** Why resumeRun would refuse a `saveRun` string ("" if it would take it): for tests and checks. */
+  runCheck: (raw: string) => string;
+  /** Take in progress another tab has saved since (keeper XP, stats, the Grand Catalogue). Writes nothing. */
+  syncProgress: () => void;
   /** Setup → Title. */
   backToTitle: () => void;
   /** Intro → Setup, keeping the choices. */
@@ -1397,6 +1482,9 @@ export function createWorld(
       heavyOpen: false,
       vaelOpen: 0,
       fullyUpgraded: 0,
+      drafted: [],
+      draftOffer: [],
+      draftRerolls: 0,
       setupPage: "who",
       builtKinds: [],
       pickCards: [],
@@ -1425,7 +1513,6 @@ export function createWorld(
     writing: [],
     rings: [],
     stomps: [],
-    wet: new Set<string>(),
     flyers: [],
     stains: [],
     marks: [],
@@ -1580,6 +1667,29 @@ export function createWorld(
     world.runLog.doctorOffered += picks.length;
     return [...real, ...picks];
   };
+  /**
+   * Acquisitions: the upgrade cards on a draft. Two (`DRAFT.upgrades`) drawn from the shelf the run is on, then the
+   * Doctor's pick for Dr. Samodovol. With no towers left to draft, the whole shelf.
+   */
+  const draftUpgrades = (step: 1 | 2 | 3): UpgradeDef[] => {
+    const shelf = buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds());
+    const towersLeft = draftPool(world.hud.hero, world.hud.drafted, draftOpts()).length > 0;
+    const want = towersLeft ? DRAFT.upgrades : DRAFT.size;
+    const pool = [...shelf];
+    const real: UpgradeDef[] = [];
+    while (real.length < want && pool.length) real.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
+    return withDoctorsPick(real, step);
+  };
+  const draftOpts = () => {
+    syncHeavy();
+    syncVael();
+    return { runLevel: world.hud.runLevel, lockedTowers: world.hud.lockedTowers, heavyOpen: world.hud.heavyOpen, vaelOpen: world.hud.vaelOpen, map: world.hud.map, allTricks: options.allTricks };
+  };
+  /** Acquisitions: the tower cards on a draft, topping the draft up to its size when upgrades run short. */
+  const draftTowers = (upgradeCards: number): TowerKind[] => {
+    const want = Math.max(DRAFT.towers, DRAFT.size - upgradeCards);
+    return drawTowers(draftPool(world.hud.hero, world.hud.drafted, draftOpts()), want);
+  };
   /** Ooze Clues: leaks absorbed this wave (one a wave, more with perks). */
   let absorbed = 0;
   /** Asser: Material's first line has been said tonight; Second Wind has been used tonight. */
@@ -1681,6 +1791,48 @@ export function createWorld(
       : persistKeepers
         ? loadProgress()
         : emptyProgress();
+  // Two tabs can be open on the same saves. Each save is written merged with what is stored now (XP and
+  // counts add this tab's gains, records take the higher, unlocks are joined), so neither tab's progress
+  // overwrites the other's. The *Base copies are what this tab last read from or wrote to storage.
+  const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+  let keepersBase = clone(world.hud.keepers);
+  let metaBase = clone(meta);
+  let shelfBase = clone(shelfSave);
+  const saveKeepers = () => {
+    if (!persistKeepers) return;
+    world.hud.keepers = saveProgressMerged(keepersBase, world.hud.keepers);
+    keepersBase = clone(world.hud.keepers);
+  };
+  const saveStats = () => {
+    if (!persistStats) return;
+    Object.assign(meta, saveMetaMerged(metaBase, meta));
+    metaBase = clone(meta);
+  };
+  const saveShelves = () => {
+    if (!persistStats) return;
+    shelfSave = saveAchievementsMerged(shelfBase, shelfSave);
+    shelfBase = clone(shelfSave);
+    applyRooms();
+  };
+  /** Take in what another tab saved since this one last read (nothing is written). */
+  const syncProgress = () => {
+    if (persistKeepers) {
+      const stored = loadProgress();
+      world.hud.keepers = mergeProgress(keepersBase, world.hud.keepers, stored);
+      keepersBase = stored;
+    }
+    if (persistStats) {
+      const stored = loadMeta();
+      Object.assign(meta, mergeMeta(metaBase, meta, stored));
+      metaBase = stored;
+      const shelves = storedAchievements();
+      shelfSave = mergeAchievements(shelfBase, shelfSave, shelves);
+      shelfBase = shelves;
+      applyRooms();
+      world.hud.best = Math.max(world.hud.best, readBest());
+      world.hud.endlessBest = Math.max(world.hud.endlessBest, readBest(ENDLESS_BEST_KEY));
+    }
+  };
   /** Perk effects for the run in play (set when a run starts). */
   let fx = perkFx(null, undefined);
   /** Is this the playing keeper's own tower? */
@@ -1696,7 +1848,7 @@ export function createWorld(
     const next = normalizeRecord({ xp: rec.xp + amount, picks: rec.picks });
     world.hud.keepers = { ...world.hud.keepers, [hero]: next };
     world.hud.xpRun += amount;
-    if (persistKeepers) saveProgress(world.hud.keepers);
+    saveKeepers();
     const after = levelFor(next.xp);
     if (after > before) {
       const perk = (PERK_LEVELS as readonly number[]).includes(after) ? " A new perk is ready on the setup screen." : "";
@@ -1712,7 +1864,7 @@ export function createWorld(
   /** Update lifetime stats. (Maps, bookmarks and keeper towers open from Grand Catalogue rooms, not from these.) */
   const record = (change: (m: MetaStats) => void) => {
     change(meta);
-    if (persistStats) saveMeta(meta);
+    saveStats();
   };
   /** The next back-room upgrade for `kind`: only that kind's own upgrades raise it. The tutorial's is free. */
   const roomPrice = (kind: TowerKind) =>
@@ -1766,6 +1918,8 @@ export function createWorld(
   };
   /** A keeper tower whose unlock goal hasn't been met. */
   const goalLocked = (kind: TowerKind) => world.hud.lockedTowers.includes(kind);
+  /** Acquisitions: a tower that isn't in the lineup yet. */
+  const draftLocked = (kind: TowerKind) => world.hud.night === "draft" && !world.hud.drafted.includes(kind);
   /** The Reserve Desk has to sit right beside the carpet, so melons really do walk past it. */
   const offCarpet = (kind: TowerKind, c: number, r: number) =>
     kind === "pamphlet"
@@ -1896,10 +2050,10 @@ export function createWorld(
 
   const cellCenter = (c: number, r: number) => ({ x: c * CELL + CELL / 2, y: r * CELL + CELL / 2 });
 
-  /** The tower on a tile: its own tile, or one an Unstoppered has spilled onto. */
+  /** The tower on a tile. */
   const towerAt = (c: number, r: number) =>
     world.towers.find(
-      (t) => (t.c === c && t.r === r) || (t.great != null && t.great.c === c && t.great.r === r) || (t.spill?.some((s) => s.c === c && s.r === r) ?? false),
+      (t) => (t.c === c && t.r === r) || (t.great != null && t.great.c === c && t.great.r === r),
     );
   const occupied = (c: number, r: number) => towerAt(c, r) != null;
 
@@ -1955,80 +2109,27 @@ export function createWorld(
     };
   };
   /**
-   * Unstoppered: every tile it covers drips like a Still, on its own timer. Each tile picks the
-   * fruit farthest along in its reach, preferring one not already standing in a puddle.
+   * Unstoppered: drips like a Still under the fruit farthest along in its reach, preferring one not
+   * already standing in a puddle. The puddle is one of her own (Deep sleep and Fumes work in it).
    */
-  const dripFlask = (tower: Tower, dt: number) => {
+  const dripFlask = (tower: Tower) => {
+    if (tower.cd > 0) return;
     const stats = statsFor(tower);
-    const spread = hasMod(tower, "spread");
-    const cling = hasMod(tower, "cling");
-    // It drips from its own tile only: its spills wet the carpet instead of dripping (see spillFlask).
-    void dt;
-    const tiles: Array<{ x: number; y: number; cd: number; set: (cd: number) => void }> = [
-      { x: tower.x, y: tower.y, cd: tower.cd, set: (cd) => (tower.cd = cd) },
-    ];
-    for (const tile of tiles) {
-      if (tile.cd > 0) continue;
-      let best: Enemy | null = null;
-      let bestScore = -Infinity;
-      for (const e of world.enemies) {
-        if (e.hp <= 0 || Math.hypot(e.x - tile.x, e.y - tile.y) > stats.range) continue;
-        const wet = world.pools.some((p) => !p.hot && Math.hypot(e.x - p.x, e.y - p.y) < p.r);
-        const score = progScore(e) - (wet ? 1e6 : 0);
-        if (score > bestScore) {
-          bestScore = score;
-          best = e;
-        }
+    let best: Enemy | null = null;
+    let bestScore = -Infinity;
+    for (const e of world.enemies) {
+      if (e.hp <= 0 || Math.hypot(e.x - tower.x, e.y - tower.y) > stats.range) continue;
+      const puddled = world.pools.some((p) => !p.hot && Math.hypot(e.x - p.x, e.y - p.y) < p.r);
+      const score = progScore(e) - (puddled ? 1e6 : 0);
+      if (score > bestScore) {
+        bestScore = score;
+        best = e;
       }
-      if (!best) continue;
-      tile.set(stats.interval);
-      addPool(best.x, best.y, spread, cling);
-      world.pools[world.pools.length - 1].vael = true;
     }
-  };
-
-  /**
-   * Unstoppered: after a wave, maybe spill onto a neighbouring floor tile (toward carpet it hasn't
-   * soaked yet). Every carpet cell the new tile can reach is wet for the rest of the night.
-   */
-  const spillFlask = (tower: Tower): boolean => {
-    const covered = [{ c: tower.c, r: tower.r }, ...(tower.spill ?? [])];
-    if (covered.length >= CANNON.flaskMaxTiles || Math.random() >= CANNON.flaskSpillChance) return false;
-    const range = statsFor(tower).range;
-    const reach = (c: number, r: number) => {
-      const p = cellCenter(c, r);
-      const out: string[] = [];
-      for (const key of world.pathCells) {
-        const [pc, pr] = key.split(",").map(Number);
-        const q = cellCenter(pc, pr);
-        if (Math.hypot(q.x - p.x, q.y - p.y) <= range) out.push(key);
-      }
-      return out;
-    };
-    const have = new Set(covered.flatMap((t) => reach(t.c, t.r)));
-    const options: Array<{ c: number; r: number; fresh: number }> = [];
-    for (const t of covered)
-      for (const [dc, dr] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const c = t.c + dc;
-        const r = t.r + dr;
-        const key = `${c},${r}`;
-        if (!inMap(c, r) || world.pathCells.has(key) || world.vergeCells.has(key) || world.shelfCells.has(key) || occupied(c, r)) continue;
-        if (options.some((o) => o.c === c && o.r === r)) continue;
-        const cells = reach(c, r);
-        if (!cells.length) continue; // a tile that can't reach the carpet would be wasted
-        options.push({ c, r, fresh: cells.filter((k) => !have.has(k)).length });
-      }
-    if (!options.length) return false;
-    // Spill toward new carpet when it can; otherwise anywhere that still reaches it.
-    const most = Math.max(...options.map((o) => o.fresh));
-    const best = options.filter((o) => o.fresh === most);
-    const pick = best[Math.floor(Math.random() * best.length)];
-    const p = cellCenter(pick.c, pick.r);
-    (tower.spill ??= []).push({ c: pick.c, r: pick.r, x: p.x, y: p.y, cd: 0.4 });
-    for (const key of reach(pick.c, pick.r)) world.wet.add(key);
-    float(p.x, p.y - 20, "spill!", "#9fd27a");
-    world.rings.push({ x: p.x, y: p.y, r: 26, life: 0.6, max: 0.6, color: "120,180,90" });
-    return true;
+    if (!best) return;
+    tower.cd = stats.interval;
+    addPool(best.x, best.y, hasMod(tower, "spread"), hasMod(tower, "cling"));
+    world.pools[world.pools.length - 1].vael = true;
   };
 
   /** The Copycat's copy of `source`'s fittings: step kinds also get the hidden step. */
@@ -2428,6 +2529,17 @@ export function createWorld(
     });
   /** Prompt Drop: what follows its shelf ("shelf": it waits behind the usual shelf). */
   let promptNext: "shelf" | "prep" | "consequence" | null = null;
+  /** After a pick: the Prompt Drop's shelf, if it was waiting behind the usual one. */
+  const promptShelf = (said: string) => {
+    if (promptNext !== "shelf") return false;
+    promptNext = "prep";
+    const drop = promptOffer(world.hud.upgrades, world.hud.branch, builtKinds());
+    if (!drop.length) return false;
+    world.hud.offer = drop;
+    world.hud.log = `${said} Legal Elf: “${ELF_LINES.promptDrop}”`;
+    notify();
+    return true;
+  };
   /** Objection! presses this wave, and tonight (for the lines). */
   let objectedWave = 0;
   let objectedNight = 0;
@@ -2702,9 +2814,8 @@ export function createWorld(
   const priceNext = () =>
     Math.max(
       0,
-      buildCost(world.hud.hero, placedCount(), world.hud.build, world.hud.builtKinds) -
-        (bm("discount") ? BOOKMARK_VALUES.discount : 0) -
-        (ownSignature(world.hud.build) ? fx.sigCost : 0),
+      buildCost(world.hud.hero, placedCount(), world.hud.build, world.hud.builtKinds, ownSignature(world.hud.build) ? fx.sigCost : 0) -
+        (bm("discount") ? BOOKMARK_VALUES.discount : 0),
     );
   /** What the tower being placed costs in seeds: Sir Michael's Hoard pays first for his big towers. */
   const seedPrice = () => {
@@ -2716,7 +2827,7 @@ export function createWorld(
   const roomLocked = (kind: TowerKind) => ROOM_TOWER_KINDS.includes(kind) && !(ROOM_TOWERS[world.hud.map] ?? []).includes(kind);
   /** A card the next floor tap could build (no lock, not spent): somewhere to hand the pick back to. */
   const pickable = (kind: TowerKind) =>
-    !signatureBlocked(kind) && !levelLocked(kind) && !heavyLocked(kind) && !vaelLocked(kind) && !goalLocked(kind);
+    !signatureBlocked(kind) && !levelLocked(kind) && !heavyLocked(kind) && !vaelLocked(kind) && !goalLocked(kind) && !draftLocked(kind);
   const signatureBlocked = (kind: TowerKind) =>
     roomLocked(kind) ||
     (kind === "geese" && world.hud.geeseSpent) ||
@@ -3507,7 +3618,6 @@ export function createWorld(
   const resetRunState = () => {
     resetRunLog();
     lastMode = {};
-    world.wet = new Set();
     lecture = null;
     lectureNow = null;
     archive.clear();
@@ -3588,6 +3698,9 @@ export function createWorld(
       heavyOpen: false,
       vaelOpen: 0,
       fullyUpgraded: 0,
+      drafted: [],
+      draftOffer: [],
+      draftRerolls: 0,
       setupPage: "who",
       builtKinds: [],
       pickCards: [],
@@ -3717,17 +3830,14 @@ export function createWorld(
     }
   };
 
-  /** Is (x, y) on carpet the Unstoppered has soaked? */
-  const wetAt = (x: number, y: number) => world.wet.has(`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`);
   const addPool = (x: number, y: number, wide = false, cling = false, extra = 0) => {
     const sticky = has("sticky");
     const vial = has("vial") || has("distill");
-    let life = sticky ? 3.2 : vial ? 2.6 : 1.8;
-    let r = sticky ? 52 : vial ? 30 : 40;
+    let life = sticky ? PUDDLE.stickyLife : vial ? PUDDLE.vialLife : PUDDLE.life;
+    let r = sticky ? PUDDLE.stickyRadius : vial ? PUDDLE.vialRadius : PUDDLE.radius;
     if (wide) r += 16;
     r += extra;
     if (cling) life += 1.2;
-    if (wetAt(x, y)) life *= CANNON.wetPuddle;
     if (world.heights.size && floodedAt(x, y)) r *= BASEMENT.puddleWide;
     world.pools.push({ x, y, r, life, max: life, hot: false, burn: 0, owner: credit ?? undefined });
   };
@@ -3740,10 +3850,6 @@ export function createWorld(
         world.rings.push({ x, y, r: 18, life: 0.4, max: 0.4, color: "220,225,230" });
         return;
       }
-    }
-    if (wetAt(x, y)) {
-      life *= CANNON.wetFire;
-      burn *= CANNON.wetFire;
     }
     world.pools.push({ x, y, r: 34, life, max: life, hot: true, burn, owner: credit ?? undefined });
   };
@@ -4081,9 +4187,10 @@ export function createWorld(
       douse(e);
     }
   };
-  /** How long a new freeze may hold it: no freeze lasts past THAW.hold in all, however often it's topped up. */
+  /** How long a new freeze may hold it: no freeze lasts past THAW.hold in all, however often it's topped up.
+   *  A bell or organ stop that lands on the ice doesn't start the count again: it's one stop until it walks. */
   const iceRoom = (e: Enemy, hold: number) => {
-    if (e.freeze > 0 && !e.stunBy) return Math.min(hold, THAW.hold - (e.iceHeld ?? 0));
+    if (e.freeze > 0 && e.stunBy !== "sleep" && (!e.stunBy || (e.iceHeld ?? 0) > 0)) return Math.min(hold, THAW.hold - (e.iceHeld ?? 0));
     e.iceHeld = 0;
     return hold;
   };
@@ -4117,12 +4224,7 @@ export function createWorld(
    */
   const syncVael = () => {
     if (world.hud.hero !== "vael") return;
-    const full = (kind: TowerKind) => {
-      if (kind === "copycat") return false;
-      const all = fittingsFor(kind);
-      const have = world.hud.fitted[kind] ?? [];
-      return all.length > 0 && all.every((m) => have.includes(m.id));
-    };
+    const full = (kind: TowerKind) => kind !== "copycat" && fullyFitted(kind, world.hud.fitted);
     const fulls = world.towers.filter((t) => full(t.kind));
     world.hud.fullyUpgraded = fulls.length;
     const lines = [
@@ -4269,7 +4371,7 @@ export function createWorld(
     // Wildfire: burning and slowed (not frozen), it passes the fire to one neighbour a second.
     const burning = Boolean(fire) || (e.burnT ?? 0) > 0;
     if (burning && e.hp > 0 && e.slow > 0 && e.slow < COMBO.wildfireSpeed) {
-      const damp = e.guard === "damp" || world.hud.map === "overflow" || BOARDS[world.hud.map].damp || wetAt(e.x, e.y);
+      const damp = e.guard === "damp" || world.hud.map === "overflow" || BOARDS[world.hud.map].damp;
       const rate = (fitted("fire", "wildfire") ? 2 : 1) * (damp ? COMBO.dampSpread : 1);
       e.wildAcc = (e.wildAcc ?? 0) + (dt / COMBO.spreadEvery) * rate;
       if (e.wildAcc >= 1) {
@@ -4660,7 +4762,7 @@ export function createWorld(
     }
     if (shot.element === "potion") {
       // Puddle upgrades (Alchemy) reach the cauldron: Sticky spreads it, Vial and Distilled make it bite.
-      const life = CANNON.cauldronLife * (has("sticky") ? PICKS.stickyLife : 1) * fx.poolLife * (wetAt(e.x, e.y) ? CANNON.wetPuddle : 1);
+      const life = CANNON.cauldronLife * (has("sticky") ? PICKS.stickyLife : 1) * fx.poolLife;
       world.pools.push({
         x: e.x,
         y: e.y,
@@ -4669,7 +4771,7 @@ export function createWorld(
         max: life,
         hot: false,
         burn: 0,
-        toxic: Math.round((CANNON.cauldronDps + (has("distill") ? 8 : has("vial") ? 4 : 0)) * fx.sigDmg),
+        toxic: Math.round((CANNON.cauldronDps + (has("distill") ? PUDDLE.distillToxic : has("vial") ? PUDDLE.vialToxic : 0)) * fx.sigDmg),
         owner: credit ?? undefined,
         vael: true,
       });
@@ -4706,7 +4808,7 @@ export function createWorld(
       e.honeyed = Math.max(e.honeyed ?? 0, shot.cover);
     }
     if (shot.lock) {
-      const life = CANNON.quackLockLife * (wetAt(e.x, e.y) ? CANNON.wetPuddle : 1);
+      const life = CANNON.quackLockLife;
       world.pools.push({ x: e.x, y: e.y, r: CANNON.quackLockRadius, life, max: life, hot: false, burn: 0, owner: shot.owner, crater: true });
     }
     if (shot.owner != null && fx.confidence > 0 && popsBefore != null && tallyFor(shot.owner).pops > popsBefore) {
@@ -4737,7 +4839,7 @@ export function createWorld(
         const d = Math.hypot(other.x - e.x, other.y - e.y);
         // Ice conducts: the spark jumps farther to a fruit with frost.
         const reach =
-          (COMBO.on && (other.frost ?? 0) >= 1 ? 92 * COMBO.sparkFrost : 92) *
+          (COMBO.on && (other.frost ?? 0) >= 1 ? PICKS.sparkReach * COMBO.sparkFrost : PICKS.sparkReach) *
           // The Flooded Basement: water carries the spark farther between two fruit both in it.
           (world.heights.size && floodedAt(e.x, e.y) && floodedAt(other.x, other.y) ? BASEMENT.chainReach : 1);
         if (d < bestD && d < reach) {
@@ -4809,7 +4911,7 @@ export function createWorld(
       : parts;
     world.hud.canRestore = affordable(shelfSave.rooms, shelfSave.fragments)?.id ?? null;
     applyRooms();
-    if (persistStats) saveAchievements(shelfSave);
+    saveShelves();
   };
 
   /** Lifetime stats for a cleared wave (after the wave's own log line, so an unlock notice shows). */
@@ -4824,7 +4926,7 @@ export function createWorld(
       }
     });
     const won = !endless && cleared >= nightLength(world.hud.night);
-    const base = waveXp(world.hud.difficulty) + (won ? winXp(world.hud.difficulty) : 0);
+    const base = waveXp(world.hud.difficulty, cleared, world.hud.waveCount) + (won ? winXp(world.hud.difficulty) : 0);
     const bonus = world.hud.night === "overflow" ? slipXp(world.hud.slips) : 0;
     giveXp(Math.round(base * (1 + bonus)));
   };
@@ -4986,9 +5088,6 @@ export function createWorld(
       }
     }
     reached.clear();
-    // The Unstoppered's spill line rides after whatever the wave-end message is, so it isn't lost.
-    let spilled = false;
-    for (const flask of world.towers) if (flask.kind === "flask" && spillFlask(flask)) spilled = true;
     for (const desk of world.towers) {
       if (desk.kind !== "desk" || desk.idle || soaked(desk)) continue;
       desk.bank = (desk.bank ?? 0) + CANNON.deskBank;
@@ -5027,18 +5126,24 @@ export function createWorld(
       notify();
       return;
     }
-    const step = cleared === 1 ? 1 : cleared === 2 ? 2 : 3;
+    const draft = world.hud.night === "draft";
+    // Acquisitions counts shelves by upgrades taken, since towers share the draft.
+    const shelf = draft ? world.hud.upgrades.length + 1 : cleared;
+    const step: 1 | 2 | 3 = shelf === 1 ? 1 : shelf === 2 ? 2 : 3;
     const offer =
-      beat === "upgrade"
-        ? withDoctorsPick(buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds()), step)
-        : [];
+      beat !== "upgrade"
+        ? []
+        : draft
+          ? draftUpgrades(step)
+          : withDoctorsPick(buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds()), step);
+    world.hud.draftOffer = draft && beat === "upgrade" ? draftTowers(offer.length) : [];
     // Pro Bono: a stack back for every wave cleared.
     if (has("probono") && world.hud.lives > 0) world.hud.lives = Math.min(world.hud.maxLives, world.hud.lives + ELF_VALUES.probonoLives);
     // The Legal Elf's Prompt Drop: every fifth wave, an extra shelf with one unhinged card (after the usual one, if any).
     promptNext = null;
     const drop = world.hud.hero === "elf" && fx.promptDrop > 0 && cleared % ELF_VALUES.promptEvery === 0 ? promptOffer(world.hud.upgrades, world.hud.branch, builtKinds()) : [];
     if (drop.length) {
-      if (beat === "upgrade" && offer.length) promptNext = "shelf";
+      if (beat === "upgrade" && (offer.length || world.hud.draftOffer.length)) promptNext = "shelf";
       else {
         promptNext = beat === "consequence" ? "consequence" : "prep";
         world.hud.pickCards = [];
@@ -5049,6 +5154,19 @@ export function createWorld(
     }
     if (promptNext && promptNext !== "shelf") {
       // The drop's shelf is up; the rest happens after the pick.
+    } else if (draft && (world.hud.draftOffer.length || offer.length)) {
+      world.hud.offer = offer;
+      world.hud.phase = "upgrade";
+      world.hud.log =
+        cleared === nightLength("draft") - 1
+          ? "The last acquisition. Then the last wave."
+          : world.hud.draftOffer.length
+            ? DRAFT.both
+              ? offer.length
+                ? "Acquisitions: a new tower for the lineup, and an upgrade."
+                : "Acquisitions: a new tower for the lineup."
+              : "Acquisitions: a new tower for the lineup, or an upgrade."
+            : "Every tower is in the lineup. Upgrades only from here.";
     } else if (beat === "upgrade" && offer.length) {
       world.hud.offer = offer;
       world.hud.phase = "upgrade";
@@ -5083,7 +5201,6 @@ export function createWorld(
       world.hud.waveName = upcoming.name;
       world.hud.log = `Wave ${cleared} cleared.`;
     }
-    if (spilled) world.hud.log = `${world.hud.log} Vaelithra: “That was not in the notes.”`;
     if (world.hud.plugged) world.hud.log = `${world.hud.log} A Drain Gourd's plugged the drain.`;
     if (lectureLine) world.hud.log = `${world.hud.log} ${lectureLine}`;
     if (studyLine) world.hud.log = `${world.hud.log} ${studyLine}`;
@@ -5231,17 +5348,17 @@ export function createWorld(
           dot = Math.max(dot, pool.toxic);
           continue;
         }
-        const crawl = has("distill") ? 0.38 : has("sticky") ? 0.45 : has("vial") ? 0.55 : 0.78;
+        const crawl = has("distill") ? PUDDLE.distillCrawl : has("sticky") ? PUDDLE.stickyCrawl : has("vial") ? PUDDLE.vialCrawl : PUDDLE.crawl;
         slow = Math.min(slow, softenSlow(crawl));
         stillCrawl = Math.min(stillCrawl, crawl);
         if (has("distill")) {
-          if (16 > dot) dotBy = pool.owner;
-          dot = Math.max(dot, 16);
+          if (PUDDLE.distillDps > dot) dotBy = pool.owner;
+          dot = Math.max(dot, PUDDLE.distillDps);
         }
       }
       if (e.chill > 0) {
         e.chill -= dt;
-        slow = Math.min(slow, softenSlow(has("distill") ? 0.48 : 0.62));
+        slow = Math.min(slow, softenSlow(has("distill") ? PUDDLE.distillChill : PUDDLE.chill));
       }
       // Drowsy (Vaelithra): slowed until it wears off, or until fire wakes it.
       if ((e.restT ?? 0) > 0) e.restT = (e.restT ?? 0) - dt;
@@ -5263,8 +5380,10 @@ export function createWorld(
         e.freeze -= dt;
         slow = 0;
         // Ice (not a sleep or a stun): count how long it's held, and when it wears off, a moment's walk before it can freeze again.
-        if (!e.stunBy) e.iceHeld = (e.iceHeld ?? 0) + dt;
-        if (e.freeze <= 0 && !e.stunBy) e.thawT = THAW.walk;
+        // A bell or organ stop on top of the ice still counts, or a bell and a Freeze cannon in turn would hold it for good.
+        const onIce = !e.stunBy || (e.stunBy !== "sleep" && (e.iceHeld ?? 0) > 0);
+        if (onIce) e.iceHeld = (e.iceHeld ?? 0) + dt;
+        if (e.freeze <= 0 && onIce) e.thawT = THAW.walk;
         if (e.freeze <= 0) e.iceHeld = 0;
       }
       if ((e.iced ?? 0) > 0) e.iced = Math.max(0, (e.iced ?? 0) - dt);
@@ -5528,7 +5647,7 @@ export function createWorld(
         continue;
       }
       if (tower.kind === "flask") {
-        dripFlask(tower, dt);
+        dripFlask(tower);
         continue;
       }
       if (tower.kind === "spire") {
@@ -6056,6 +6175,136 @@ export function createWorld(
     world.brawls = world.brawls.filter((b) => b.life > 0);
   };
 
+  /** The engine's own counters for the night in play, as saveRun keeps them (resumeRun puts them back). */
+  const runVars = (): RunVars => ({
+    nextId, cleared, waveLost, shortcutNoted, clock, queue, bellGain, drops, fought, absurdDrops, stillBuilt, prevPick,
+    tally, credit, queueCursor, spawnClock, karlReward, lecture, lectureNow, archive, archiveNow, doctorCarry, dmgAtWave,
+    reached, absorbed, materialNoted, windUsed, goldenUsed, towerKinds, lastMode, promptNext, objectedWave, objectedNight,
+    waterDeep, waterStart, drainPlugged, jamNext, deathVia, shardsFlying,
+  });
+  /** Older saves may lack these counters: resumeRun fills them in. Every other one must be there. */
+  const RUN_VARS_OPTIONAL = new Set(["bellGain"]);
+  /**
+   * A saved night (`saveRun`) read and checked, ready for resumeRun; null if it must not come back. A save can
+   * be edited (or left over from an older build), so nothing in it is trusted: it must be a real night for this
+   * game (known keeper, room, night and difficulty, a keeper whose room is restored, a room that is open), with
+   * every hud value and counter of the right type (numbers finite where they always are), sane numbers (seeds,
+   * stacks, waves cleared below the night's length, the perks the night started with no higher than the
+   * keeper's saved XP allows), known upgrades, fittings and lineup, and every tower a known kind on a tile it
+   * could be built on. A night played in developer mode only comes back in developer mode.
+   */
+  const checkRun = (raw: string) => {
+    const snap = decodeRun(raw);
+    if (!snap) return null;
+    const why = runProblem(snap);
+    return why ? null : snap;
+  };
+  const kindOf = (v: unknown) =>
+    v == null ? "none" : Array.isArray(v) ? "array" : v instanceof Set ? "set" : v instanceof Map ? "map" : typeof v;
+  /** Where `saved` differs in type from `template` ("" if nowhere). Only keys the template has a value for are checked. */
+  const shapeProblem = (template: object, saved: Record<string, unknown>, skip: ReadonlySet<string>, what: string) => {
+    for (const [k, t] of Object.entries(template)) {
+      if (skip.has(k) || t == null || typeof t === "function") continue;
+      const v = saved[k];
+      if (kindOf(v) !== kindOf(t)) return `${what}.${k} is ${kindOf(v)}, not ${kindOf(t)}`;
+      if (typeof v === "number" && !Number.isFinite(v) && Number.isFinite(t as number)) return `${what}.${k} is ${v}`;
+    }
+    return "";
+  };
+  const knownKind = (k: unknown): k is TowerKind => typeof k === "string" && Object.prototype.hasOwnProperty.call(TOWERS, k);
+  const MOD_IDS = new Set<string>((Object.keys(TOWERS) as TowerKind[]).flatMap((k) => fittingsFor(k).map((m) => m.id)));
+  const knownUpgrade = (id: unknown) => {
+    if (typeof id !== "string") return false;
+    if (Object.prototype.hasOwnProperty.call(UPGRADES, id)) return true;
+    if (!isTowerPick(id)) return false;
+    const { kind, stat } = pickParts(id);
+    return PICK_KINDS.includes(kind) && (stat === "dmg" || stat === "rate" || stat === "range");
+  };
+  const runProblem = (snap: NonNullable<ReturnType<typeof decodeRun>>): string => {
+    const h = snap.world.hud as Hud & Record<string, unknown>;
+    const v = snap.vars;
+    const w = snap.world as Record<string, unknown>;
+    if (devRun(snap) && !dev) return "a developer-mode night";
+    const hero = h.hero;
+    if (!HEROES.includes(hero as HeroId)) return "unknown keeper";
+    if (world.hud.lockedKeepers.includes(hero as HeroId)) return "a locked keeper";
+    if (!NIGHTS.includes(h.night)) return "unknown night";
+    if (!DIFFICULTIES.some((d) => d.id === h.difficulty)) return "unknown difficulty";
+    const map = h.map;
+    if (typeof map !== "string" || !Object.prototype.hasOwnProperty.call(BOARDS, map)) return "unknown room";
+    if ((h.night === "overflow") !== (map === "overflow") || (h.night === "siege") !== (map === "courtyard")) return "room and night don't match";
+    if (h.night === "siege" && !world.hud.siegeOpen) return "the Siege is locked";
+    const anyRoom = dev || options.allTricks === true;
+    if (map !== "overflow" && map !== "courtyard") {
+      if (TEST_MAPS.includes(map) ? !anyRoom : !anyRoom && !world.hud.maps.includes(baseMap(map))) return "a locked room";
+    }
+    if (h.bookmark != null && !(world.hud.unlocked as string[]).includes(h.bookmark)) return "a locked bookmark";
+    // Every hud value and counter the way the game keeps it.
+    const skipHud = new Set<string>([...RUN_KEEP_HUD, "hero", "menu", "checkout", "workshop", "paused"]);
+    // Saves from before Acquisitions rerolls have no count: resumeRun starts it at 0.
+    if (!("draftRerolls" in h)) skipHud.add("draftRerolls");
+    const hudWhy = shapeProblem(world.hud, h, skipHud, "hud");
+    if (hudWhy) return hudWhy;
+    const worldWhy = shapeProblem(world, w, new Set(["hud", "sfx", "hover", "reduced", "step"]), "world");
+    if (worldWhy) return worldWhy;
+    for (const k of Object.keys(runVars())) if (!(k in v) && !RUN_VARS_OPTIONAL.has(k)) return `counter ${k} missing`;
+    const varsWhy = shapeProblem(runVars(), v, new Set(), "vars");
+    if (varsWhy) return varsWhy;
+    // Sane numbers.
+    if (h.waveCount !== nightLength(h.night)) return "wrong night length";
+    if (!isInt(v.cleared) || v.cleared < 0 || (h.waveCount > 0 ? v.cleared >= h.waveCount : v.cleared > 100_000)) return "waves cleared";
+    if (!isInt(h.wave) || h.wave < 1 || h.wave > v.cleared + 1) return "wave";
+    if (!(h.seeds >= 0 && h.seeds <= 10_000_000)) return "seeds";
+    if (!isInt(h.maxLives) || h.maxLives < 1 || h.maxLives > 100 || !(h.lives > 0 && h.lives <= h.maxLives)) return "stacks";
+    if (!(h.hoard >= 0)) return "hoard";
+    if ("draftRerolls" in h && !(isInt(h.draftRerolls) && h.draftRerolls >= 0)) return "rerolls";
+    if (!isInt(v.nextId) || v.queueCursor < 0 || v.queueCursor > (v.queue as unknown[]).length) return "counters";
+    // The perks the night started with: no more XP than the keeper has saved now.
+    const xpNow = world.hud.keepers[hero as HeroId]?.xp ?? 0;
+    if (!(h.xpStart >= 0 && h.xpStart <= xpNow) || h.runLevel !== levelFor(h.xpStart)) return "keeper level";
+    // Known upgrades, fittings and lineup.
+    if (!h.upgrades.every(knownUpgrade)) return "unknown upgrade";
+    for (const id of new Set(h.upgrades)) {
+      const n = h.upgrades.filter((x) => x === id).length;
+      if (id !== "seeds" && n > (isTowerPick(id) ? PICKS.maxRank : 1)) return "an upgrade taken too often";
+    }
+    // As many picks as the shelves so far allow (a shelf after the waves nextBeat says), and no waves cleared
+    // without picking from their shelves (the one on screen isn't picked yet; one spare for an empty shelf).
+    // Acquisitions' drafts may take a tower instead of an upgrade.
+    const log = w.runLog as Partial<RunLog> | undefined;
+    const picks = log?.picks;
+    if (!isInt(picks) || picks < 0) return "picks";
+    let shelves = 0;
+    for (let i = 1; i <= v.cleared; i++) if (nextBeat(i, h.night) === "upgrade") shelves++;
+    if (picks > 2 * shelves + 2 || h.upgrades.length > picks + 2) return "more upgrades than shelves";
+    const taken = picks + (h.night === "draft" ? h.drafted.length : 0);
+    if (taken < shelves - (h.phase === "upgrade" ? 1 : 0) - 1) return "waves cleared without their shelves";
+    if (!h.offer.every((u) => u && knownUpgrade((u as { id?: unknown }).id))) return "unknown card";
+    if (![...h.drafted, ...h.draftOffer, ...h.builtKinds].every(knownKind)) return "unknown tower in the lineup";
+    if (new Set(h.drafted).size !== h.drafted.length) return "a tower drafted twice";
+    if (!h.fitted || typeof h.fitted !== "object") return "fittings";
+    for (const [kind, mods] of Object.entries(h.fitted)) {
+      if (!knownKind(kind) || !Array.isArray(mods)) return "fittings";
+      const ok = fittingsFor(kind).map((m) => m.id as string);
+      if (!mods.every((m) => ok.includes(m))) return "unknown fitting";
+    }
+    // Towers: known kinds, allowed for this keeper and room, on tiles they could be built on.
+    const towers = w.towers as Array<Record<string, unknown>>;
+    for (const t of towers) {
+      if (!t || typeof t !== "object" || !knownKind(t.kind)) return "unknown tower";
+      if (!isInt(t.id) || t.id >= v.nextId) return "tower id";
+      if (![t.x, t.y].every((n) => typeof n === "number" && Number.isFinite(n))) return "tower position";
+      if (!Array.isArray(t.mods) || !t.mods.every((m) => MOD_IDS.has(m))) return "tower fittings";
+      if (isSignature(t.kind) && !KEEPER_TOWERS[hero as HeroId].includes(t.kind)) return "another keeper's tower";
+      if (ROOM_TOWER_KINDS.includes(t.kind) && !(ROOM_TOWERS[map as MapId] ?? []).includes(t.kind)) return "another room's tower";
+      if (h.night === "draft" && !h.drafted.includes(t.kind)) return "a tower not in the lineup";
+    }
+    const tiles = towerTilesProblem(map as MapId, h.aisles, towers as Array<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } }>);
+    if (tiles) return tiles;
+    if (!Array.isArray(w.enemies) || !(w.enemies as Array<Record<string, unknown>>).every((e) => e && typeof e === "object" && Number.isFinite(e.x) && Number.isFinite(e.y))) return "fruit";
+    return "";
+  };
+
   const api = {
     world,
     snapTap(x: number, y: number, reach = SNAP_REACH) {
@@ -6117,6 +6366,7 @@ export function createWorld(
         !goalLocked(world.hud.build) &&
         !vaelLocked(world.hud.build) &&
         !heavyLocked(world.hud.build) &&
+        !draftLocked(world.hud.build) &&
         !offCarpet(world.hud.build, c, r) &&
         world.hud.seeds >= world.hud.towerCost &&
         (world.hud.phase === "prep" || world.hud.phase === "combat");
@@ -6176,6 +6426,11 @@ export function createWorld(
         return;
       }
       const buildKind = world.hud.build;
+      if (draftLocked(buildKind)) {
+        world.hud.log = `${TheName(TOWERS[buildKind].name)} isn't in your lineup. Draft it between waves.`;
+        notify();
+        return;
+      }
       if (levelLocked(buildKind)) {
         const who = world.hud.hero ? KEEPER_NAMES[world.hud.hero].name : "Your keeper";
         world.hud.log = `${TheName(TOWERS[buildKind].name)} opens when ${who} reaches level ${TRICK_LEVEL[buildKind]}.`;
@@ -6374,18 +6629,16 @@ export function createWorld(
       if (!world.hud.branch && !isTowerPick(upgradeId) && !Object.values(CANNON_UPGRADES).includes(upgradeId)) world.hud.branch = upgradeId;
       if (upgradeId === "seeds") world.hud.seeds += PICKS.seeds;
       syncPrice();
+      const name = cardName(upgradeId);
       world.hud.offer = [];
-      // Prompt Drop: its shelf comes after the usual one.
-      if (promptNext === "shelf") {
-        const drop = promptOffer(world.hud.upgrades, world.hud.branch, builtKinds());
-        promptNext = "prep";
-        if (drop.length) {
-          world.hud.offer = drop;
-          world.hud.log = `${cardName(upgradeId)} locked in. Legal Elf: “${ELF_LINES.promptDrop}”`;
-          notify();
-          return;
-        }
+      // Acquisitions: the draft stays open until a tower is taken too.
+      if (DRAFT.both && world.hud.draftOffer.length) {
+        world.hud.log = `${name} locked in. Now a tower for the lineup.`;
+        notify();
+        return;
       }
+      world.hud.draftOffer = [];
+      if (promptShelf(`${name} locked in.`)) return;
       if (promptNext === "consequence") {
         promptNext = null;
         const last = waveAt(cleared, world.hud.night);
@@ -6410,6 +6663,66 @@ export function createWorld(
       world.hud.log = `${cardName(upgradeId)} locked in for this run.${doctorCarry ? ` ${doctorCarry}` : ""}`;
       doctorCarry = "";
       if (world.hud.guide === "upgrade" || world.hud.guide === "speed" || world.hud.guide === "combat") world.hud.guide = "backroom";
+      notify();
+    },
+    rerollDraft() {
+      const h = world.hud;
+      if (h.phase !== "upgrade" || h.checkout || h.night !== "draft" || !h.draftOffer.length) return;
+      const price = rerollPrice(h.draftRerolls);
+      const pool = draftPool(h.hero, h.drafted, draftOpts());
+      // Towers you weren't just shown first; if too few are left, the old ones fill the gaps.
+      const fresh = pool.filter((k) => !h.draftOffer.includes(k));
+      if (!fresh.length) {
+        h.log = "No other towers are left to draw.";
+        notify();
+        return;
+      }
+      if (h.seeds < price) {
+        h.log = `New towers cost ${price} seeds.`;
+        notify();
+        return;
+      }
+      const n = h.draftOffer.length;
+      const out = drawTowers(fresh, n);
+      if (out.length < n) out.push(...drawTowers(h.draftOffer, n - out.length));
+      h.seeds -= price;
+      h.draftRerolls += 1;
+      h.draftOffer = out;
+      const free = DRAFT.freeRerolls - h.draftRerolls;
+      h.log = price
+        ? `New towers, for ${price} seeds. The next ones cost ${rerollPrice(h.draftRerolls)}.`
+        : free > 0
+          ? `New towers. ${free} free reroll${free === 1 ? "" : "s"} left tonight.`
+          : `New towers. That was the last free reroll: the next costs ${rerollPrice(h.draftRerolls)} seeds.`;
+      cue("build");
+      notify();
+    },
+    draftTower(kind: TowerKind) {
+      if (world.hud.phase !== "upgrade" || world.hud.checkout || world.hud.night !== "draft") return;
+      if (!world.hud.draftOffer.includes(kind)) return;
+      world.hud.drafted = [...world.hud.drafted, kind];
+      world.hud.draftOffer = [];
+      if (kind !== world.hud.build) prevPick = world.hud.build;
+      world.hud.build = kind;
+      const said = `${TheName(TOWERS[kind].name)} joins the lineup.`;
+      cue("build");
+      syncPrice();
+      // The draft stays open until an upgrade is taken too.
+      if (DRAFT.both && world.hud.offer.length) {
+        world.hud.log = `${said} Now an upgrade.`;
+        notify();
+        return;
+      }
+      world.hud.offer = [];
+      world.hud.pickCards = [];
+      if (promptShelf(said)) return;
+      promptNext = null;
+      world.hud.phase = "prep";
+      const next = waveAt(cleared, world.hud.night);
+      world.hud.blurb = next.blurb;
+      world.hud.waveName = next.name;
+      world.hud.log = `${said}${doctorCarry ? ` ${doctorCarry}` : ""}`;
+      doctorCarry = "";
       notify();
     },
     otherStraight() {
@@ -6526,6 +6839,8 @@ export function createWorld(
     },
     chooseHero(hero: HeroId) {
       if (world.hud.phase !== "select" && world.hud.phase !== "coldopen") return;
+      // Another tab may have levelled this keeper or restored a room since: start from what is saved now.
+      syncProgress();
       if (world.hud.lockedKeepers.includes(hero)) return;
       const overflow = world.hud.night === "overflow";
       if (!overflow) world.hud.slips = [];
@@ -6560,6 +6875,9 @@ export function createWorld(
       world.hud.cardPicks = [];
       world.hud.checkout = false;
       world.hud.offer = [];
+      // Acquisitions: the lineup starts with the Melon cannon and the keeper's signature.
+      world.hud.drafted = world.hud.night === "draft" ? draftStart(hero) : [];
+      world.hud.draftOffer = [];
       world.hud.branch = null;
       world.hud.absurdity = 0;
       world.hud.selected = null;
@@ -6647,6 +6965,7 @@ export function createWorld(
     },
     chooseBuild(kind: TowerKind) {
       if (world.hud.phase !== "prep" && world.hud.phase !== "combat") return;
+      if (!knownKind(kind)) return;
       if (isSignature(kind) && !own(kind)) return;
       if (roomLocked(kind)) return;
       if (kind !== world.hud.build) prevPick = world.hud.build;
@@ -6657,17 +6976,18 @@ export function createWorld(
     },
     openShop(kind?: TowerKind) {
       if (world.hud.phase !== "prep" && world.hud.phase !== "combat") return;
+      if (kind !== undefined && !knownKind(kind)) kind = undefined;
       const picked = world.towers.find((t) => t.id === world.hud.selected);
       const shown =
         kind ??
         (picked && fittingsFor(picked.kind).length ? picked.kind : null) ??
         world.towers.find((t) => fittingsFor(t.kind).length)?.kind ??
-        (fittingsFor(world.hud.build).length ? world.hud.build : "melon");
-      world.hud.workshop = shown;
+        (fittingsFor(world.hud.build).length && !draftLocked(world.hud.build) ? world.hud.build : "melon");
+      world.hud.workshop = draftLocked(shown) ? "melon" : shown;
       notify();
     },
     shopKind(kind: TowerKind) {
-      if (world.hud.workshop == null) return;
+      if (world.hud.workshop == null || !knownKind(kind)) return;
       world.hud.workshop = kind;
       world.hud.shopRings = [];
       notify();
@@ -6681,6 +7001,11 @@ export function createWorld(
       const mod = fittingsFor(kind).find((m) => m.id === modId);
       const owned = world.hud.fitted[kind] ?? [];
       if (!mod || owned.includes(modId)) return;
+      if (draftLocked(kind)) {
+        world.hud.log = `${TheName(TOWERS[kind].name)} isn't in your lineup yet.`;
+        notify();
+        return;
+      }
       if (world.hud.phase !== "prep") {
         world.hud.log = "The back room only sells between waves.";
         notify();
@@ -6774,7 +7099,9 @@ export function createWorld(
         world.hud.log =
           night === "endless"
             ? `No last wave. Best so far: ${world.hud.endlessBest} waves.`
-            : "Choose who holds the stacks.";
+            : night === "draft"
+              ? "Acquisitions: start with the Melon cannon and your keeper's own tower. Draft the rest between waves."
+              : "Choose who holds the stacks.";
       }
       notify();
     },
@@ -6982,25 +7309,33 @@ export function createWorld(
       const h = world.hud;
       if (!RUN_PHASES.includes(h.phase) || h.guide != null || h.tutorial || nightDone || !h.hero) return null;
       const { sfx: _sfx, hover: _hover, ...rest } = world;
-      const vars: RunVars = {
-        nextId, cleared, waveLost, shortcutNoted, clock, queue, bellGain, drops, fought, absurdDrops, stillBuilt, prevPick,
-        tally, credit, queueCursor, spawnClock, karlReward, lecture, lectureNow, archive, archiveNow, doctorCarry, dmgAtWave,
-        reached, absorbed, materialNoted, windUsed, goldenUsed, towerKinds, lastMode, promptNext, objectedWave, objectedNight,
-        waterDeep, waterStart, drainPlugged, jamNext, deathVia, shardsFlying,
-      };
       try {
-        return encodeRun({ v: RUN_SAVE_VERSION, world: rest, vars });
+        // `dev`: a night that had developer mode on at any point stays a developer night (see resumeRun).
+        return encodeRun({ v: RUN_SAVE_VERSION, dev: world.hud.dev, world: rest, vars: runVars() });
       } catch {
         return null;
       }
     },
+    runCheck(raw: string) {
+      const snap = decodeRun(raw);
+      return snap ? runProblem(snap) : "not a saved night this build can read";
+    },
+    runInfo(raw: string | null) {
+      if (!raw || world.hud.phase !== "coldopen") return null;
+      return checkRun(raw) ? runSummary(raw) : null;
+    },
+    syncProgress() {
+      syncProgress();
+      notify();
+    },
     resumeRun(raw: string) {
       if (world.hud.phase !== "coldopen") return false;
-      const snap = decodeRun(raw);
+      // Checked against the keeper's XP as saved now (another tab may have added some).
+      syncProgress();
+      const snap = checkRun(raw);
       if (!snap) return false;
       const saved = snap.world as unknown as World;
-      const hero = saved.hud.hero;
-      if (!hero || !KEEPER_NAMES[hero] || world.hud.lockedKeepers.includes(hero)) return false;
+      const hero = saved.hud.hero!;
       // Progress (XP, rooms, fragments, achievements, records) is saved as it happens: keep the stored one.
       const keep: Partial<Hud> = {};
       for (const k of RUN_KEEP_HUD) (keep as Record<string, unknown>)[k] = world.hud[k];
@@ -7015,6 +7350,8 @@ export function createWorld(
         menu: null,
         checkout: false,
         workshop: null,
+        // Saves from before rerolls: none used yet.
+        draftRerolls: saved.hud.draftRerolls ?? 0,
         // A wave comes back paused, so the player has a moment to look first.
         paused: saved.hud.phase === "combat" ? true : saved.hud.paused,
       };
@@ -7189,13 +7526,15 @@ export function createWorld(
     restoreRoom(id: RoomId) {
       const room = ROOM[id];
       if (world.hud.phase !== "coldopen" && world.hud.phase !== "select") return false;
+      // Fragments may have been spent in another tab: count what is saved now.
+      syncProgress();
       if (!room || shelfSave.rooms.includes(id) || shelfSave.fragments < room.cost) return false;
       shelfSave = { ...shelfSave, fragments: shelfSave.fragments - room.cost, rooms: [...shelfSave.rooms, id] };
       // Restorer and Archivist (and Fragment Collector, if a shelf pays) are earned here.
       const settled = settle(shelfSave, quietContext(shelfSave, meta.endlessBest));
       shelfSave = settled.save;
       applyRooms();
-      if (persistStats) saveAchievements(shelfSave);
+      saveShelves();
       cue("clear");
       notify();
       return true;
@@ -7203,7 +7542,7 @@ export function createWorld(
     setCosmetics(c: Partial<Cosmetics>) {
       shelfSave = { ...shelfSave, cosmetics: allowedCosmetics({ ...world.hud.cosmetics, ...c }, shelfSave.rooms) };
       applyRooms();
-      if (persistStats) saveAchievements(shelfSave);
+      saveShelves();
       notify();
     },
     dismissCatalogueNote() {
@@ -7284,7 +7623,9 @@ export function createWorld(
       world.hud.shopRings = rings;
     },
     wavePreview(index: number) {
-      return wavePreview(index);
+      // A whole wave index from 0 (a bad one reads as the wave in play), and not so far on that an Endless wave grows huge.
+      const i = Number.isFinite(index) ? Math.min(PREVIEW_MAX, Math.max(0, Math.floor(index))) : cleared;
+      return wavePreview(i);
     },
     comingUp() {
       return comingUp();
@@ -7315,7 +7656,7 @@ export function createWorld(
       const picks = rec.picks.slice();
       picks[tier] = pick;
       world.hud.keepers = { ...world.hud.keepers, [hero]: normalizeRecord({ ...rec, picks }) };
-      if (persistKeepers) saveProgress(world.hud.keepers);
+      saveKeepers();
       notify();
     },
   };
@@ -7377,7 +7718,8 @@ export function boardLegs(world: Pick<World, "doors" | "segments" | "points"> & 
 }
 
 export function stepWorld(world: World, dt: number) {
-
+  // A step of no time, negative time or not a number (NaN would spread into every fruit's position) does nothing.
+  if (!(dt > 0) || !Number.isFinite(dt)) return;
   const fn = (world as World & { step?: (dt: number) => void }).step;
   fn?.(dt);
 }

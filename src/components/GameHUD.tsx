@@ -13,6 +13,7 @@ import {
   VAEL_VALUES,
   vaelLockLine,
   fittingsFor,
+  fullyFitted,
   TRICK_LEVEL,
   TOWER_GOALS,
   TOWERS,
@@ -91,7 +92,7 @@ export function GameHeader({
                 : hud.hero
                   ? <span className={hud.golden > 0 ? "font-semibold text-[#ffd65a] [text-shadow:0_0_8px_rgba(255,214,90,0.8)]" : ""}>{KEEPER_NAMES[hud.hero].name}</span>
                   : "Midnight Library"}
-            {inRun ? ` · ${BOARDS[hud.map].name}${hud.night === "endless" ? " · Endless" : ""}` : ""}
+            {inRun ? ` · ${BOARDS[hud.map].name}${hud.night === "endless" ? " · Endless" : hud.night === "draft" ? " · Acquisitions" : ""}` : ""}
           </p>
         </div>
         {hud.dev ? (
@@ -420,7 +421,9 @@ export function BuildFooter({
             // Vaelithra's ladder: her later towers open tonight as she fully upgrades towers.
             const step = hud.hero === "vael" ? VAEL_LADDER.indexOf(id) : -1;
             const vaelWait = step >= 0 && step >= hud.vaelOpen;
-            const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait;
+            // Acquisitions: only the towers drafted into the lineup can be built.
+            const undrafted = hud.night === "draft" && !hud.drafted.includes(id);
+            const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait || undrafted;
             // The numbers it will really have once built: fittings, perks, the room (api.previewStats).
             const read = api.previewStats(id);
             return (
@@ -429,7 +432,9 @@ export function BuildFooter({
                 type="button"
                 aria-pressed={on}
                 title={
-                  goal
+                  undrafted
+                    ? `${TOWERS[id].name}: not in your lineup. Draft it between waves. ${TOWERS[id].blurb}`
+                    : goal
                     ? `${TOWERS[id].name}: locked. ${goal} ${TOWERS[id].blurb}`
                     : vaelWait
                     ? `${vaelLockLine(id, hud.fullyUpgraded)} ${TOWERS[id].blurb}`
@@ -460,7 +465,7 @@ export function BuildFooter({
                 <span className={`block truncate leading-tight font-semibold ${column ? "text-sm" : "mt-0.5 text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}>{column ? TOWERS[id].name : SHORT_NAME[id]}</span>
                 <span className={`block truncate leading-tight text-parchment ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}><CardStat kind={id} read={read} /></span>
                 <span className={`block truncate leading-tight text-muted ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs"}`}>
-                  {goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost}
+                  {undrafted ? "Draft" : goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost}
                   <span className="hidden sm:inline"> · {TOWERS[id].role}</span>
                 </span>
                 </span>
@@ -671,7 +676,7 @@ export function describeStats(kind: TowerKind, read: { dmg: number; range: numbe
   if (kind === "underlings")
     return `DMG ${read.dmg} vials at the drowsiest fruit · a sleeper hit: +${Math.round((VAEL_VALUES.reportAmp - 1) * 100)}% from her towers for ${VAEL_VALUES.reportTime}s · ${tiles} · ${read.interval.toFixed(1)}s`;
   if (kind === "spire") return `No damage · Lights Out every ${VAEL_VALUES.lightsOutEvery}s: every drowsy fruit falls asleep`;
-  if (kind === "flask") return `No shot · puddle every ${read.interval.toFixed(1)}s from each tile · ${tiles} · spills to ${CANNON.flaskMaxTiles} tiles`;
+  if (kind === "flask") return `No shot · puddle every ${read.interval.toFixed(1)}s · ${tiles}`;
   if (kind === "desk") return `No shot · banks ${CANNON.deskBank} a wave · melons within ${tiles} eat it`;
   if (kind === "lectern") return `No shot · notes the fruit that got furthest; that kind is slower next wave · publishes after ${DOCTOR.publishAfter} waves`;
   if (kind === "study") return `No shot · each wave marks its best tower within ${tiles}: +${Math.round(DOCTOR.markDmg * 100)}% damage, +${Math.round(DOCTOR.markRange * 100)}% reach (${DOCTOR.maxMarks} at most)`;
@@ -947,6 +952,8 @@ function TowerInspector({
   const armed = sellArmed === tower.id;
   const read = api.statsOf(tower.id) ?? towerReadout(hud.hero, tower.kind, tower.mods, hud.upgrades);
   const canFit = fittingsFor(tower.kind).length > 0;
+  // Every back-room upgrade for this kind is bought: say so, and the button only shows them.
+  const maxed = canFit && fullyFitted(tower.kind, hud.fitted);
   const aims = api.targetOf(tower.id) != null;
   // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
   // below (side by side with the icon they ran under the close button and off a 320 px screen).
@@ -1051,7 +1058,26 @@ function TowerInspector({
         ) : null}
         <DragonButtons api={api} towerId={tower.id} onGesture={onGesture} />
         {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} row={finds} side={sideFinds} inPanel /> : null}
-        {canFit ? (
+        {maxed ? (
+          <div className={`flex ${column ? "items-center gap-2" : "flex-col items-stretch gap-0.5"}`}>
+            <p role="status" className="flex items-center justify-center gap-1 text-[0.6875rem] leading-3 font-semibold text-rind">
+              <Check className="size-3" aria-hidden />
+              Fully upgraded
+            </p>
+            <button
+              type="button"
+              title="Back room (B): every upgrade for this kind is bought"
+              className={`touch-hit rounded-lg border border-rind/70 px-3 text-sm ${column ? "h-9" : "h-7"}`}
+              onClick={() => {
+                onGesture();
+                tone(200, 0.06, "triangle", 0.03);
+                api.openShop(tower.kind);
+              }}
+            >
+              See upgrades
+            </button>
+          </div>
+        ) : canFit ? (
           <button
             type="button"
             title="Back room (B): upgrades for every tower of this kind"

@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
-import { BOARDS, KEEPER_NAMES, RUN_KEY, createWorld, runSummary, stepWorld } from "@/game/engine";
+import { BOARDS, KEEPER_NAMES, RUN_KEY, createWorld, stepWorld } from "@/game/engine";
+import { ACHIEVEMENTS_KEY } from "@/game/achievements";
+import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from "@/lib/runClaim";
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawWorld } from "@/game/draw";
@@ -25,7 +27,7 @@ import { NARROW_PX, layoutFor } from "@/lib/layout";
 import { EnemyCard, type EnemyHover } from "@/components/EnemyCard";
 import { useCatalogueRequest } from "@/components/catalogueLink";
 import { ComingUpBar } from "@/components/ComingUpBar";
-import { MenuCard } from "@/components/ui";
+import { MenuButton, MenuCard } from "@/components/ui";
 
 /** Largest uniform scale that fits the board in a w×h box, plus the offset that centers it (CSS px). */
 function fitBoard(w: number, h: number, bw: number, bh: number) {
@@ -72,6 +74,11 @@ function boardView(w: number, h: number, bw: number, bh: number, view: { zoom: n
 }
 
 const phase0 = (p: string) => p === "coldopen";
+
+/** The save slot for the night in play, through storage helpers that never throw. */
+const runStore = { getItem: load, setItem: save, removeItem: drop };
+/** Saves another tab may write that this one should take in (see api.syncProgress). */
+const PROGRESS_SYNC_KEYS: Array<string | null> = ["melongeddon-keepers", "melongeddon-meta", ACHIEVEMENTS_KEY, "melongeddon-best-wave", "melongeddon-endless-best"];
 
 export function MelonGame() {
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -321,7 +328,35 @@ export function MelonGame() {
   // Phones: keep the night in play, so a reload (or the phone dropping the tab while another app is open)
   // doesn't lose it. Saved at every new wave or card and whenever the page is hidden; dropped when the night
   // ends or another one starts. Desktop keeps its leave prompt instead.
+  // Two tabs share the one save: the tab playing a night owns it (lib/runClaim.ts). If another tab resumes
+  // it (or starts a night), this one stops saving and says so, so it can't put an older night back.
   const [savedRun, setSavedRun] = useState(() => (coarsePointer() ? load(RUN_KEY) : null));
+  /** This tab's claim on the save slot for the night in play (null: no night claimed yet). */
+  const runToken = useRef<string | null>(null);
+  /** The night in play here was taken over by another tab: this tab no longer saves it. */
+  const [runElsewhere, setRunElsewhere] = useState(false);
+  /** The notice saying so is showing (the player can close it and play on, unsaved). */
+  const [elsewhereNote, setElsewhereNote] = useState(false);
+  const elsewhereRef = useRef(false);
+  const goneElsewhere = () => {
+    if (elsewhereRef.current) return;
+    elsewhereRef.current = true;
+    setRunElsewhere(true);
+    setElsewhereNote(true);
+    if (api.world.hud.phase === "combat" && !api.world.hud.paused) api.togglePause();
+  };
+  /** Save the night in play, if this tab still owns the slot (claiming it for a night just started). */
+  const keepNight = useRef(() => {});
+  keepNight.current = () => {
+    if (!coarsePointer() || elsewhereRef.current) return;
+    const raw = api.saveRun();
+    if (!raw) return;
+    if (!runToken.current) {
+      runToken.current = newRunToken();
+      claimRun(runStore, runToken.current);
+    }
+    if (!keepRun(runStore, runToken.current, raw)) goneElsewhere();
+  };
   const lastPhase = useRef(hud.phase);
   useEffect(() => {
     if (!coarsePointer()) return;
@@ -330,19 +365,19 @@ export function MelonGame() {
     lastPhase.current = p;
     const over = p === "victory" || p === "defeat" || p === "poster" || p === "select" || (p === "coldopen" && was !== "coldopen");
     if (over) {
-      drop(RUN_KEY);
-      setSavedRun(null);
+      dropRun(runStore, runToken.current);
+      runToken.current = null;
+      elsewhereRef.current = false;
+      setRunElsewhere(false);
+      // The slot may hold another tab's night.
+      setSavedRun(load(RUN_KEY));
       return;
     }
-    const raw = api.saveRun();
-    if (raw) save(RUN_KEY, raw);
+    keepNight.current();
   }, [hud.phase, hud.wave, api]);
   useEffect(() => {
     if (!coarsePointer()) return;
-    const keep = () => {
-      const raw = api.saveRun();
-      if (raw) save(RUN_KEY, raw);
-    };
+    const keep = () => keepNight.current();
     const onHide = () => {
       if (document.visibilityState === "hidden") keep();
     };
@@ -353,7 +388,21 @@ export function MelonGame() {
       window.removeEventListener("pagehide", keep);
     };
   }, [api]);
-  const resumable = phase0(hud.phase) ? runSummary(savedRun) : null;
+  // Another tab wrote a save: take in its progress (XP, stats, rooms), show its night on the Title, and stop
+  // saving here if it took over this tab's night.
+  useEffect(() => {
+    const onStorage = (e: StorageEvent) => {
+      if (e.storageArea && e.storageArea !== window.localStorage) return;
+      if (e.key === null || PROGRESS_SYNC_KEYS.includes(e.key)) api.syncProgress();
+      if (!coarsePointer()) return;
+      if (e.key === null || e.key === RUN_KEY) setSavedRun(load(RUN_KEY));
+      if ((e.key === null || e.key === RUN_OWNER_KEY) && runToken.current && !ownsRun(runStore, runToken.current)) goneElsewhere();
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [api]);
+  // Checked like Resume checks it (api.runInfo): a save this game would refuse shows no Resume button.
+  const resumable = useMemo(() => (phase0(hud.phase) ? api.runInfo(savedRun) : null), [savedRun, hud.phase, hud.keepers, hud.rooms, api]);
 
   // Browser / phone Back steps back one screen instead of leaving the site. Away from the Title
   // the page keeps one extra history entry; each Back uses it up, does the in-game back step,
@@ -592,8 +641,17 @@ export function MelonGame() {
                   onResume: () => {
                     gesture();
                     tone(220, 0.08, "triangle", 0.04);
-                    if (!savedRun || !api.resumeRun(savedRun)) {
+                    // The save as it is now, not as this tab first read it: another tab may have played on.
+                    const now = load(RUN_KEY);
+                    if (now && api.resumeRun(now)) {
+                      // This tab plays the night from here: another tab still on it stops saving.
+                      runToken.current = newRunToken();
+                      claimRun(runStore, runToken.current);
+                      elsewhereRef.current = false;
+                      setRunElsewhere(false);
+                    } else {
                       drop(RUN_KEY);
+                      drop(RUN_OWNER_KEY);
                       setSavedRun(null);
                     }
                   },
@@ -676,6 +734,40 @@ export function MelonGame() {
       ) : null}
       {hud.menu && runLive ? (
         <PauseMenu api={api} muted={muted} music={music} onMute={toggleMute} onMusic={toggleMusic} onGesture={gesture} />
+      ) : null}
+      {runElsewhere && elsewhereNote && runLive ? (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
+          <div
+            role="alertdialog"
+            aria-labelledby="elsewhere-title"
+            className="flex w-full max-w-xs flex-col gap-2 rounded-md border border-[#d7b56a]/70 bg-[#100c0e]/92 px-4 py-4 text-center shadow-[inset_0_0_0_1px_rgba(215,181,106,0.22)]"
+          >
+            <p id="elsewhere-title" className="font-display text-2xl font-semibold text-[#f6e7b4]">
+              Carried on in another tab
+            </p>
+            <p className="text-sm leading-relaxed text-[#f4ead8]">
+              This night was picked up in another tab (or a new night started there), so this tab no longer saves it. Carry on in the other tab.
+            </p>
+            <MenuButton
+              gold
+              onClick={() => {
+                gesture();
+                setElsewhereNote(false);
+                api.toTitle();
+              }}
+            >
+              Back to the title
+            </MenuButton>
+            <MenuButton
+              onClick={() => {
+                gesture();
+                setElsewhereNote(false);
+              }}
+            >
+              Play on here (not saved)
+            </MenuButton>
+          </div>
+        </div>
       ) : null}
     </main>
   );
