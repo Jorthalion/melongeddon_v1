@@ -1,5 +1,5 @@
 import {
-  CELL, BOARDS, baseMap, withLayouts, takesShortcut, boardSize, CANNON_UPGRADES, DIFFICULTIES, STATS, TOWERS, UPGRADES, WAVES, WAVE_COUNT, nightLength, carpetInReach, reachShape,
+  CELL, BOARDS, baseMap, withLayouts, takesShortcut, boardSize, CANNON_UPGRADES, groupsFor, tabKinds, cardKind, kindTaken, DIFFICULTIES, STATS, TOWERS, UPGRADES, WAVES, WAVE_COUNT, nightLength, carpetInReach, reachShape,
   BALANCE, DROWSY, THAW, PICKS, PUDDLE, fullyFitted, canTake, isTowerPick, pickParts, PICK_KINDS, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, rerollPrice, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
   type Difficulty, type EnemyKind, type Guard, type HeroId, type MapId,
   type ModId, type NightId, type Phase, type SpawnSpec, type TowerKind, type UpgradeDef, type UpgradeId,
@@ -1656,7 +1656,7 @@ export function createWorld(
     const pool: UpgradeDef[] = [];
     const steps = (fx.footnote ? [3, 2, 1] : [Math.min(3, step + 1), 1, 2, 3]) as Array<1 | 2 | 3>;
     for (const s of steps)
-      for (const u of buildOffer(world.hud.hero, s, world.hud.upgrades, world.hud.branch, builtKinds()))
+      for (const u of buildOffer(world.hud.hero, s, world.hud.upgrades, world.hud.branch, builtKinds(), 0, unbuiltKinds()))
         if (!taken(u.id) && !pool.some((p) => p.id === u.id)) pool.push(u);
     if (!pool.length) return real;
     const picks: UpgradeDef[] = [];
@@ -1674,7 +1674,7 @@ export function createWorld(
    * Doctor's pick for Dr. Samodovol. With no towers left to draft, the whole shelf.
    */
   const draftUpgrades = (step: 1 | 2 | 3): UpgradeDef[] => {
-    const shelf = buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds());
+    const shelf = buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds(), 0, unbuiltKinds());
     const towersLeft = draftPool(world.hud.hero, world.hud.drafted, draftOpts()).length > 0;
     const want = towersLeft ? DRAFT.upgrades : DRAFT.size;
     const pool = [...shelf];
@@ -2062,6 +2062,23 @@ export function createWorld(
   const inMap = (c: number, r: number) => c >= 0 && r >= 0 && c < world.cols && r < world.rows;
 
   const placedCount = () => world.towers.length;
+  /**
+   * Towers the player could build tonight but has none of on the board (a shelf card can be for one of these): the
+   * keeper's own shop tabs, minus anything still locked (trick level, heavy cannons, Vaelithra's ladder, unlock goals,
+   * another room's tower, an undrafted Acquisitions tower). Only kinds that have tower picks or a cannon upgrade.
+   */
+  const unbuiltKinds = (): TowerKind[] => {
+    const onBoard = new Set(world.towers.map((t) => t.kind));
+    const kinds = groupsFor(world.hud.hero).flatMap((g) => tabKinds(g, world.hud.map));
+    return kinds.filter(
+      (k, i) =>
+        kinds.indexOf(k) === i &&
+        !onBoard.has(k) &&
+        (PICK_KINDS.includes(k) || CANNON_UPGRADES[k] != null) &&
+        (!isSignature(k) || own(k)) &&
+        !roomLocked(k) && !levelLocked(k) && !heavyLocked(k) && !vaelLocked(k) && !goalLocked(k) && !draftLocked(k),
+    );
+  };
   /** Kinds the player has on the board, most-built first (for cannon upgrades). */
   const builtKinds = () => {
     const count = new Map<TowerKind, number>();
@@ -5166,7 +5183,7 @@ export function createWorld(
         ? []
         : draft
           ? draftUpgrades(step)
-          : withDoctorsPick(buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds()), step);
+          : withDoctorsPick(buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds(), 0, unbuiltKinds()), step);
     world.hud.draftOffer = draft && beat === "upgrade" ? draftTowers(offer.length) : [];
     // Pro Bono: a stack back for every wave cleared.
     if (has("probono") && world.hud.lives > 0) world.hud.lives = Math.min(world.hud.maxLives, world.hud.lives + ELF_VALUES.probonoLives);
@@ -6309,6 +6326,8 @@ export function createWorld(
     for (const id of new Set(h.upgrades)) {
       const n = h.upgrades.filter((x) => x === id).length;
       if (id !== "seeds" && n > (isTowerPick(id) ? PICKS.maxRank : 1)) return "an upgrade taken too often";
+      const kind = cardKind(id);
+      if (kind && kindTaken(h.upgrades, kind) > PICKS.perTower) return "too many upgrades for one tower";
     }
     // As many picks as the shelves so far allow (a shelf after the waves nextBeat says), and no waves cleared
     // without picking from their shelves (the one on screen isn't picked yet; one spare for an empty shelf).
@@ -6654,6 +6673,8 @@ export function createWorld(
       }
       if (world.hud.phase !== "upgrade" || world.hud.checkout) return;
       if (!world.hud.offer.some((u) => u.id === upgradeId)) return;
+      // A repeat, or a fourth upgrade for one tower (a card left over from an older shelf), is refused.
+      if (!canTake(world.hud.upgrades, upgradeId)) return;
       // The Doctor's pick is a real upgrade like any other; it is only counted (Close Reading, Annotated, achievements).
       const doctors = world.hud.pickCards.includes(upgradeId);
       world.hud.pickCards = [];
