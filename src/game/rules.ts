@@ -1137,6 +1137,21 @@ export const VAEL_VALUES = {
   /** The Nexus Spire: seconds between Lights Out (Overtime: `overtimeEvery`). */
   lightsOutEvery: 15,
   overtimeEvery: 12,
+  /** Cauldron fittings. Bigger batch: puddles this much wider. Night terrors: Nightmare's multiplier. Shared nightmare: the share of its stacks passed on (rounded up), and how far (px). */
+  batchWide: 1.25,
+  terrorsMul: 2,
+  sharedStacks: 0.5,
+  sharedRadius: CELL,
+  /** Permanent record: a boss keeps its report this long (s); any other fruit keeps it for good. */
+  recordBoss: 8,
+  /** Deep hours: Lights Out's sleep lasts this much longer (with Deep sleep, the longer of the two counts). */
+  deepHours: 1.5,
+  /** Closing time: a Lights Out that puts this many to sleep brings the next one this much sooner (s). */
+  closingCount: 8,
+  closingSooner: 4,
+  /** Back-room price of an upgrade for one of her own four towers, and how much each one it has adds. */
+  ownPrice: 15,
+  ownStep: 5,
 };
 /** Vaelithra's ladder in order: the tower each step opens. */
 export const VAEL_LADDER: TowerKind[] = ["flask", "underlings", "spire"];
@@ -1568,7 +1583,16 @@ export type ModId =
   | "virulent"
   | "grit"
   | "pierce"
-  | "billable";
+  | "billable"
+  | "batch"
+  | "terrors"
+  | "shared"
+  | "heavyfumes"
+  | "doubleshift"
+  | "record"
+  | "deephours"
+  | "meeting"
+  | "closing";
 
 export interface ModDef {
   id: ModId;
@@ -1622,6 +1646,16 @@ export const MODS: ModDef[] = [
   { id: "virulent", name: "Virulent", blurb: "Its poison stacks up to five times instead of three.", kinds: ["cauldron"] },
   { id: "grit", name: "Grit", blurb: "A seed drives two stingers deeper instead of one.", kinds: ["spitter"] },
   { id: "pierce", name: "Through and through", blurb: "The spear goes through 3 more fruit.", kinds: ["ballista"] },
+  // Vaelithra's own towers: four each, the last of each changes how it plays.
+  { id: "batch", name: "Bigger batch", blurb: "Its puddles are a quarter wider.", kinds: ["cauldron"] },
+  { id: "terrors", name: "Night terrors", blurb: "Nightmare hits harder.", kinds: ["cauldron"] },
+  { id: "shared", name: "Shared nightmare", blurb: "Nightmare passes half its poison to the fruit beside it.", kinds: ["cauldron"] },
+  { id: "heavyfumes", name: "Heavy fumes", blurb: "Any fruit in her puddles gets drowsy.", kinds: ["flask"] },
+  { id: "doubleshift", name: "Double shift", blurb: "Two interns throw at once, at different fruit.", kinds: ["underlings"] },
+  { id: "record", name: "Permanent record", blurb: "A report stays on the fruit for good.", kinds: ["underlings"] },
+  { id: "deephours", name: "Deep hours", blurb: "Lights Out's sleep lasts half again as long.", kinds: ["spire"] },
+  { id: "meeting", name: "Mandatory meeting", blurb: "Lights Out makes the wide awake drowsy.", kinds: ["spire"] },
+  { id: "closing", name: "Closing time", blurb: "A big Lights Out brings the next one sooner.", kinds: ["spire"] },
   { id: "billable", name: "Billable Hours", blurb: "Scales fees pay 5 more seeds.", kinds: ["scales"] },
 ];
 
@@ -1630,9 +1664,11 @@ export const MODS: ModDef[] = [
  * that kind already has. Other kinds' upgrades don't raise it. Mynxi's very first upgrade of the
  * night is 15.
  */
-export function shopPrice(hero: HeroId | null, owned: number, visits: number) {
+export function shopPrice(hero: HeroId | null, owned: number, visits: number, kind?: TowerKind) {
   if (hero === "mynxi" && visits === 0) return 15;
   // Vaelithra's formula is cheaper and climbs slower: 25, then 15 more per upgrade the kind has.
+  // Her own four towers are cheaper still.
+  if (hero === "vael" && kind && KEEPER_TOWERS.vael?.includes(kind)) return VAEL_VALUES.ownPrice + owned * VAEL_VALUES.ownStep;
   if (hero === "vael") return 25 + owned * 15;
   return 40 + owned * 30;
 }
@@ -1792,6 +1828,24 @@ export function fittingDetail(kind: TowerKind, id: ModId): string {
       return `A seed drives ${AFFLICT.gritStacks} stingers deeper into a stung fruit instead of ${AFFLICT.seedStacks}.`;
     case "pierce":
       return `The spear goes through ${CANNON.ballistaPierce + CANNON.ballistaPierceMore} fruit instead of ${CANNON.ballistaPierce}.`;
+    case "batch":
+      return `Each puddle is ${Math.round((VAEL_VALUES.batchWide - 1) * 100)}% wider.`;
+    case "terrors":
+      return `Nightmare sets the poison off at ${VAEL_VALUES.terrorsMul}× instead of ${VAEL_VALUES.nightmareMul}×.`;
+    case "shared":
+      return `Nightmare gives half its poison stacks (rounded up) to every fruit within ${tiles(VAEL_VALUES.sharedRadius)}.`;
+    case "heavyfumes":
+      return "Every fruit in one of her puddles gets drowsy, even if nothing has hit it. Husks don't.";
+    case "doubleshift":
+      return "Two interns throw at once, at the two drowsiest fruit in reach.";
+    case "record":
+      return `A report lasts until the fruit is popped (bosses ${VAEL_VALUES.recordBoss} s) instead of ${VAEL_VALUES.reportTime} s.`;
+    case "deephours":
+      return `Fruit put to sleep by Lights Out sleep ${DROWSY.sleep * VAEL_VALUES.deepHours} s instead of ${DROWSY.sleep} (bosses ${+(DROWSY.sleepBoss * VAEL_VALUES.deepHours).toFixed(2)} instead of ${DROWSY.sleepBoss}).`;
+    case "meeting":
+      return "Every fruit that was wide awake at Lights Out is drowsy after it. Husks aren't.";
+    case "closing":
+      return `When Lights Out puts ${VAEL_VALUES.closingCount} or more fruit to sleep, the next one comes ${VAEL_VALUES.closingSooner} s sooner.`;
     case "billable":
       return `A Scales kill pays ${CANNON.scalesFee + CANNON.scalesBillable} seeds instead of ${CANNON.scalesFee} (in court, double).`;
     default:
