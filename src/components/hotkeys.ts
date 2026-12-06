@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createWorld } from "@/game/engine";
-import { keyAction, keyGoesToButton, runKeyAction } from "@/game/keys";
+import { keyAction, keyGoesToButton, repeats, runKeyAction } from "@/game/keys";
 
 /**
  * Keyboard shortcuts (the rules live in `game/keys.ts`):
@@ -48,8 +48,8 @@ export function useHotkeys(
       const action = keyAction(api.world.hud, key);
       if (!action) return;
       e.preventDefault();
-      // A held key picks one card (an Acquisitions draft stays open for a second one) and rerolls once (R costs seeds).
-      if (e.repeat && (action.type === "pickUpgrade" || action.type === "reroll")) return;
+      // A held key picks one card: a card shown right after (the Legal Elf's Prompt Drop) needs its own press.
+      if (e.repeat && !repeats(action)) return;
       if (runKeyAction(api, action, ref.current.onMute)) ref.current.onGesture();
     };
     window.addEventListener("keydown", onKey);

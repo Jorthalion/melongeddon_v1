@@ -102,12 +102,15 @@ test("the setup screen no longer asks how the first night ended", () => {
 test("slips raise the keeper XP for each wave", () => {
   const plain = overflow();
   plain.beginNight();
-  playTo(plain, 2);
+  playTo(plain, 6);
   const slipped = overflow(["heavy", "damp"]);
   slipped.beginNight();
-  playTo(slipped, 2);
-  assert.equal(plain.world.hud.xpRun, waveXp("normal"));
-  assert.equal(slipped.world.hud.xpRun, Math.round(waveXp("normal") * 1.4));
+  playTo(slipped, 6);
+  // Five waves cleared of the Overflow's 15; each wave's XP is raised (and rounded) on its own.
+  const waves = [1, 2, 3, 4, 5].map((i) => waveXp("normal", i, 15));
+  assert.equal(plain.world.hud.xpRun, waves.reduce((a, b) => a + b, 0));
+  assert.equal(slipped.world.hud.xpRun, waves.reduce((a, b) => a + Math.round(b * 1.4), 0));
+  assert.ok(slipped.world.hud.xpRun > plain.world.hud.xpRun);
 });
 
 test("Short Shelf starts with four fewer stacks", () => {

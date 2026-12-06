@@ -69,6 +69,15 @@ export type KeyAction =
 export const KEEPER_ORDER = HEROES;
 
 /**
+ * Does a held key (auto-repeat) do this action again? Not for picking a card: one press, one card, so holding
+ * "1" on a pick doesn't also take the card shown right after it (the Legal Elf's Prompt Drop).
+ */
+export function repeats(action: KeyAction): boolean {
+  // R rerolls once: a held R would spend seeds on every repeat.
+  return action.type !== "pickUpgrade" && action.type !== "reroll";
+}
+
+/**
  * `key` is `KeyboardEvent.key`, with single characters lower-cased.
  * Returns null when the key means nothing here (so the browser keeps its default).
  */

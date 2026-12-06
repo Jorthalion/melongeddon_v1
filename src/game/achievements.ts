@@ -686,6 +686,54 @@ export function parseSave(raw: unknown): AchievementSave {
   return out;
 }
 
+/**
+ * The Grand Catalogue save written by one tab while another may have written since (two tabs open): `base`
+ * is what this tab last read or wrote, `ours` what it holds now, `stored` what is in storage now. Earned
+ * achievements, rooms and armours are joined; counts and fragments earned add what this tab added since
+ * `base`; fragments in hand add this tab's change (a spend takes them down); a cosmetic this tab changed
+ * wins. So neither tab's progress is lost.
+ */
+export function mergeAchievements(base: AchievementSave, ours: AchievementSave, stored: AchievementSave): AchievementSave {
+  const add = (b: number, o: number, s: number) => s + Math.max(0, o - b);
+  const addCounts = <K extends string>(b: Partial<Record<K, number>>, o: Partial<Record<K, number>>, s: Partial<Record<K, number>>) => {
+    const out: Partial<Record<K, number>> = { ...s };
+    for (const k of Object.keys(o) as K[]) {
+      const n = add(b[k] ?? 0, o[k] ?? 0, s[k] ?? 0);
+      if (n > 0) out[k] = n;
+    }
+    return out;
+  };
+  const bl = base.ledger;
+  const ol = ours.ledger;
+  const sl = stored.ledger;
+  const ledger: Ledger = {
+    ...sl,
+    kills: add(bl.kills, ol.kills, sl.kills),
+    killsBy: { quackliber: add(bl.killsBy.quackliber, ol.killsBy.quackliber, sl.killsBy.quackliber) },
+    pitDirectKills: add(bl.pitDirectKills, ol.pitDirectKills, sl.pitDirectKills),
+    expressBeltKills: add(bl.expressBeltKills, ol.expressBeltKills, sl.expressBeltKills),
+    squashKills: add(bl.squashKills, ol.squashKills, sl.squashKills),
+    winsByKeeper: addCounts(bl.winsByKeeper, ol.winsByKeeper, sl.winsByKeeper),
+    winsByMap: addCounts(bl.winsByMap, ol.winsByMap, sl.winsByMap),
+    winsByDifficulty: addCounts(bl.winsByDifficulty, ol.winsByDifficulty, sl.winsByDifficulty),
+    winsByNight: addCounts(bl.winsByNight, ol.winsByNight, sl.winsByNight),
+    armoursWon: ARMOURS.filter((a) => sl.armoursWon.includes(a) || ol.armoursWon.includes(a)),
+  };
+  const cosmetics = { ...stored.cosmetics };
+  for (const k of Object.keys(ours.cosmetics) as Array<keyof Cosmetics>) {
+    if (ours.cosmetics[k] !== base.cosmetics[k]) (cosmetics as Record<string, unknown>)[k] = ours.cosmetics[k];
+  }
+  return {
+    earned: { ...ours.earned, ...stored.earned },
+    ledger,
+    fragments: Math.max(0, stored.fragments + ours.fragments - base.fragments),
+    fragmentsEarned: add(base.fragmentsEarned, ours.fragmentsEarned, stored.fragmentsEarned),
+    rooms: ROOM_IDS.filter((r) => stored.rooms.includes(r) || ours.rooms.includes(r)),
+    migrated: stored.migrated || ours.migrated,
+    cosmetics,
+  };
+}
+
 /** Fragments every earned achievement is worth (their tiers). */
 export const tierSum = (ids: readonly string[]) => ids.reduce((n, id) => n + (ACHIEVEMENT[id]?.tier ?? 0), 0);
 
@@ -723,6 +771,23 @@ export function saveAchievements(save: AchievementSave) {
   } catch {
     /* achievements just won't persist */
   }
+}
+
+/** The save as it is in storage now (empty if there is none or it can't be read). */
+export function storedAchievements(): AchievementSave {
+  try {
+    const text = localStorage.getItem(ACHIEVEMENTS_KEY);
+    return text == null ? emptySave() : parseSave(JSON.parse(text));
+  } catch {
+    return emptySave();
+  }
+}
+
+/** Save the Grand Catalogue, merged with whatever another tab saved since `base` (see `mergeAchievements`). Returns what was saved. */
+export function saveAchievementsMerged(base: AchievementSave, ours: AchievementSave): AchievementSave {
+  const merged = mergeAchievements(base, ours, storedAchievements());
+  saveAchievements(merged);
+  return merged;
 }
 
 /**

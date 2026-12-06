@@ -1,6 +1,6 @@
 import {
   CELL, BOARDS, baseMap, withLayouts, takesShortcut, boardSize, CANNON_UPGRADES, DIFFICULTIES, STATS, TOWERS, UPGRADES, WAVES, WAVE_COUNT, nightLength, carpetInReach, reachShape,
-  BALANCE, DROWSY, THAW, PICKS, PUDDLE, fullyFitted, canTake, isTowerPick, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, rerollPrice, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
+  BALANCE, DROWSY, THAW, PICKS, PUDDLE, fullyFitted, canTake, isTowerPick, pickParts, PICK_KINDS, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, rerollPrice, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
   type Difficulty, type EnemyKind, type Guard, type HeroId, type MapId,
   type ModId, type NightId, type Phase, type SpawnSpec, type TowerKind, type UpgradeDef, type UpgradeId,
   HEROES, KEEPER_NAMES, KEEPER_START, SIGNATURE, KEEPER_TOWERS, isSignature, TOWER_TYPE, groupOf, TRICK_LEVEL, shelfCells,
@@ -31,6 +31,8 @@ import {
   loadMeta,
   loadPick,
   saveMeta,
+  saveMetaMerged,
+  mergeMeta,
   savePick,
   unlockedIds,
   unlockedMaps,
@@ -49,6 +51,8 @@ import {
   normalizeRecord,
   perkFx,
   saveProgress,
+  saveProgressMerged,
+  mergeProgress,
   waveXp,
   winXp,
   PERK_LEVELS,
@@ -66,6 +70,9 @@ import {
   migrate,
   quietContext,
   saveAchievements,
+  saveAchievementsMerged,
+  storedAchievements,
+  mergeAchievements,
   settle,
   tierSum,
   type Ledger,
@@ -963,7 +970,8 @@ function readBest(key = BEST_KEY): number {
 
 function writeBest(n: number, key = BEST_KEY) {
   try {
-    localStorage.setItem(key, String(n));
+    // Another tab may hold a better one: keep the higher.
+    localStorage.setItem(key, String(Math.max(n, readBest(key))));
   } catch {
     /* ignore */
   }
@@ -1109,6 +1117,8 @@ export const RUN_KEY = "melongeddon-run";
 export const RUN_SAVE_VERSION = 1;
 /** The phases a night can be saved in. */
 const RUN_PHASES: Phase[] = ["prep", "combat", "upgrade", "consequence"];
+/** The furthest wave `api.wavePreview` looks at (Endless waves keep growing; past this they would take seconds to list). */
+const PREVIEW_MAX = 999;
 /** Progress the game saves as it goes: a resumed night keeps the stored values, not the ones in the snapshot. */
 const RUN_KEEP_HUD = [
   "best", "endlessBest", "unlocked", "maps", "keepers", "shelves", "ledger", "rooms", "fragments", "fragmentsEarned",
@@ -1129,7 +1139,7 @@ export function encodeRun(value: unknown): string {
 }
 
 /** Read a saved night (null if it isn't one this build can use). */
-export function decodeRun(raw: string): { v: number; world: Record<string, unknown> & { hud: Hud }; vars: RunVars } | null {
+export function decodeRun(raw: string): { v: number; dev?: boolean; world: Record<string, unknown> & { hud: Hud }; vars: RunVars } | null {
   try {
     const snap = JSON.parse(raw, (_key, v) => {
       if (v && typeof v === "object" && !Array.isArray(v)) {
@@ -1139,7 +1149,9 @@ export function decodeRun(raw: string): { v: number; world: Record<string, unkno
       }
       return v;
     });
-    if (!snap || snap.v !== RUN_SAVE_VERSION || !snap.world?.hud || !snap.vars) return null;
+    if (!snap || typeof snap !== "object" || snap.v !== RUN_SAVE_VERSION) return null;
+    if (!snap.world || typeof snap.world !== "object" || !snap.world.hud || typeof snap.world.hud !== "object") return null;
+    if (!snap.vars || typeof snap.vars !== "object") return null;
     if (!RUN_PHASES.includes(snap.world.hud.phase) || !Array.isArray(snap.world.towers)) return null;
     return snap;
   } catch {
@@ -1147,13 +1159,71 @@ export function decodeRun(raw: string): { v: number; world: Record<string, unkno
   }
 }
 
-/** What the Title says about a saved night ("Resume wave 4"), or null if there's none it can use. */
-export function runSummary(raw: string | null): { wave: number; waveCount: number; night: NightId; hero: HeroId; seeds: number; lives: number; maxLives: number } | null {
+/** What the Title shows about a saved night ("Resume wave 4"). */
+export interface RunSummary {
+  wave: number;
+  waveCount: number;
+  night: NightId;
+  hero: HeroId;
+  seeds: number;
+  lives: number;
+  maxLives: number;
+}
+
+/**
+ * What the Title says about a saved night ("Resume wave 4"), or null if there's none it can read. This only
+ * reads it: `api.runInfo` also runs the checks `resumeRun` makes, and is what the Title uses.
+ */
+export function runSummary(raw: string | null): RunSummary | null {
   if (!raw) return null;
   const snap = decodeRun(raw);
   const h = snap?.world.hud;
   if (!h || !h.hero) return null;
   return { wave: h.wave, waveCount: h.waveCount, night: h.night, hero: h.hero, seeds: h.seeds, lives: h.lives, maxLives: h.maxLives };
+}
+
+/** A saved night was played (even in part) in developer mode: it never comes back as a real night. */
+export function devRun(snap: { dev?: boolean; world: { hud: Hud } }) {
+  return snap.dev === true || snap.world.hud.dev === true;
+}
+
+const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInteger(v);
+
+/**
+ * Why a saved night's towers can't stand where they are ("" if they can). Each one (and a Great tower's second
+ * tile) must be on a tile of `map` that can be built on, as the board is with the saved crank `aisles` (the
+ * Compact Stacks), worked out afresh rather than read from the save, and no two may share a tile.
+ */
+export function towerTilesProblem(map: MapId, aisles: unknown, towers: ReadonlyArray<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } | null }>): string {
+  const board = BOARDS[map];
+  if (!board) return `unknown room ${String(map)}`;
+  const { cols, rows } = boardSize(map);
+  let corners = board.corners;
+  let open: number[] | undefined;
+  if (board.bays) {
+    const bays = board.bays;
+    if (!Array.isArray(aisles) || aisles.length !== bays.length || !aisles.every((a, i) => bays[i].aisles.includes(a))) return "the bays' aisles";
+    open = aisles as number[];
+    corners = pathFor(board, open);
+  }
+  const built = buildRoutes({ ...board, corners });
+  const shelves = shelfCells(map, built.cells, built.verge, open);
+  const tracks = trackCells(board);
+  for (const k of built.cells) tracks.delete(k);
+  const sign = board.signpost ? `${board.signpost[0]},${board.signpost[1]}` : "";
+  const used = new Set<string>();
+  for (const t of towers) {
+    const tiles: Array<[unknown, unknown]> = [[t.c, t.r]];
+    if (t.great != null) tiles.push([t.great.c, t.great.r]);
+    for (const [c, r] of tiles) {
+      if (!isInt(c) || !isInt(r) || c < 0 || r < 0 || c >= cols || r >= rows) return `a tower off the board (${String(c)}, ${String(r)})`;
+      const key = `${c},${r}`;
+      if (built.cells.has(key) || built.verge.has(key) || shelves.has(key) || tracks.has(key) || key === sign) return `a tower on a tile nothing can be built on (${key})`;
+      if (used.has(key)) return `two towers on one tile (${key})`;
+      used.add(key);
+    }
+  }
+  return "";
 }
 
 function refill(target: Set<unknown> | Map<unknown, unknown>, src: unknown) {
@@ -1261,6 +1331,15 @@ export function createWorld(
   saveRun: () => string | null;
   /** Title: pick up a night from `saveRun`. A wave comes back paused. False if the save can't be read. */
   resumeRun: (raw: string) => boolean;
+  /**
+   * Title: what "Resume" would bring back from a `saveRun` string, or null if this game would refuse it (it
+   * can't be read, fails the checks, or is a developer-mode night and developer mode is off).
+   */
+  runInfo: (raw: string | null) => RunSummary | null;
+  /** Why resumeRun would refuse a `saveRun` string ("" if it would take it): for tests and checks. */
+  runCheck: (raw: string) => string;
+  /** Take in progress another tab has saved since (keeper XP, stats, the Grand Catalogue). Writes nothing. */
+  syncProgress: () => void;
   /** Setup → Title. */
   backToTitle: () => void;
   /** Intro → Setup, keeping the choices. */
@@ -1712,6 +1791,48 @@ export function createWorld(
       : persistKeepers
         ? loadProgress()
         : emptyProgress();
+  // Two tabs can be open on the same saves. Each save is written merged with what is stored now (XP and
+  // counts add this tab's gains, records take the higher, unlocks are joined), so neither tab's progress
+  // overwrites the other's. The *Base copies are what this tab last read from or wrote to storage.
+  const clone = <T,>(x: T): T => JSON.parse(JSON.stringify(x)) as T;
+  let keepersBase = clone(world.hud.keepers);
+  let metaBase = clone(meta);
+  let shelfBase = clone(shelfSave);
+  const saveKeepers = () => {
+    if (!persistKeepers) return;
+    world.hud.keepers = saveProgressMerged(keepersBase, world.hud.keepers);
+    keepersBase = clone(world.hud.keepers);
+  };
+  const saveStats = () => {
+    if (!persistStats) return;
+    Object.assign(meta, saveMetaMerged(metaBase, meta));
+    metaBase = clone(meta);
+  };
+  const saveShelves = () => {
+    if (!persistStats) return;
+    shelfSave = saveAchievementsMerged(shelfBase, shelfSave);
+    shelfBase = clone(shelfSave);
+    applyRooms();
+  };
+  /** Take in what another tab saved since this one last read (nothing is written). */
+  const syncProgress = () => {
+    if (persistKeepers) {
+      const stored = loadProgress();
+      world.hud.keepers = mergeProgress(keepersBase, world.hud.keepers, stored);
+      keepersBase = stored;
+    }
+    if (persistStats) {
+      const stored = loadMeta();
+      Object.assign(meta, mergeMeta(metaBase, meta, stored));
+      metaBase = stored;
+      const shelves = storedAchievements();
+      shelfSave = mergeAchievements(shelfBase, shelfSave, shelves);
+      shelfBase = shelves;
+      applyRooms();
+      world.hud.best = Math.max(world.hud.best, readBest());
+      world.hud.endlessBest = Math.max(world.hud.endlessBest, readBest(ENDLESS_BEST_KEY));
+    }
+  };
   /** Perk effects for the run in play (set when a run starts). */
   let fx = perkFx(null, undefined);
   /** Is this the playing keeper's own tower? */
@@ -1727,7 +1848,7 @@ export function createWorld(
     const next = normalizeRecord({ xp: rec.xp + amount, picks: rec.picks });
     world.hud.keepers = { ...world.hud.keepers, [hero]: next };
     world.hud.xpRun += amount;
-    if (persistKeepers) saveProgress(world.hud.keepers);
+    saveKeepers();
     const after = levelFor(next.xp);
     if (after > before) {
       const perk = (PERK_LEVELS as readonly number[]).includes(after) ? " A new perk is ready on the setup screen." : "";
@@ -1743,7 +1864,7 @@ export function createWorld(
   /** Update lifetime stats. (Maps, bookmarks and keeper towers open from Grand Catalogue rooms, not from these.) */
   const record = (change: (m: MetaStats) => void) => {
     change(meta);
-    if (persistStats) saveMeta(meta);
+    saveStats();
   };
   /** The next back-room upgrade for `kind`: only that kind's own upgrades raise it. The tutorial's is free. */
   const roomPrice = (kind: TowerKind) =>
@@ -2693,9 +2814,8 @@ export function createWorld(
   const priceNext = () =>
     Math.max(
       0,
-      buildCost(world.hud.hero, placedCount(), world.hud.build, world.hud.builtKinds) -
-        (bm("discount") ? BOOKMARK_VALUES.discount : 0) -
-        (ownSignature(world.hud.build) ? fx.sigCost : 0),
+      buildCost(world.hud.hero, placedCount(), world.hud.build, world.hud.builtKinds, ownSignature(world.hud.build) ? fx.sigCost : 0) -
+        (bm("discount") ? BOOKMARK_VALUES.discount : 0),
     );
   /** What the tower being placed costs in seeds: Sir Michael's Hoard pays first for his big towers. */
   const seedPrice = () => {
@@ -4067,9 +4187,10 @@ export function createWorld(
       douse(e);
     }
   };
-  /** How long a new freeze may hold it: no freeze lasts past THAW.hold in all, however often it's topped up. */
+  /** How long a new freeze may hold it: no freeze lasts past THAW.hold in all, however often it's topped up.
+   *  A bell or organ stop that lands on the ice doesn't start the count again: it's one stop until it walks. */
   const iceRoom = (e: Enemy, hold: number) => {
-    if (e.freeze > 0 && !e.stunBy) return Math.min(hold, THAW.hold - (e.iceHeld ?? 0));
+    if (e.freeze > 0 && e.stunBy !== "sleep" && (!e.stunBy || (e.iceHeld ?? 0) > 0)) return Math.min(hold, THAW.hold - (e.iceHeld ?? 0));
     e.iceHeld = 0;
     return hold;
   };
@@ -4790,7 +4911,7 @@ export function createWorld(
       : parts;
     world.hud.canRestore = affordable(shelfSave.rooms, shelfSave.fragments)?.id ?? null;
     applyRooms();
-    if (persistStats) saveAchievements(shelfSave);
+    saveShelves();
   };
 
   /** Lifetime stats for a cleared wave (after the wave's own log line, so an unlock notice shows). */
@@ -4805,7 +4926,7 @@ export function createWorld(
       }
     });
     const won = !endless && cleared >= nightLength(world.hud.night);
-    const base = waveXp(world.hud.difficulty) + (won ? winXp(world.hud.difficulty) : 0);
+    const base = waveXp(world.hud.difficulty, cleared, world.hud.waveCount) + (won ? winXp(world.hud.difficulty) : 0);
     const bonus = world.hud.night === "overflow" ? slipXp(world.hud.slips) : 0;
     giveXp(Math.round(base * (1 + bonus)));
   };
@@ -5259,8 +5380,10 @@ export function createWorld(
         e.freeze -= dt;
         slow = 0;
         // Ice (not a sleep or a stun): count how long it's held, and when it wears off, a moment's walk before it can freeze again.
-        if (!e.stunBy) e.iceHeld = (e.iceHeld ?? 0) + dt;
-        if (e.freeze <= 0 && !e.stunBy) e.thawT = THAW.walk;
+        // A bell or organ stop on top of the ice still counts, or a bell and a Freeze cannon in turn would hold it for good.
+        const onIce = !e.stunBy || (e.stunBy !== "sleep" && (e.iceHeld ?? 0) > 0);
+        if (onIce) e.iceHeld = (e.iceHeld ?? 0) + dt;
+        if (e.freeze <= 0 && onIce) e.thawT = THAW.walk;
         if (e.freeze <= 0) e.iceHeld = 0;
       }
       if ((e.iced ?? 0) > 0) e.iced = Math.max(0, (e.iced ?? 0) - dt);
@@ -6052,6 +6175,136 @@ export function createWorld(
     world.brawls = world.brawls.filter((b) => b.life > 0);
   };
 
+  /** The engine's own counters for the night in play, as saveRun keeps them (resumeRun puts them back). */
+  const runVars = (): RunVars => ({
+    nextId, cleared, waveLost, shortcutNoted, clock, queue, bellGain, drops, fought, absurdDrops, stillBuilt, prevPick,
+    tally, credit, queueCursor, spawnClock, karlReward, lecture, lectureNow, archive, archiveNow, doctorCarry, dmgAtWave,
+    reached, absorbed, materialNoted, windUsed, goldenUsed, towerKinds, lastMode, promptNext, objectedWave, objectedNight,
+    waterDeep, waterStart, drainPlugged, jamNext, deathVia, shardsFlying,
+  });
+  /** Older saves may lack these counters: resumeRun fills them in. Every other one must be there. */
+  const RUN_VARS_OPTIONAL = new Set(["bellGain"]);
+  /**
+   * A saved night (`saveRun`) read and checked, ready for resumeRun; null if it must not come back. A save can
+   * be edited (or left over from an older build), so nothing in it is trusted: it must be a real night for this
+   * game (known keeper, room, night and difficulty, a keeper whose room is restored, a room that is open), with
+   * every hud value and counter of the right type (numbers finite where they always are), sane numbers (seeds,
+   * stacks, waves cleared below the night's length, the perks the night started with no higher than the
+   * keeper's saved XP allows), known upgrades, fittings and lineup, and every tower a known kind on a tile it
+   * could be built on. A night played in developer mode only comes back in developer mode.
+   */
+  const checkRun = (raw: string) => {
+    const snap = decodeRun(raw);
+    if (!snap) return null;
+    const why = runProblem(snap);
+    return why ? null : snap;
+  };
+  const kindOf = (v: unknown) =>
+    v == null ? "none" : Array.isArray(v) ? "array" : v instanceof Set ? "set" : v instanceof Map ? "map" : typeof v;
+  /** Where `saved` differs in type from `template` ("" if nowhere). Only keys the template has a value for are checked. */
+  const shapeProblem = (template: object, saved: Record<string, unknown>, skip: ReadonlySet<string>, what: string) => {
+    for (const [k, t] of Object.entries(template)) {
+      if (skip.has(k) || t == null || typeof t === "function") continue;
+      const v = saved[k];
+      if (kindOf(v) !== kindOf(t)) return `${what}.${k} is ${kindOf(v)}, not ${kindOf(t)}`;
+      if (typeof v === "number" && !Number.isFinite(v) && Number.isFinite(t as number)) return `${what}.${k} is ${v}`;
+    }
+    return "";
+  };
+  const knownKind = (k: unknown): k is TowerKind => typeof k === "string" && Object.prototype.hasOwnProperty.call(TOWERS, k);
+  const MOD_IDS = new Set<string>((Object.keys(TOWERS) as TowerKind[]).flatMap((k) => fittingsFor(k).map((m) => m.id)));
+  const knownUpgrade = (id: unknown) => {
+    if (typeof id !== "string") return false;
+    if (Object.prototype.hasOwnProperty.call(UPGRADES, id)) return true;
+    if (!isTowerPick(id)) return false;
+    const { kind, stat } = pickParts(id);
+    return PICK_KINDS.includes(kind) && (stat === "dmg" || stat === "rate" || stat === "range");
+  };
+  const runProblem = (snap: NonNullable<ReturnType<typeof decodeRun>>): string => {
+    const h = snap.world.hud as Hud & Record<string, unknown>;
+    const v = snap.vars;
+    const w = snap.world as Record<string, unknown>;
+    if (devRun(snap) && !dev) return "a developer-mode night";
+    const hero = h.hero;
+    if (!HEROES.includes(hero as HeroId)) return "unknown keeper";
+    if (world.hud.lockedKeepers.includes(hero as HeroId)) return "a locked keeper";
+    if (!NIGHTS.includes(h.night)) return "unknown night";
+    if (!DIFFICULTIES.some((d) => d.id === h.difficulty)) return "unknown difficulty";
+    const map = h.map;
+    if (typeof map !== "string" || !Object.prototype.hasOwnProperty.call(BOARDS, map)) return "unknown room";
+    if ((h.night === "overflow") !== (map === "overflow") || (h.night === "siege") !== (map === "courtyard")) return "room and night don't match";
+    if (h.night === "siege" && !world.hud.siegeOpen) return "the Siege is locked";
+    const anyRoom = dev || options.allTricks === true;
+    if (map !== "overflow" && map !== "courtyard") {
+      if (TEST_MAPS.includes(map) ? !anyRoom : !anyRoom && !world.hud.maps.includes(baseMap(map))) return "a locked room";
+    }
+    if (h.bookmark != null && !(world.hud.unlocked as string[]).includes(h.bookmark)) return "a locked bookmark";
+    // Every hud value and counter the way the game keeps it.
+    const skipHud = new Set<string>([...RUN_KEEP_HUD, "hero", "menu", "checkout", "workshop", "paused"]);
+    // Saves from before Acquisitions rerolls have no count: resumeRun starts it at 0.
+    if (!("draftRerolls" in h)) skipHud.add("draftRerolls");
+    const hudWhy = shapeProblem(world.hud, h, skipHud, "hud");
+    if (hudWhy) return hudWhy;
+    const worldWhy = shapeProblem(world, w, new Set(["hud", "sfx", "hover", "reduced", "step"]), "world");
+    if (worldWhy) return worldWhy;
+    for (const k of Object.keys(runVars())) if (!(k in v) && !RUN_VARS_OPTIONAL.has(k)) return `counter ${k} missing`;
+    const varsWhy = shapeProblem(runVars(), v, new Set(), "vars");
+    if (varsWhy) return varsWhy;
+    // Sane numbers.
+    if (h.waveCount !== nightLength(h.night)) return "wrong night length";
+    if (!isInt(v.cleared) || v.cleared < 0 || (h.waveCount > 0 ? v.cleared >= h.waveCount : v.cleared > 100_000)) return "waves cleared";
+    if (!isInt(h.wave) || h.wave < 1 || h.wave > v.cleared + 1) return "wave";
+    if (!(h.seeds >= 0 && h.seeds <= 10_000_000)) return "seeds";
+    if (!isInt(h.maxLives) || h.maxLives < 1 || h.maxLives > 100 || !(h.lives > 0 && h.lives <= h.maxLives)) return "stacks";
+    if (!(h.hoard >= 0)) return "hoard";
+    if ("draftRerolls" in h && !(isInt(h.draftRerolls) && h.draftRerolls >= 0)) return "rerolls";
+    if (!isInt(v.nextId) || v.queueCursor < 0 || v.queueCursor > (v.queue as unknown[]).length) return "counters";
+    // The perks the night started with: no more XP than the keeper has saved now.
+    const xpNow = world.hud.keepers[hero as HeroId]?.xp ?? 0;
+    if (!(h.xpStart >= 0 && h.xpStart <= xpNow) || h.runLevel !== levelFor(h.xpStart)) return "keeper level";
+    // Known upgrades, fittings and lineup.
+    if (!h.upgrades.every(knownUpgrade)) return "unknown upgrade";
+    for (const id of new Set(h.upgrades)) {
+      const n = h.upgrades.filter((x) => x === id).length;
+      if (id !== "seeds" && n > (isTowerPick(id) ? PICKS.maxRank : 1)) return "an upgrade taken too often";
+    }
+    // As many picks as the shelves so far allow (a shelf after the waves nextBeat says), and no waves cleared
+    // without picking from their shelves (the one on screen isn't picked yet; one spare for an empty shelf).
+    // Acquisitions' drafts may take a tower instead of an upgrade.
+    const log = w.runLog as Partial<RunLog> | undefined;
+    const picks = log?.picks;
+    if (!isInt(picks) || picks < 0) return "picks";
+    let shelves = 0;
+    for (let i = 1; i <= v.cleared; i++) if (nextBeat(i, h.night) === "upgrade") shelves++;
+    if (picks > 2 * shelves + 2 || h.upgrades.length > picks + 2) return "more upgrades than shelves";
+    const taken = picks + (h.night === "draft" ? h.drafted.length : 0);
+    if (taken < shelves - (h.phase === "upgrade" ? 1 : 0) - 1) return "waves cleared without their shelves";
+    if (!h.offer.every((u) => u && knownUpgrade((u as { id?: unknown }).id))) return "unknown card";
+    if (![...h.drafted, ...h.draftOffer, ...h.builtKinds].every(knownKind)) return "unknown tower in the lineup";
+    if (new Set(h.drafted).size !== h.drafted.length) return "a tower drafted twice";
+    if (!h.fitted || typeof h.fitted !== "object") return "fittings";
+    for (const [kind, mods] of Object.entries(h.fitted)) {
+      if (!knownKind(kind) || !Array.isArray(mods)) return "fittings";
+      const ok = fittingsFor(kind).map((m) => m.id as string);
+      if (!mods.every((m) => ok.includes(m))) return "unknown fitting";
+    }
+    // Towers: known kinds, allowed for this keeper and room, on tiles they could be built on.
+    const towers = w.towers as Array<Record<string, unknown>>;
+    for (const t of towers) {
+      if (!t || typeof t !== "object" || !knownKind(t.kind)) return "unknown tower";
+      if (!isInt(t.id) || t.id >= v.nextId) return "tower id";
+      if (![t.x, t.y].every((n) => typeof n === "number" && Number.isFinite(n))) return "tower position";
+      if (!Array.isArray(t.mods) || !t.mods.every((m) => MOD_IDS.has(m))) return "tower fittings";
+      if (isSignature(t.kind) && !KEEPER_TOWERS[hero as HeroId].includes(t.kind)) return "another keeper's tower";
+      if (ROOM_TOWER_KINDS.includes(t.kind) && !(ROOM_TOWERS[map as MapId] ?? []).includes(t.kind)) return "another room's tower";
+      if (h.night === "draft" && !h.drafted.includes(t.kind)) return "a tower not in the lineup";
+    }
+    const tiles = towerTilesProblem(map as MapId, h.aisles, towers as Array<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } }>);
+    if (tiles) return tiles;
+    if (!Array.isArray(w.enemies) || !(w.enemies as Array<Record<string, unknown>>).every((e) => e && typeof e === "object" && Number.isFinite(e.x) && Number.isFinite(e.y))) return "fruit";
+    return "";
+  };
+
   const api = {
     world,
     snapTap(x: number, y: number, reach = SNAP_REACH) {
@@ -6586,6 +6839,8 @@ export function createWorld(
     },
     chooseHero(hero: HeroId) {
       if (world.hud.phase !== "select" && world.hud.phase !== "coldopen") return;
+      // Another tab may have levelled this keeper or restored a room since: start from what is saved now.
+      syncProgress();
       if (world.hud.lockedKeepers.includes(hero)) return;
       const overflow = world.hud.night === "overflow";
       if (!overflow) world.hud.slips = [];
@@ -6710,6 +6965,7 @@ export function createWorld(
     },
     chooseBuild(kind: TowerKind) {
       if (world.hud.phase !== "prep" && world.hud.phase !== "combat") return;
+      if (!knownKind(kind)) return;
       if (isSignature(kind) && !own(kind)) return;
       if (roomLocked(kind)) return;
       if (kind !== world.hud.build) prevPick = world.hud.build;
@@ -6720,6 +6976,7 @@ export function createWorld(
     },
     openShop(kind?: TowerKind) {
       if (world.hud.phase !== "prep" && world.hud.phase !== "combat") return;
+      if (kind !== undefined && !knownKind(kind)) kind = undefined;
       const picked = world.towers.find((t) => t.id === world.hud.selected);
       const shown =
         kind ??
@@ -6730,7 +6987,7 @@ export function createWorld(
       notify();
     },
     shopKind(kind: TowerKind) {
-      if (world.hud.workshop == null) return;
+      if (world.hud.workshop == null || !knownKind(kind)) return;
       world.hud.workshop = kind;
       world.hud.shopRings = [];
       notify();
@@ -7052,25 +7309,33 @@ export function createWorld(
       const h = world.hud;
       if (!RUN_PHASES.includes(h.phase) || h.guide != null || h.tutorial || nightDone || !h.hero) return null;
       const { sfx: _sfx, hover: _hover, ...rest } = world;
-      const vars: RunVars = {
-        nextId, cleared, waveLost, shortcutNoted, clock, queue, bellGain, drops, fought, absurdDrops, stillBuilt, prevPick,
-        tally, credit, queueCursor, spawnClock, karlReward, lecture, lectureNow, archive, archiveNow, doctorCarry, dmgAtWave,
-        reached, absorbed, materialNoted, windUsed, goldenUsed, towerKinds, lastMode, promptNext, objectedWave, objectedNight,
-        waterDeep, waterStart, drainPlugged, jamNext, deathVia, shardsFlying,
-      };
       try {
-        return encodeRun({ v: RUN_SAVE_VERSION, world: rest, vars });
+        // `dev`: a night that had developer mode on at any point stays a developer night (see resumeRun).
+        return encodeRun({ v: RUN_SAVE_VERSION, dev: world.hud.dev, world: rest, vars: runVars() });
       } catch {
         return null;
       }
     },
+    runCheck(raw: string) {
+      const snap = decodeRun(raw);
+      return snap ? runProblem(snap) : "not a saved night this build can read";
+    },
+    runInfo(raw: string | null) {
+      if (!raw || world.hud.phase !== "coldopen") return null;
+      return checkRun(raw) ? runSummary(raw) : null;
+    },
+    syncProgress() {
+      syncProgress();
+      notify();
+    },
     resumeRun(raw: string) {
       if (world.hud.phase !== "coldopen") return false;
-      const snap = decodeRun(raw);
+      // Checked against the keeper's XP as saved now (another tab may have added some).
+      syncProgress();
+      const snap = checkRun(raw);
       if (!snap) return false;
       const saved = snap.world as unknown as World;
-      const hero = saved.hud.hero;
-      if (!hero || !KEEPER_NAMES[hero] || world.hud.lockedKeepers.includes(hero)) return false;
+      const hero = saved.hud.hero!;
       // Progress (XP, rooms, fragments, achievements, records) is saved as it happens: keep the stored one.
       const keep: Partial<Hud> = {};
       for (const k of RUN_KEEP_HUD) (keep as Record<string, unknown>)[k] = world.hud[k];
@@ -7261,13 +7526,15 @@ export function createWorld(
     restoreRoom(id: RoomId) {
       const room = ROOM[id];
       if (world.hud.phase !== "coldopen" && world.hud.phase !== "select") return false;
+      // Fragments may have been spent in another tab: count what is saved now.
+      syncProgress();
       if (!room || shelfSave.rooms.includes(id) || shelfSave.fragments < room.cost) return false;
       shelfSave = { ...shelfSave, fragments: shelfSave.fragments - room.cost, rooms: [...shelfSave.rooms, id] };
       // Restorer and Archivist (and Fragment Collector, if a shelf pays) are earned here.
       const settled = settle(shelfSave, quietContext(shelfSave, meta.endlessBest));
       shelfSave = settled.save;
       applyRooms();
-      if (persistStats) saveAchievements(shelfSave);
+      saveShelves();
       cue("clear");
       notify();
       return true;
@@ -7275,7 +7542,7 @@ export function createWorld(
     setCosmetics(c: Partial<Cosmetics>) {
       shelfSave = { ...shelfSave, cosmetics: allowedCosmetics({ ...world.hud.cosmetics, ...c }, shelfSave.rooms) };
       applyRooms();
-      if (persistStats) saveAchievements(shelfSave);
+      saveShelves();
       notify();
     },
     dismissCatalogueNote() {
@@ -7356,7 +7623,9 @@ export function createWorld(
       world.hud.shopRings = rings;
     },
     wavePreview(index: number) {
-      return wavePreview(index);
+      // A whole wave index from 0 (a bad one reads as the wave in play), and not so far on that an Endless wave grows huge.
+      const i = Number.isFinite(index) ? Math.min(PREVIEW_MAX, Math.max(0, Math.floor(index))) : cleared;
+      return wavePreview(i);
     },
     comingUp() {
       return comingUp();
@@ -7387,7 +7656,7 @@ export function createWorld(
       const picks = rec.picks.slice();
       picks[tier] = pick;
       world.hud.keepers = { ...world.hud.keepers, [hero]: normalizeRecord({ ...rec, picks }) };
-      if (persistKeepers) saveProgress(world.hud.keepers);
+      saveKeepers();
       notify();
     },
   };
@@ -7449,7 +7718,8 @@ export function boardLegs(world: Pick<World, "doors" | "segments" | "points"> & 
 }
 
 export function stepWorld(world: World, dt: number) {
-
+  // A step of no time, negative time or not a number (NaN would spread into every fruit's position) does nothing.
+  if (!(dt > 0) || !Number.isFinite(dt)) return;
   const fn = (world as World & { step?: (dt: number) => void }).step;
   fn?.(dt);
 }

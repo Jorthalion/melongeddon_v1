@@ -491,3 +491,8 @@ test("no rerolls on other nights", () => {
   assert.deepEqual(api.world.hud.offer.map((u) => u.id), offer);
   assert.equal(keyAction(api.world.hud, "r"), null);
 });
+
+test("a held R rerolls once: the held-key rule covers rerolls too", async () => {
+  const { repeats } = await import("../src/game/keys.ts");
+  assert.equal(repeats({ type: "reroll" }), false);
+});
