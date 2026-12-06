@@ -89,8 +89,10 @@ export const PICKS = {
   dmg: 0.1,
   rate: 0.08,
   range: 0.07,
-  /** How many times one tower pick can be taken. */
-  maxRank: 3,
+  /** How many times one tower pick can be taken: once, so a tower's upgrades are all different. */
+  maxRank: 1,
+  /** Shelf upgrades one tower kind can get in a night (its tower picks and its cannon upgrade together). */
+  perTower: 3,
   /** Seed Cache (can be taken again) and Overdue Fines (per kill). */
   seeds: 30,
   fines: 3,
@@ -166,7 +168,13 @@ export function rankOf(owned: readonly UpgradeId[], id: UpgradeId) {
 /** Can `id` be offered again? Named cards once (Seed Cache any number of times), tower picks up to maxRank. */
 export function canTake(owned: readonly UpgradeId[], id: UpgradeId) {
   if (id === "seeds") return true;
+  const kind = cardKind(id);
+  if (kind && kindTaken(owned, kind) >= PICKS.perTower) return false;
   return isTowerPick(id) ? rankOf(owned, id) < PICKS.maxRank : !owned.includes(id);
+}
+/** How many shelf upgrades tonight were for tower `kind` (tower picks and its cannon upgrade). */
+export function kindTaken(owned: readonly UpgradeId[], kind: TowerKind) {
+  return owned.filter((o) => cardKind(o) === kind).length;
 }
 const ROMAN = ["", "I", "II", "III", "IV", "V"];
 /** The card for a tower pick at the rank it would reach. */
@@ -183,7 +191,10 @@ export function towerPickDef(id: TowerPickId, rank = 1): UpgradeDef {
   return {
     id,
     name: `${name} ${what.title}${rank > 1 ? ` ${ROMAN[rank] ?? rank}` : ""}`,
-    blurb: `Your ${many} ${what.line}. Stacks up to ${PICKS.maxRank} times${rank > 1 ? ` (this is ${rank} of ${PICKS.maxRank})` : ""}.`,
+    blurb:
+      PICKS.maxRank > 1
+        ? `Your ${many} ${what.line}. Stacks up to ${PICKS.maxRank} times${rank > 1 ? ` (this is ${rank} of ${PICKS.maxRank})` : ""}.`
+        : `Your ${many} ${what.line}. A tower can have ${PICKS.perTower} shelf upgrades, all different.`,
   };
 }
 /** The stats worth picking for a tower kind: no damage pick for a tower that does none, no reach pick for one that reaches everywhere. */
@@ -384,6 +395,8 @@ export function buildOffer(
   built: TowerKind[] = [],
   /** Extra choices from keeper perks. */
   extra = 0,
+  /** Towers the player could build tonight but hasn't: from the third shelf on, one card is for one of them. */
+  unbuilt: TowerKind[] = [],
 ): UpgradeDef[] {
   const size = 3 + extra;
   const first: UpgradeId[] =
@@ -407,7 +420,7 @@ export function buildOffer(
     named.push(id);
   }
   // A cannon upgrade for something you built (from the second shelf on).
-  const cannonPick = built.map((k) => CANNON_UPGRADES[k]).find((id): id is UpgradeId => !!id && !owned.includes(id));
+  const cannonPick = built.map((k) => CANNON_UPGRADES[k]).find((id): id is UpgradeId => !!id && canTake(owned, id));
   let out: UpgradeId[];
   if (step < 3) {
     // The first two shelves set the keeper's path: named cards. On the second, a cannon upgrade for
@@ -418,14 +431,47 @@ export function buildOffer(
     // Later shelves: a tower pick for what you've built most, the cannon upgrade if there is one,
     // more tower picks, and one named card last.
     const picks = towerPicksFor(owned, built);
+    const tryOut = unbuiltPick(owned, built, unbuilt);
+    // One slot is kept for a tower not built yet, so the rest fill `room`.
+    const room = tryOut ? size - 1 : size;
     out = [];
     if (picks[0]) out.push(picks[0]);
     if (cannonPick) out.push(cannonPick);
-    for (const id of picks.slice(1)) if (out.length < size - 1 && !out.includes(id)) out.push(id);
-    for (const id of named) if (out.length < size && !out.includes(id)) out.push(id);
-    for (const id of picks) if (out.length < size && !out.includes(id)) out.push(id);
+    for (const id of picks.slice(1)) if (out.length < room - 1 && !out.includes(id)) out.push(id);
+    for (const id of named) if (out.length < room && !out.includes(id)) out.push(id);
+    for (const id of picks) if (out.length < room && !out.includes(id)) out.push(id);
+    out = out.slice(0, room);
+    // It goes just before the named card that ends the shelf.
+    if (tryOut) out.splice(Math.max(0, out.length - 1), 0, tryOut);
   }
-  return out.map((id) => (isTowerPick(id) ? towerPickDef(id, rankOf(owned, id) + 1) : UPGRADES[id]));
+  return out.map((id) => {
+    const def = isTowerPick(id) ? towerPickDef(id, rankOf(owned, id) + 1) : UPGRADES[id];
+    const kind = cardKind(id);
+    // A card for a tower that isn't on the board says so: it does nothing until one is built.
+    return kind && !built.includes(kind) ? { id: def.id, name: def.name, blurb: `${def.blurb} You haven't built one yet.` } : def;
+  });
+}
+
+/** The tower a card improves (a tower pick or a cannon upgrade), or null for any other card. */
+export function cardKind(id: UpgradeId): TowerKind | null {
+  if (isTowerPick(id)) return pickParts(id).kind;
+  const hit = (Object.entries(CANNON_UPGRADES) as [TowerKind, UpgradeId][]).find(([, u]) => u === id);
+  return hit ? hit[0] : null;
+}
+
+/**
+ * The card for a tower the player could build but hasn't: for each such kind, its cannon upgrade if it has one, else
+ * its least-taken tower pick. Which kind it is rotates with the number of cards taken, so shelves vary.
+ */
+export function unbuiltPick(owned: readonly UpgradeId[], built: readonly TowerKind[], unbuilt: readonly TowerKind[]): UpgradeId | null {
+  const options: UpgradeId[] = [];
+  for (const kind of unbuilt) {
+    if (built.includes(kind)) continue;
+    const cannon = CANNON_UPGRADES[kind];
+    const id = cannon && canTake(owned, cannon) ? cannon : towerPicksFor(owned, [kind])[0];
+    if (id && !options.includes(id)) options.push(id);
+  }
+  return options.length ? options[owned.length % options.length] : null;
 }
 
 /**
