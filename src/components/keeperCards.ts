@@ -82,6 +82,7 @@ export const KEEPERS: Array<{
     line: "His aura powers up every tower beside him, and his ki blasts daze the carpet.",
     toneHz: 280,
     portrait: asset("sprites/portrait-quack.webp"),
+    portraitTop: asset("sprites/portrait-quack-top.webp"),
   },
   {
     id: "asser",
