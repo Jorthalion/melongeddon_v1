@@ -25,7 +25,8 @@ function offlineCache(): Plugin {
       const skip = new Set(["sw.js", "precache.json", "og.jpg"]);
       const files = walk(dist)
         .map((f) => relative(dist, f).split("\\").join("/"))
-        .filter((f) => !skip.has(f))
+        // Music (about 10 MB) isn't fetched up front: sw.js keeps each track the first time it plays.
+        .filter((f) => !skip.has(f) && !f.startsWith("music/"))
         .sort();
       const id = Date.now().toString(36);
       writeFileSync(join(dist, "precache.json"), JSON.stringify({ id, files }));

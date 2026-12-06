@@ -195,7 +195,7 @@ Build cannons on the open **floor** beside the carpet: never on the carpet itsel
    - **Start** (first visit) or **Continue** plays right away with your last setup. The line under it shows what that setup is.
    - **New night** opens Setup, where you pick everything yourself.
    - **How to play** is a quick reference inside the game.
-   - **Settings** has sound, music, game speed, reduce motion, "Show tips again" and **Developer mode** (see below).
+   - **Settings** has sound, music, game speed, reduce motion, "Show tips again" and **Developer mode** (see below). The menus and the night each have their own music; turn it off here, or turn off all sound with the speaker button.
    - **Install app** appears when your browser can install the game; **Quit** appears in the desktop app.
 2. **Setup (New night)** has two pages.
    - **Who holds the stacks?** Eight faces (keys `1`–`8`). Tap one to see that keeper's one line (the thing you'll feel on wave one) and every tower only they can build, with its cost (the signature first; locked ones show a padlock and the Grand Catalogue room that opens them). Keepers whose room isn't restored yet are dimmed with a padlock and "Unlock: <Room>"; tapping one opens the Grand Catalogue at that room. Under the faces, **N fragments, Grand Catalogue** opens the Catalogue right there. The **Lv** badge is their level (see [Keepers](#keepers)). Press **Next: the night** (`Enter`).

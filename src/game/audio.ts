@@ -1,10 +1,13 @@
 /**
- * All sound is synthesized with Web Audio: no files to load.
+ * Sound effects are synthesized with Web Audio; the music is two MP3s (music.ts says which plays when).
  * - tone(): small UI blips.
  * - playSfx(): game cues raised by the engine (world.sfx).
- * - setMusicMode(): a quiet procedural harpsichord loop; "combat" adds a bass pulse.
+ * - setMusicPhase(): follows the game's phase. If a track can't be loaded, a quiet procedural harpsichord
+ *   loop plays instead; combat adds a bass pulse to it.
  */
 import type { Sfx, TowerKind } from "./engine.ts";
+import { MusicMixer, TRACK_FILES, trackFor, type Deck, type Track } from "./music.ts";
+import type { Phase } from "./rules.ts";
 import { load, save } from "../lib/storage.ts";
 
 let ctx: AudioContext | null = null;
@@ -59,6 +62,7 @@ export function unlockAudio() {
   }
   if (ctx.state === "suspended") void ctx.resume();
   startMusic();
+  mixer?.kick();
 }
 
 const ready = () => ctx && ctx.state === "running" && !muted;
@@ -312,8 +316,118 @@ export function playSfx(cue: Sfx) {
 
 // ---------- music ----------
 
-type MusicMode = "off" | "calm" | "combat";
-let mode: MusicMode = "off";
+/** How loud the tracks play (they average about -18 dB on their own; the cues peak at about 0.1). */
+const TRACK_LEVEL = 0.22;
+
+let phase: Phase = "coldopen";
+let mixer: MusicMixer | null = null;
+let lastTick = 0;
+
+const trackUrls = new Map<Track, Promise<string>>();
+
+/**
+ * A track's URL for a media element: the whole file as a blob (5 MB, still compressed). Streaming by byte ranges
+ * breaks under the service worker: Chrome drops a track whose ranges come partly from the network and partly
+ * from the worker's saved copy. The desktop app plays its file directly.
+ */
+function trackUrl(track: Track): Promise<string> {
+  let url = trackUrls.get(track);
+  if (!url) {
+    url =
+      location.protocol === "file:"
+        ? Promise.resolve(TRACK_FILES[track])
+        : fetch(TRACK_FILES[track]).then(async (r) => {
+            if (!r.ok) throw new Error(`music: ${r.status}`);
+            return URL.createObjectURL(await r.blob());
+          });
+    trackUrls.set(track, url);
+    url.catch(() => trackUrls.delete(track)); // a later try fetches again
+  }
+  return url;
+}
+
+/** One media element. It decodes as it plays: a track decoded whole would take 75 MB. */
+function makeDeck(): Deck {
+  const el = new Audio();
+  el.preload = "none";
+  // Web Audio plays silence for a file:// element (the desktop app), so there the element's own volume is used.
+  // Elsewhere a gain node is, because iPhones ignore an element's volume.
+  let gain: GainNode | null = null;
+  if (ctx && master && location.protocol !== "file:") {
+    gain = ctx.createGain();
+    gain.gain.value = 0;
+    ctx.createMediaElementSource(el).connect(gain);
+    gain.connect(master);
+  } else el.volume = 0;
+  let failed = false;
+  let heard = 0;
+  /** Counts starts, so a track that loads late can tell it is no longer wanted. */
+  let run = 0;
+  /** Where to begin once the track has loaded; null when it has. */
+  let pending: number | null = null;
+  let wanted = false;
+  const play = () => {
+    wanted = true;
+    if (pending !== null) return;
+    const mine = run;
+    void el.play().catch((e: unknown) => {
+      // Refused without a gesture (kick() tries again) or cut short by a pause: not a broken track.
+      const name = (e as { name?: string } | null)?.name;
+      if (mine === run && name !== "NotAllowedError" && name !== "AbortError") failed = true;
+    });
+  };
+  el.addEventListener("error", () => {
+    if (pending === null) failed = true;
+  });
+  return {
+    start(track: Track, at: number) {
+      run += 1;
+      const mine = run;
+      failed = false;
+      pending = at;
+      wanted = true;
+      el.pause();
+      trackUrl(track).then(
+        (url) => {
+          if (mine !== run) return;
+          pending = null;
+          el.src = url;
+          if (at > 0) el.currentTime = at;
+          if (wanted) play();
+        },
+        () => {
+          if (mine === run) failed = true;
+        },
+      );
+    },
+    resume: play,
+    pause() {
+      wanted = false;
+      el.pause();
+    },
+    level(v: number) {
+      if (v === heard) return;
+      heard = v;
+      if (gain && ctx) gain.gain.setTargetAtTime(v * TRACK_LEVEL, ctx.currentTime, 0.03);
+      else el.volume = v * TRACK_LEVEL;
+    },
+    time: () => pending ?? el.currentTime,
+    duration: () => (pending === null && Number.isFinite(el.duration) ? el.duration : 0),
+    ended: () => pending === null && el.ended,
+    failed: () => failed,
+  };
+}
+
+function tickMusic() {
+  if (!ctx || !mixer) return;
+  const now = performance.now();
+  const dt = (now - lastTick) / 1000;
+  lastTick = now;
+  mixer.tick(dt, { track: trackFor(phase), on: musicOn && !muted && ctx.state === "running", hidden: document.hidden });
+  scheduleLoop();
+}
+
+// The fallback loop.
 let timer: ReturnType<typeof setInterval> | null = null;
 let nextNote = 0;
 let step = 0;
@@ -328,22 +442,26 @@ const CHORDS = [
 const PATTERN = [0, 2, 1, 3, 2, 1, 3, 2];
 const EIGHTH = 60 / 84 / 2;
 
-export function setMusicMode(next: MusicMode) {
-  mode = next;
+export function setMusicPhase(next: Phase) {
+  phase = next;
 }
 
 function startMusic() {
   if (timer || !ctx) return;
   nextNote = ctx.currentTime + 0.1;
-  timer = setInterval(scheduleMusic, 90);
+  // Three: a loop's end and its restart can still be fading when the track changes.
+  mixer = new MusicMixer([makeDeck(), makeDeck(), makeDeck()]);
+  lastTick = performance.now();
+  timer = setInterval(tickMusic, 60);
+  document.addEventListener("visibilitychange", tickMusic);
 }
 
-function scheduleMusic() {
+function scheduleLoop() {
   if (!ctx || !musicBus || ctx.state !== "running") return;
   // Re-sync after the tab was hidden instead of firing a burst of late notes.
   if (nextNote < ctx.currentTime - 0.2) nextNote = ctx.currentTime + 0.05;
   while (nextNote < ctx.currentTime + 0.25) {
-    if (mode !== "off" && musicOn && !muted) playStep(step, nextNote - ctx.currentTime);
+    if (mixer?.fallback && musicOn && !muted && !document.hidden) playStep(step, nextNote - ctx.currentTime);
     nextNote += EIGHTH;
     step = (step + 1) % (CHORDS.length * PATTERN.length);
   }
@@ -358,7 +476,7 @@ function playStep(s: number, at: number) {
   if (beat === 0) {
     voice({ freq: chord[0] / 2, dur: EIGHTH * 8, type: "sine", gain: 0.035, attack: 0.3, at, bus: musicBus });
   }
-  if (mode === "combat" && beat % 2 === 0) {
+  if (phase === "combat" && beat % 2 === 0) {
     voice({ freq: chord[0] / 2, to: chord[0] / 2.6, dur: 0.16, type: "square", gain: 0.012, at, bus: musicBus });
   }
 }

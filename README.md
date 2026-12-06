@@ -243,7 +243,7 @@ Mouse or touch to build and select. Keys: `1`–`5` pick a cannon (or choice 1�
 
 The pause menu (`Esc` or the menu button) has Resume, Settings, Restart night and Leave to title. The game remembers your last setup: the Title's Continue starts it again, and the end cards offer Play again, Change setup and Title.
 
-All sound is synthesized in `src/game/audio.ts`; the engine raises cues in `world.sfx` and the UI plays them.
+Sound effects are synthesized in `src/game/audio.ts`; the engine raises cues in `world.sfx` and the UI plays them. Music is two MP3s in `public/music`: `midnight-library.mp3` on the Title, Setup, intro and end cards, and `midnight-library-keepers.mp3` through the night. `src/game/music.ts` picks the track and handles crossfades, looping and pausing (it pauses when sound or music is off and when the tab is hidden, and ignores game speed). Tracks are not in the offline precache: each is fetched whole the first time it plays, and `sw.js` saves it. If one can't load, a synthesized harpsichord loop plays until it can. Replace a track under a new file name.
 
 ## Status looks
 
@@ -254,7 +254,7 @@ All sound is synthesized in `src/game/audio.ts`; the engine raises cues in `worl
 - `src/game/rules.ts` – towers, upgrades, mods, maps, waves, enemy stats (pure data)
 - `src/game/engine.ts` – the simulation: world state, combat, phases (no DOM)
 - `src/game/draw.ts` – canvas renderer; `drawStatus.ts` – how status effects look on the fruit and the carpet
-- `src/game/audio.ts` – Web Audio tones
+- `src/game/audio.ts` – Web Audio tones and music playback; `music.ts` – which track plays, fades and loops (no DOM)
 - `src/components/MelonGame.tsx` – the shell: game loop, canvas input, Back gesture, and which screen shows
 - `src/components/TitleScreen.tsx`, `SetupScreen.tsx`, `RoomScreen.tsx` – Title (with How to play), New night setup, the intro
 - `src/components/GameHUD.tsx` – header, build footer and tower inspector; `PauseMenu.tsx`, `SettingsPanel.tsx`
