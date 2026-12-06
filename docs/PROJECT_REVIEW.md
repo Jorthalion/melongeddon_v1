@@ -207,7 +207,7 @@ There are seven keepers. Each has a starting kit, a perk and a signature tower t
 - **Upgrades belong to a tower kind.** Buying one gives it to every tower of that kind on the floor and every one built later that night (and to a Copycat copying one). There are 26 back-room upgrades, such as Longer barrel, Quick wick or Deeper frost.
 - **Each kind has its own price:** 40 seeds, then 30 more for each upgrade that kind already has. Other kinds' upgrades don't raise it. No cap; each upgrade once.
 - **Between waves only.** The tab can be opened and read during a wave.
-- Mynxi's first upgrade of the night costs 15, the Legal Elf pays 30% less, Vaelithra pays 25 then 15 more per upgrade the kind has, and the Back-room Key bookmark makes the first one free. Keeper towers have none, except the Unstoppered, which takes the Still's.
+- Mynxi's first upgrade of the night costs 15, the Legal Elf pays 30% less, Vaelithra pays 25 then 15 more per upgrade the kind has (15 then 5 more on her own towers), and the Back-room Key bookmark makes the first one free. Keeper towers mostly have none; Vaelithra's four towers have four each.
 - Upgrades aren't part of a tower's sell price.
 
 ### 4.5 Nights and story
