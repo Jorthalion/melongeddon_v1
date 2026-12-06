@@ -89,6 +89,29 @@ export function loadMeta(): MetaStats {
   }
 }
 
+/** Meta stats that are records (the most of something): merged by taking the higher one. The rest are counts. */
+const META_BESTS: ReadonlyArray<keyof MetaStats> = ["bestWave", "endlessBest", "richest"];
+
+/**
+ * Lifetime stats written by one tab while another may have written since (two tabs open): `base` is what
+ * this tab last read or wrote, `ours` what it holds now, `stored` what is in storage now. Records take the
+ * highest; counts add what this tab added since `base`, so neither tab's progress is lost.
+ */
+export function mergeMeta(base: MetaStats, ours: MetaStats, stored: MetaStats): MetaStats {
+  const out = { ...stored };
+  for (const k of Object.keys(EMPTY_META) as Array<keyof MetaStats>) {
+    out[k] = META_BESTS.includes(k) ? Math.max(stored[k], ours[k]) : stored[k] + Math.max(0, ours[k] - base[k]);
+  }
+  return out;
+}
+
+/** Save lifetime stats, merged with whatever another tab saved since `base` (see `mergeMeta`). Returns what was saved. */
+export function saveMetaMerged(base: MetaStats, ours: MetaStats): MetaStats {
+  const merged = mergeMeta(base, ours, loadMeta());
+  saveMeta(merged);
+  return merged;
+}
+
 export function saveMeta(m: MetaStats) {
   try {
     localStorage.setItem(META_KEY, JSON.stringify(m));

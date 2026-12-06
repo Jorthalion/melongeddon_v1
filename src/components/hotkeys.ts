@@ -1,6 +1,6 @@
 import { useEffect, useRef } from "react";
 import { createWorld } from "@/game/engine";
-import { keyAction, keyGoesToButton, runKeyAction } from "@/game/keys";
+import { keyAction, keyGoesToButton, repeats, runKeyAction } from "@/game/keys";
 
 /**
  * Keyboard shortcuts (the rules live in `game/keys.ts`):
@@ -14,6 +14,7 @@ import { keyAction, keyGoesToButton, runKeyAction } from "@/game/keys";
  *   X        the Hall of Doors: turn the signpost (between waves) to shut the next exit
  *   [ / ]    the Compact Stacks: turn Bay A's / Bay B's crank (between waves)
  *   O        the Legal Elf's Objection! (during a wave)
+ *   R        on an Acquisitions draft: new tower cards (2 free a run, then seeds)
  *   B        open or close the back-room side tab (1–9 buy its upgrades while it's open)
  *   C        open or close the checkout card (everything shaping this run; pauses the board)
  *   Enter    the main button on Setup, the intro (not Sir Michael's), story cards and end cards
@@ -47,6 +48,8 @@ export function useHotkeys(
       const action = keyAction(api.world.hud, key);
       if (!action) return;
       e.preventDefault();
+      // A held key picks one card: a card shown right after (the Legal Elf's Prompt Drop) needs its own press.
+      if (e.repeat && !repeats(action)) return;
       if (runKeyAction(api, action, ref.current.onMute)) ref.current.onGesture();
     };
     window.addEventListener("keydown", onKey);

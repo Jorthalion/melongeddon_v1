@@ -1,0 +1,12 @@
+{
+  "question": "How hard is Acquisitions for a good player, against Midnight and by how they draft?",
+  "base": "--strategies human --only stacks,annex,sorting,rotunda,basement,greathall --diffs easy,normal,hard,overdue --seeds 1",
+  "variants": {
+    "Midnight": "",
+    "Acquisitions, smart drafts": "--night draft --draft smart --set DRAFT.both=false",
+    "Acquisitions, towers first": "--night draft --draft towers --set DRAFT.both=false",
+    "Acquisitions, upgrades first": "--night draft --draft upgrades --set DRAFT.both=false",
+    "Acquisitions, random drafts": "--night draft --draft random --set DRAFT.both=false",
+    "Acquisitions, smart, new player's unlocks": "--night draft --draft smart --locks --set DRAFT.both=false"
+  }
+}

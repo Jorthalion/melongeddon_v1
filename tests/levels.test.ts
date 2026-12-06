@@ -17,6 +17,7 @@ import {
   perkFx,
   stepWorld,
   waveXp,
+  avgWaveXp,
   winXp,
   xpForLevel,
   type HeroId,
@@ -57,10 +58,11 @@ test("levels run 1 to 10 and each costs a little more than the last", () => {
   assert.equal(levelFor(xpForLevel(MAX_LEVEL) + 99999), MAX_LEVEL);
   for (let l = 2; l < MAX_LEVEL; l++) assert.ok(xpForLevel(l + 1) - xpForLevel(l) > xpForLevel(l) - xpForLevel(l - 1));
   assert.deepEqual(levelProgress(xpForLevel(MAX_LEVEL)), { level: MAX_LEVEL, into: 0, need: 0 });
-  // A Normal win is worth about two levels early on; the top takes many nights.
-  const win = 15 * waveXp("normal") + winXp("normal");
-  assert.equal(levelFor(win), 2);
-  assert.ok(xpForLevel(MAX_LEVEL) / win >= 8);
+  // A Normal Midnight win (21 waves) is worth about two levels early on; the top takes many nights.
+  const win = 21 * avgWaveXp("normal") + winXp("normal");
+  assert.equal(win, 260);
+  assert.equal(levelFor(win), 3);
+  assert.ok(xpForLevel(MAX_LEVEL) / win >= 7);
 });
 
 test("every keeper has five tiers of two perks (the Doctor's last has one), each with a name and an effect", () => {
@@ -91,8 +93,10 @@ test("clearing a wave gives the keeper XP, more on harder difficulties", () => {
     api.startWave();
     for (let i = 0; i < 60 * 120 && api.world.hud.phase === "combat"; i++) stepWorld(api.world, 1 / 60);
     assert.notEqual(api.world.hud.phase, "combat");
-    assert.equal(api.world.hud.xpRun, Math.round(10 * rate), difficulty);
-    assert.equal(api.world.hud.keepers.vael.xp, Math.round(10 * rate));
+    // Wave 1 of 21 pays least: later waves pay more (2i / 22 of the average, see waveXp).
+    assert.equal(api.world.hud.xpRun, waveXp(difficulty, 1, 21), difficulty);
+    assert.equal(avgWaveXp(difficulty), Math.round(10 * rate));
+    assert.equal(api.world.hud.keepers.vael.xp, waveXp(difficulty, 1, 21));
     assert.equal(api.world.hud.keepers.mynxi.xp, 0, "only the playing keeper earns");
   }
 });

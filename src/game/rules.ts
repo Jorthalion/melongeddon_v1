@@ -107,9 +107,36 @@ export const PICKS = {
   splatterDmg: 6,
   splatterRadius: 34,
   sparkDmg: 9,
+  /** Electrified Rounds: how far the spark jumps (farther to a frosted fruit). */
+  sparkReach: 92,
   /** Sticky Pulp: puddle life × and extra radius. */
   stickyLife: 1.2,
   stickyRadius: 6,
+};
+
+/**
+ * Puddles (the Still's, Vaelithra's, Karl's last splash): how long they last, how wide (radius) and
+ * how fast fruit cross them, plain and with the puddle cards. Distilled Batch also sets the chill.
+ */
+export const PUDDLE = {
+  life: 1.8,
+  radius: 40,
+  crawl: 0.78,
+  stickyLife: 3.2,
+  stickyRadius: 52,
+  stickyCrawl: 0.45,
+  vialLife: 2.6,
+  vialRadius: 30,
+  vialCrawl: 0.55,
+  /** Trial Vial / Distilled Batch: extra damage a second in a Cauldron's puddle. */
+  vialToxic: 4,
+  distillToxic: 8,
+  distillCrawl: 0.38,
+  /** Distilled Batch: damage a second in a Still's puddle. */
+  distillDps: 16,
+  /** A chill (Barbed Spears, rockets and the like): speed while it lasts, plain and with Distilled Batch. */
+  chill: 0.62,
+  distillChill: 0.48,
 };
 
 /** Shared towers that get tower picks (keeper towers, room towers and helpers don't). */
@@ -174,111 +201,161 @@ export interface UpgradeDef {
   blurb: string;
 }
 
+/** Card numbers in player words: a share as a whole percent, a distance in tiles, a time in seconds. */
+const pct = (x: number) => Math.round(x * 100);
+const faster = (interval: number) => pct(1 / interval - 1);
+const tiles = (px: number) => (px / CELL).toFixed(1);
+const secs = (s: number) => `${+s.toFixed(1)} s`;
+const speed = (x: number) => `${pct(softenSlow(x))}% speed`;
+
+/** Upgrade cards. A blurb is worked out when it's read, so it always quotes tonight's numbers. */
 export const UPGRADES = {
   juicy: {
     id: "juicy",
     name: "Juicy Explosions",
-    blurb: "Cannon hits burst, splashing everyone standing close.",
+    get blurb() {
+      return `Every hit from a Cannon tower (not the Melon cannon) bursts: ${PICKS.juicyDmg} damage to each fruit within ${tiles(PICKS.juicyRadius)} tiles.`;
+    },
   },
   rapid: {
     id: "rapid",
     name: "Rapid Rind",
-    blurb: "Cannon and Precision towers cycle 15% faster. The carpet gets louder.",
+    get blurb() {
+      return `Cannon and Precision towers fire ${faster(PICKS.rapidInterval / 0.9)}% faster. The carpet gets louder.`;
+    },
   },
   seeds: {
     id: "seeds",
     name: "Seed Cache",
-    blurb: "Someone kicks over a crate. +30 seeds. You can take it again.",
+    get blurb() {
+      return `Someone kicks over a crate. +${PICKS.seeds} seeds now. You can take it again.`;
+    },
   },
   sticky: {
     id: "sticky",
     name: "Sticky Pulp",
-    blurb: "Pulp clings. Anyone in it crawls, and the puddle lasts longer.",
+    get blurb() {
+      return `Fruit in a puddle crawl at ${speed(PUDDLE.stickyCrawl)} (was ${pct(softenSlow(PUDDLE.crawl))}%). It lasts ${secs(PUDDLE.stickyLife)} (was ${secs(PUDDLE.life)}) and reaches ${tiles(PUDDLE.stickyRadius)} tiles from its middle (was ${tiles(PUDDLE.radius)}). Cauldron puddles last ${pct(PICKS.stickyLife - 1)}% longer.`;
+    },
   },
   bounce: {
     id: "bounce",
     name: "Prize Melons",
-    blurb: "Melon cannons hit 12% harder. Nothing fancy: just bigger melons.",
+    get blurb() {
+      return `Melon cannons hit ${pct(CANNON.prizeMelon - 1)}% harder. Nothing fancy: just bigger melons.`;
+    },
   },
   electric: {
     id: "electric",
     name: "Electrified Rounds",
-    blurb: "Cannon impacts throw a spark into a nearby foe.",
+    get blurb() {
+      return `Every hit from a Cannon tower (not the Melon cannon) throws a spark: ${PICKS.sparkDmg} damage to the nearest other fruit within ${tiles(PICKS.sparkReach)} tiles (farther to a frosted one).`;
+    },
   },
   fines: {
     id: "fines",
     name: "Overdue Fines",
-    blurb: "The ledger. Every kill pays 3 extra seeds.",
+    get blurb() {
+      return `The ledger. Every kill pays ${PICKS.fines} extra seeds.`;
+    },
   },
   caliber: {
     id: "caliber",
     name: "Heavy Caliber",
-    blurb: "Cannons hit harder and reload slower.",
+    get blurb() {
+      return `Cannon towers: +${PICKS.caliberDmg} damage before each cannon's own multiplier (14 becomes ${14 + PICKS.caliberDmg}), and ${pct(PICKS.caliberPace - 1)}% longer between shots.`;
+    },
   },
   lamp: {
     id: "lamp",
     name: "Reading Lamp",
-    blurb: "Someone marks the range. Cannon and Precision towers see farther down the carpet.",
+    get blurb() {
+      return `Someone marks the range. Cannon and Precision towers reach ${tiles(PICKS.lampReach)} tiles farther (a Still ${tiles(PICKS.lampReachStill)}).`;
+    },
   },
   splatter: {
     id: "splatter",
     name: "Knight's Splatter",
-    blurb: "Each cannon hit chips everyone standing close to the target.",
+    get blurb() {
+      return `Every hit from a Cannon tower (not the Melon cannon) chips ${PICKS.splatterDmg} damage into each fruit within ${tiles(PICKS.splatterRadius)} tiles of the target.`;
+    },
   },
   vial: {
     id: "vial",
     name: "Trial Vial",
-    blurb: "A measured puddle. It slows. It does not burn unless the formula says so.",
+    get blurb() {
+      return `A measured puddle. A puddle is smaller (reaches ${tiles(PUDDLE.vialRadius)} tiles, lasts ${secs(PUDDLE.vialLife)}) but fruit crawl at ${speed(PUDDLE.vialCrawl)}. Cauldron puddles do ${PUDDLE.vialToxic} more damage a second.`;
+    },
   },
   distill: {
     id: "distill",
     name: "Distilled Batch",
-    blurb: "The puddle bites, and the slow goes mean.",
+    get blurb() {
+      return `The puddle bites. A puddle (Trial Vial's size) slows to ${speed(PUDDLE.distillCrawl)} and does ${PUDDLE.distillDps} damage a second. Cauldron puddles: +${PUDDLE.distillToxic} a second. Every chill slows to ${speed(PUDDLE.distillChill)} (was ${pct(softenSlow(PUDDLE.chill))}%).`;
+    },
   },
   barbed: {
     id: "barbed",
     name: "Barbed Spears",
-    blurb: "Shelf Ballistas fire faster, and everything the spear passes through is slowed.",
+    get blurb() {
+      return `Shelf Ballistas fire ${faster(CANNON.upgradePace)}% faster, and every fruit a spear goes through is slowed to ${speed(PUDDLE.chill)} for ${secs(CANNON.barbedSlow)} (husks shrug it off).`;
+    },
   },
   footnotes: {
     id: "footnotes",
     name: "Footnotes",
-    blurb: "Long Readers fire faster, and each hit marks the target like ink.",
+    get blurb() {
+      return `Long Readers fire ${faster(CANNON.readerUpgradePace)}% faster, and each hit inks the target for ${secs(CANNON.inkTime)}: it takes ${pct(CANNON.inkBonus - 1)}% more damage from everything.`;
+    },
   },
   stinging: {
     id: "stinging",
     name: "Stinging Flies",
-    blurb: "Fly Hives fire faster, and each fly stings a second fruit.",
+    get blurb() {
+      return `Fly Hives fire ${faster(CANNON.upgradePace)}% faster, and each fly hits a second fruit. A fly on a fruit that's already stung drives in two stingers.`;
+    },
   },
   blot: {
     id: "blot",
     name: "Ink Blot",
-    blurb: "Ink Wells fire twice as fast and their marks sting more. A marked fruit that pops splashes ink on its neighbours.",
+    get blurb() {
+      return `Ink Wells fire ${faster(CANNON.inkUpgradePace)}% faster, and marked fruit take ${pct(CANNON.inkBonus + CANNON.blotInkBonus - 1)}% more damage (was ${pct(CANNON.inkBonus - 1)}%). A marked fruit that pops inks every fruit within ${tiles(CANNON.blotRadius)} tiles.`;
+    },
   },
   interest: {
     id: "interest",
     name: "Interest",
-    blurb: "Each Compost Heap pays 20 more, plus 10% of your unspent seeds (up to 20).",
+    get blurb() {
+      return `After each wave, every Compost Heap pays ${CANNON.interestBase} more seeds, plus ${pct(CANNON.interestRate)}% of the seeds you hadn't spent (up to ${CANNON.interestCap}).`;
+    },
   },
   cyberpop: {
     id: "cyberpop",
     name: "Unhinged Cyberpop",
-    blurb: "Every tower hits 40% harder. Fine print: they stop listening to their aim and shoot whatever's in reach.",
+    get blurb() {
+      return `Every tower hits ${pct(ELF_VALUES.cyberpopDmg - 1)}% harder. Fine print: they stop listening to their aim and shoot whatever's in reach.`;
+    },
   },
   advance: {
     id: "advance",
     name: "Billable in Advance",
-    blurb: "+60 seeds now. Fine print: every kill pays 2 seeds less for the rest of the night.",
+    get blurb() {
+      return `+${ELF_VALUES.advanceSeeds} seeds now. Fine print: every kill pays ${ELF_VALUES.advanceKill} seeds less for the rest of the night.`;
+    },
   },
   malpractice: {
     id: "malpractice",
     name: "Malpractice Insurance",
-    blurb: "+3 stacks. Fine print: the back room costs 25% more for the rest of the night.",
+    get blurb() {
+      return `+${ELF_VALUES.malpracticeLives} stacks. Fine print: the back room costs ${pct(ELF_VALUES.malpracticeMarkup - 1)}% more for the rest of the night.`;
+    },
   },
   probono: {
     id: "probono",
     name: "Pro Bono",
-    blurb: "Every wave cleared puts a stack back. Fine print: the Scales work for free (no fees).",
+    get blurb() {
+      return `Every wave cleared puts ${ELF_VALUES.probonoLives === 1 ? "a stack" : `${ELF_VALUES.probonoLives} stacks`} back. Fine print: the Scales work for free (no fees).`;
+    },
   },
 } as Record<UpgradeId, UpgradeDef>;
 
@@ -1458,15 +1535,22 @@ export const CANNON = {
  */
 export const TRICK_LEVEL: Partial<Record<TowerKind, number>> = { boomerang: 2, orrery: 3, plane: 5, quill: 7, globe: 9 };
 
+/** Mynxi's first tower of the night costs at most this. */
+export const MYNXI_FIRST_COST = 40;
+
 /**
- * What the next tower of `kind` costs. Mynxi's first build of the night is 40. Vaelithra pays
- * `CANNON.vaelFirstPremium` more for the first of each kind she places tonight (`builtKinds` lists
- * the kinds already placed this night; selling one doesn't take it off the list).
+ * What the next tower of `kind` costs (before the Bulk Order bookmark). `builtKinds` lists the kinds
+ * already placed this night; selling one doesn't take it off the list. `sigLess` is what the keeper's
+ * perks take off their own tower (Mynxi's Reserved Shelf). Vaelithra pays `CANNON.vaelFirstPremium` more
+ * for the first of each kind she places tonight. Mynxi's first tower of the night, of any kind, costs
+ * `MYNXI_FIRST_COST` (or its own price, if that is lower): once a night, so selling it and building again
+ * costs the full price. (`_placed`, the towers on the board, is no longer used.)
  */
-export function buildCost(hero: HeroId | null, placed: number, kind: TowerKind, builtKinds: readonly TowerKind[] = []) {
-  if (hero === "mynxi" && placed === 0) return 40;
-  if (hero === "vael" && !builtKinds.includes(kind)) return TOWERS[kind].cost + CANNON.vaelFirstPremium;
-  return TOWERS[kind].cost;
+export function buildCost(hero: HeroId | null, _placed: number, kind: TowerKind, builtKinds: readonly TowerKind[] = [], sigLess = 0) {
+  const list = hero === "vael" && !builtKinds.includes(kind) ? TOWERS[kind].cost + CANNON.vaelFirstPremium : TOWERS[kind].cost;
+  const own = Math.max(0, list - sigLess);
+  if (hero === "mynxi" && builtKinds.length === 0) return Math.min(MYNXI_FIRST_COST, own);
+  return own;
 }
 
 export function towerReadout(hero: HeroId | null, kind: TowerKind, mods: ModId[], upgradesOwned: UpgradeId[]): { dmg: number; range: number; interval: number } {
@@ -1854,6 +1938,13 @@ export function fittingDetail(kind: TowerKind, id: ModId): string {
 }
 
 /** The back-room fittings a kind takes, named as that kind calls them. */
+/** Has this kind every back-room upgrade it can get tonight? (Kinds with none never count.) */
+export function fullyFitted(kind: TowerKind, fitted: Partial<Record<TowerKind, readonly ModId[]>>): boolean {
+  const all = fittingsFor(kind);
+  const have = fitted[kind] ?? [];
+  return all.length > 0 && all.every((m) => have.includes(m.id));
+}
+
 export function fittingsFor(kind: TowerKind): ModDef[] {
   return MODS.filter((m) => m.kinds.includes(kind)).map((m) => {
     const own = FITTING_NAMES[kind]?.[m.id];
@@ -2102,7 +2193,11 @@ function basementHeights(corners: Array<[number, number]>): NonNullable<Board["h
     }
   return { low, mid };
 }
-export type NightId = "midnight" | "overflow" | "siege" | "endless";
+/**
+ * Nights. `draft` is Acquisitions, a separate mode: Midnight's 21 waves on any open room, but you
+ * start with only the Melon cannon and your keeper's signature tower and draft the rest between waves.
+ */
+export type NightId = "midnight" | "overflow" | "siege" | "endless" | "draft";
 
 export interface Board {
   id: MapId;
@@ -4112,10 +4207,72 @@ export function gateStrip(points: Array<{ x: number; y: number }>, x: number, y:
 /** Midnight has a third act: six more waves after Unchaperoned. */
 export const MIDNIGHT_WAVES = 21;
 
-/** Waves in a night: Midnight 21, the Overflow and the Siege 15, endless 0 (no last wave). */
+/** Waves in a night: Midnight and Acquisitions 21, the Overflow and the Siege 15, endless 0 (no last wave). */
 export function nightLength(night: NightId): number {
   if (night === "endless") return 0;
-  return night === "midnight" ? MIDNIGHT_WAVES : WAVE_COUNT;
+  return night === "midnight" || night === "draft" ? MIDNIGHT_WAVES : WAVE_COUNT;
+}
+
+// ---------- Acquisitions (the draft mode) ----------
+
+/** Acquisitions: tower cards and upgrade cards on each between-wave draft. */
+export const DRAFT = {
+  /** Tower cards on a draft while any are left to draw. */
+  towers: 2,
+  /** Upgrade cards beside them (keeper perks that add a book add to this). */
+  upgrades: 2,
+  /** Cards on a draft in all, filled from whichever kind is left. */
+  size: 3,
+  /** You take a tower and an upgrade from each draft. False: one card of either kind. */
+  both: true as boolean,
+  /** Rerolling the tower cards: this many free a run, then the first paid one costs rerollCost seeds and each after it rerollStep more. */
+  freeRerolls: 2,
+  rerollCost: 30,
+  rerollStep: 20,
+} as const;
+
+/** What the next tower reroll costs, after `used` rerolls this run (0 while free ones are left). */
+export function rerollPrice(used: number): number {
+  return used < DRAFT.freeRerolls ? 0 : DRAFT.rerollCost + DRAFT.rerollStep * (used - DRAFT.freeRerolls);
+}
+
+/** The towers an Acquisitions run starts with: the Melon cannon and the keeper's signature. */
+export function draftStart(hero: HeroId | null): TowerKind[] {
+  const sig = hero ? SIGNATURE[hero] : null;
+  return sig && sig !== "melon" ? ["melon", sig] : ["melon"];
+}
+
+/**
+ * Towers that can still turn up on an Acquisitions draft: every shared tower and the keeper's own,
+ * minus the ones already drafted and the ones this keeper hasn't opened (trick cannons by level,
+ * keeper towers by their goal). Heavy cannons join once the Heavy tab would be open, Vaelithra's later
+ * towers once her ladder opens them, and a room's own tower (the Sump Pump) only in that room.
+ */
+export function draftPool(
+  hero: HeroId | null,
+  drafted: TowerKind[],
+  opts: { runLevel: number; lockedTowers: TowerKind[]; heavyOpen: boolean; vaelOpen?: number; map?: MapId; allTricks?: boolean },
+): TowerKind[] {
+  const groups = groupsFor(hero);
+  const kinds = groups.flatMap((g) => (opts.map ? tabKinds(g, opts.map) : g.kinds).map((k) => ({ k, heavy: g.id === "heavy" })));
+  return kinds
+    .filter(({ k, heavy }) => {
+      if (drafted.includes(k)) return false;
+      if (hero === "vael" && VAEL_LADDER.indexOf(k) >= (opts.vaelOpen ?? 0)) return false;
+      if (opts.allTricks) return true;
+      if ((TRICK_LEVEL[k] ?? 0) > opts.runLevel) return false;
+      if (opts.lockedTowers.includes(k)) return false;
+      return !heavy || opts.heavyOpen;
+    })
+    .map(({ k }) => k);
+}
+
+/** Draw up to `n` different towers from the pool (random order; `rand` is for tests). */
+export function drawTowers(pool: TowerKind[], n: number, rand: () => number = Math.random): TowerKind[] {
+  const left = [...pool];
+  const out: TowerKind[] = [];
+  while (out.length < n && left.length) out.push(left.splice(Math.floor(rand() * left.length), 1)[0]);
+  return out;
 }
 
 // ---------- endless ----------
@@ -4198,6 +4355,10 @@ export function hpScaleFor(night: NightId, cleared: number) {
 export type Beat = "upgrade" | "consequence" | "victory" | "prep";
 
 export function nextBeat(cleared: number, night: NightId = "midnight"): Beat {
+  if (night === "draft") {
+    // Acquisitions: a draft after every wave, and no finale card before the last one.
+    return cleared >= nightLength(night) ? "victory" : "upgrade";
+  }
   if (night === "endless") {
     // No story and no last wave: a pick after waves 1, 2, 4 and 6, then every ENDLESS_PICK_EVERY waves.
     if (cleared === 1 || cleared === 2 || cleared === 4 || cleared === 6) return "upgrade";

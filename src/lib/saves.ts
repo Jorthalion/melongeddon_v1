@@ -27,6 +27,8 @@ export const PROGRESS_KEYS = [
   "melongeddon-guide",
   // A night in play, phones only (see saveRun in engine.ts). Cleared with the rest on a reset.
   "melongeddon-run",
+  // Which tab owns that night (see lib/runClaim.ts).
+  "melongeddon-run-owner",
 ] as const;
 const JSON_KEYS = ["melongeddon-meta", "melongeddon-keepers", "melongeddon-setup"];
 

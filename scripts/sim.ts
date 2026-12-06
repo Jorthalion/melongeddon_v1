@@ -43,6 +43,7 @@ import { spawn } from "node:child_process";
 import { availableParallelism } from "node:os";
 import { fileURLToPath } from "node:url";
 import { simulateRun, type RunConfig, type RunResult, type Strategy } from "./sim-core.ts";
+import { DRAFT_STYLES, PROTECTIONS, type DraftStyle, type Protect } from "./sim-draft.ts";
 import * as ENGINE from "../src/game/engine.ts";
 import { MIDNIGHT_WAVES } from "../src/game/engine.ts";
 import { MAX_SLIPS, SLIP, type SlipId } from "../src/game/slips.ts";
@@ -59,6 +60,19 @@ const OUT = argOf("--out") ?? "sim-results";
 // --heroes scholar,vael and --diffs easy,normal: only those (quick probes).
 const HERO_ONLY = argOf("--heroes")?.split(",").filter(Boolean) ?? [];
 const DIFF_ONLY = argOf("--diffs")?.split(",").filter(Boolean) ?? [];
+// --night draft: the Midnight rooms as Acquisitions; --draft smart|towers|upgrades|random: how the bot drafts (sim-draft.ts).
+const NIGHT = argOf("--night") ?? "midnight";
+if (NIGHT !== "midnight" && NIGHT !== "draft") throw new Error("--night: midnight or draft");
+const DRAFT_STYLE = argOf("--draft") as DraftStyle | undefined;
+if (DRAFT_STYLE && !DRAFT_STYLES.includes(DRAFT_STYLE)) throw new Error(`--draft: ${DRAFT_STYLES.join(", ")}`);
+// --locks: trick and heavy cannons wait for their unlocks, as they do for a player.
+const LOCKS = args.includes("--locks");
+// Acquisitions what-if: --grant mortar,freeze: already in the lineup. (One card a draft, the old rule: --set DRAFT.both=false.)
+const GRANT = (argOf("--grant")?.split(",").filter(Boolean) ?? []) as ENGINE.TowerKind[];
+for (const k of GRANT) if (!(k in ENGINE.TOWERS)) throw new Error(`--grant: no tower ${k}`);
+// Acquisitions what-if: --protect damage|answers|both: what a draft is made to offer (sim-draft.ts).
+const PROTECT = argOf("--protect") as Protect | undefined;
+if (PROTECT && !PROTECTIONS.includes(PROTECT)) throw new Error(`--protect: ${PROTECTIONS.join(", ")}`);
 const PICKS = argOf("--picks") === "smart" ? "smart" : "random";
 const AVOID = (argOf("--avoid")?.split(",").filter(Boolean) ?? []) as ENGINE.TowerKind[];
 for (const k of AVOID) if (!(k in ENGINE.TOWERS)) throw new Error(`--avoid: no tower ${k}`);
@@ -182,10 +196,14 @@ for (const hero of HEROES)
               hero,
               difficulty,
               strategy: st.strategy,
-              night: sc.night,
+              night: sc.night === "midnight" ? (NIGHT as NightId) : sc.night,
               map: sc.map,
               seed,
               picks: PICKS,
+              ...(DRAFT_STYLE ? { draft: DRAFT_STYLE } : {}),
+              ...(GRANT.length ? { grant: GRANT } : {}),
+              ...(PROTECT ? { protect: PROTECT } : {}),
+              ...(LOCKS ? { locks: true } : {}),
               ...(AVOID.length ? { avoid: AVOID } : {}),
               ...(BAN.length ? { ban: BAN } : {}),
               ...(NO_GREAT ? { noGreat: true } : {}),
@@ -252,7 +270,7 @@ function table(title: string, rowsKey: (r: RunResult) => string, colsKey: (r: Ru
   return out.join("\n");
 }
 
-const scenarioOf = (r: RunResult) => (r.config.night === "midnight" ? r.config.map : r.config.night);
+const scenarioOf = (r: RunResult) => (r.config.night === "midnight" || r.config.night === "draft" ? r.config.map : r.config.night);
 const scenarioNames = SCENARIOS.filter((x) => !ONLY.length || ONLY.includes(x.night === "midnight" ? x.map : x.night)).map((s) => (s.night === "midnight" ? s.map : s.night));
 
 const lines: string[] = [];

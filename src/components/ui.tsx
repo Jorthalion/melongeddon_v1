@@ -10,7 +10,7 @@ export interface ScreenProps {
   onGesture: () => void;
 }
 
-export const NIGHT_LABEL: Record<Hud["night"], string> = { midnight: "Midnight", overflow: "The Overflow", siege: "The Siege", endless: "Endless" };
+export const NIGHT_LABEL: Record<Hud["night"], string> = { midnight: "Midnight", overflow: "The Overflow", siege: "The Siege", endless: "Endless", draft: "Acquisitions" };
 /** "Midnight · The Stacks"; just "The Overflow" when the room has the night's own name. */
 export function nightAndRoom(hud: Pick<Hud, "night" | "map">) {
   const night = NIGHT_LABEL[hud.night];

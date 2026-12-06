@@ -2,8 +2,13 @@ import {
   CANNON_UPGRADES,
   UPGRADE_KIND,
   KEEPER_NAMES,
+  TOWERS,
+  TOWER_TYPE,
+  TYPE_INFO,
   UPGRADE_SCOPE,
   UNHINGED,
+  DRAFT,
+  rerollPrice,
   isKeeperUpgrade,
   isTowerPick,
   nextBeat,
@@ -16,7 +21,8 @@ import {
   type UpgradeId,
   type World,
 } from "@/game/engine";
-import { BookOpen, Droplet, Droplets, Flame, FlaskConical, FlaskRound, Lamp, Package, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
+import { useRef } from "react";
+import { BookOpen, RotateCw, Droplet, Droplets, Flame, FlaskConical, FlaskRound, Lamp, Package, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
 import { victoryAction } from "@/game/keys";
 import { loseLine, winLine } from "@/game/keeperVoice";
 import { tone } from "@/game/audio";
@@ -41,14 +47,31 @@ export function CardOverlay({
   onGesture: () => void;
 }) {
   const hud = api.world.hud;
+  // Acquisitions: which half of the draft is left (the dialog is a new one once a card is taken).
+  const half = hudPhase === "upgrade" && hud.night === "draft" ? (hud.draftOffer.length && hud.offer.length ? "both" : hud.draftOffer.length ? "tower" : "upgrade") : "";
+  // An Acquisitions draft with more than three cards (two towers, two upgrades, maybe the Doctor's pick):
+  // on a short screen the cards drop their pictures and sit two to a row where there's width, so all fit.
+  const dense = hudPhase === "upgrade" && hud.night === "draft" && hud.draftOffer.length + hud.offer.length > 3;
+  // A double click takes one card, not the one that moves under the pointer after it.
+  const lastPick = useRef(0);
+  const again = () => {
+    const now = performance.now();
+    const soon = now - lastPick.current < 350;
+    if (!soon) lastPick.current = now;
+    return soon;
+  };
   return (
     // While the pause menu sits on top, the card underneath is inert: one modal dialog at a time.
-    <div className="absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2" inert={hud.menu != null || hud.checkout}>
-      <Dialog key={hudPhase} labelledBy="card-title" className="max-h-full w-full max-w-md overflow-auto rounded-xl border border-line bg-panel p-5 outline-none phoneland:max-w-3xl phoneland:p-3">
+    <div className={`absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2 ${dense ? "tiny:p-2" : ""}`} inert={hud.menu != null || hud.checkout}>
+      <Dialog key={hudPhase + half} labelledBy="card-title" className={`max-h-full w-full max-w-md overflow-auto rounded-xl border border-line bg-panel p-5 outline-none phoneland:max-w-3xl phoneland:p-3 ${dense ? "short:p-4 sm:short:max-w-3xl tiny:p-3" : ""}`}>
         {hudPhase === "upgrade" ? (
           <>
-            <div className="flex items-baseline justify-between gap-3">
-              <h2 id="card-title" className="font-display text-2xl font-semibold phoneland:text-xl">Between the waves</h2>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+              <h2 id="card-title" className={`font-display text-2xl font-semibold phoneland:text-xl ${dense ? "tiny:text-lg" : ""}`}>{hud.night === "draft" ? "Acquisitions" : "Between the waves"}</h2>
+              {/* Acquisitions: new tower cards, free at first, then for a rising price (R). */}
+              {hud.night === "draft" && hud.draftOffer.length ? (
+                <RerollButton api={api} onGesture={onGesture} />
+              ) : null}
               {/* Check what's already checked out before choosing (C). */}
               <button
                 type="button"
@@ -62,9 +85,15 @@ export function CardOverlay({
                 Your card
               </button>
             </div>
-            <p className="mt-1 text-sm text-muted">
+            <p className={`mt-1 text-sm text-muted ${dense ? "tiny:text-xs" : ""}`}>
               {hud.offer.some((u) => UNHINGED.includes(u.id as UpgradeId))
                 ? "Prompt Drop: an extra pick. One card is unhinged. Read the fine print."
+                : hud.night === "draft"
+                ? half === "both"
+                  ? `Take a new tower${DRAFT.both ? " and" : ", or"} an upgrade. ${hud.drafted.length} towers so far.`
+                  : half === "tower"
+                  ? `Take a new tower for the lineup. ${hud.drafted.length} towers so far.`
+                  : `Take an upgrade. ${hud.drafted.length} towers so far.`
                 : lastShelf(hud) && hud.night === "midnight"
                 ? "The last shelf. The fruit after this is not just thicker."
                 : lastShelf(hud) && hud.night === "overflow"
@@ -80,7 +109,38 @@ export function CardOverlay({
                     : `${KEEPER_NAMES[hud.hero ?? "mynxi"].short} picks first. It lasts the rest of the run.`}
             </p>
             {/* A phone on its side: the choices side by side, so none is cut off below the fold. */}
-            <div className="mt-4 flex flex-col gap-2 phoneland:mt-2 phoneland:grid phoneland:grid-cols-3">
+            <div className={`mt-4 flex flex-col gap-2 phoneland:mt-2 phoneland:grid ${dense ? "short:mt-3 sm:short:grid sm:short:grid-cols-2 phoneland:grid-cols-2 tiny:mt-2 tiny:gap-1.5" : "phoneland:grid-cols-3"}`}>
+              {/* Acquisitions: tower cards first. Taking one adds it to the lineup for the rest of the run. */}
+              {hud.draftOffer.map((kind, i) => (
+                <button
+                  key={kind}
+                  type="button"
+                  className={`relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-[#6fa8c6] bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 ${dense ? "short:min-h-0 short:py-2 tiny:py-1.5" : ""} outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a]`}
+                  onClick={() => {
+                    if (again()) return;
+                    onGesture();
+                    tone(420, 0.09, "triangle", 0.04);
+                    api.draftTower(kind);
+                  }}
+                >
+                  <span className={`shrink-0 phoneland:hidden ${dense ? "short:hidden" : ""}`}>
+                    <TowerIcon kind={kind} className="size-10" />
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
+                      <span className="font-semibold">{TOWERS[kind].name}</span>
+                      <span className="text-xs font-semibold text-[#8fc3dd]">New tower</span>
+                      <span className="rounded-full border border-line/70 px-1.5 text-[0.6875rem] leading-4 text-muted">
+                        {TOWERS[kind].role} · {TYPE_INFO[TOWER_TYPE[kind]].name} · {TOWERS[kind].cost === 0 ? "Free" : `${TOWERS[kind].cost} seeds`}
+                      </span>
+                    </span>
+                    <span className={`mt-1 block text-sm text-muted ${dense ? "short:mt-0.5 short:leading-snug tiny:text-xs" : ""}`}>{TOWERS[kind].blurb}</span>
+                  </span>
+                  <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
+                    {i + 1}
+                  </kbd>
+                </button>
+              ))}
               {hud.offer.map((u, i) => {
                 const id = u.id as UpgradeId;
                 const own = isKeeperUpgrade(hud.hero, id);
@@ -88,14 +148,15 @@ export function CardOverlay({
                   <button
                     key={u.id}
                     type="button"
-                    className={`relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a] ${own ? "border-[#c6a15a]" : "border-line"}`}
+                    className={`relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 ${dense ? "short:min-h-0 short:py-2 tiny:py-1.5" : ""} outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a] ${own ? "border-[#c6a15a]" : "border-line"}`}
                     onClick={() => {
+                      if (hud.night === "draft" && again()) return;
                       onGesture();
                       tone(360, 0.09, "triangle", 0.04);
                       api.pickUpgrade(id);
                     }}
                   >
-                    <span className="shrink-0 phoneland:hidden">
+                    <span className={`shrink-0 phoneland:hidden ${dense ? "short:hidden" : ""}`}>
                       <UpgradeMark id={id} />
                     </span>
                     <span className="min-w-0 flex-1">
@@ -106,11 +167,11 @@ export function CardOverlay({
                         ) : null}
                         <span className="rounded-full border border-line/70 px-1.5 text-[0.6875rem] leading-4 text-muted">{UPGRADE_SCOPE[id]}</span>
                       </span>
-                      <span className="mt-1 block text-sm text-muted">{u.blurb}</span>
+                      <span className={`mt-1 block text-sm text-muted ${dense ? "short:mt-0.5 short:leading-snug tiny:text-xs" : ""}`}>{u.blurb}</span>
                     </span>
                     {/* The hotkey: a keycap in the corner, so it doesn't read as a step number. */}
                     <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
-                      {i + 1}
+                      {i + 1 + hud.draftOffer.length}
                     </kbd>
                     {/* Dr. Samodovol's extra book: a real upgrade from further along the shelves, marked as his. */}
                     {/* The Legal Elf's Prompt Drop: a joke with teeth. */}
@@ -290,6 +351,35 @@ const UPGRADE_GLYPH: Partial<Record<UpgradeId, LucideIcon>> = {
 
 /** Every upgrade row's 40px mark: its tower's picture when it belongs to one, otherwise a drawn mark. */
 /** Is this the night's last shelf (no other shelf before its last wave)? Endless never has one. */
+/**
+ * Acquisitions: new tower cards. The first DRAFT.freeRerolls a run are free, then each costs more
+ * (rerollPrice). Short of seeds, it stays in view but says what it costs.
+ */
+function RerollButton({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
+  const hud = api.world.hud;
+  const price = rerollPrice(hud.draftRerolls ?? 0);
+  const free = Math.max(0, DRAFT.freeRerolls - (hud.draftRerolls ?? 0));
+  const short = hud.seeds < price;
+  return (
+    <button
+      type="button"
+      aria-disabled={short}
+      title={short ? `New tower cards cost ${price} seeds (R)` : price ? `New tower cards for ${price} seeds; the next ones cost more (R)` : `New tower cards, free: ${free} free left tonight (R)`}
+      className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#6fa8c6]/70 px-2 py-0.5 text-sm text-[#8fc3dd] hover:border-[#c6a15a] touch:min-h-9 ${short ? "opacity-50" : ""}`}
+      onClick={() => {
+        onGesture();
+        if (short) return;
+        tone(300, 0.07, "triangle", 0.04);
+        api.rerollDraft();
+      }}
+    >
+      <RotateCw className="size-3.5" aria-hidden />
+      New towers
+      <span className="text-xs text-parchment">{price ? `${price} seeds` : `${free} free`}</span>
+    </button>
+  );
+}
+
 function lastShelf(hud: Hud) {
   const length = nightLength(hud.night);
   if (!length) return false;
