@@ -28,7 +28,7 @@ import { LevelBadge, PerkPicker } from "@/components/KeeperLevels";
 import { SlipPicker } from "@/components/LateSlips";
 import { MapPreview } from "@/components/MapPreview";
 import { TowerIcon } from "@/components/TowerIcon";
-import { KEEPERS } from "@/components/keeperCards";
+import { KEEPERS, keeperPortrait } from "@/components/keeperCards";
 import { KEEPER_SHEETS } from "@/game/keeperSheets";
 import { type GameApi } from "@/components/ui";
 import { UnlockLink, openCatalogue } from "@/components/catalogueLink";
@@ -113,7 +113,7 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
                 >
                   <span className="relative block aspect-[4/5] overflow-hidden">
                     {/* Their own colours: the hair and the clothes are the difference. */}
-                    <img src={hero.portrait} alt="" className={`h-full w-full object-cover object-[center_18%] ${locked ? "opacity-35 grayscale" : ""}`} />
+                    <img src={keeperPortrait(hero, hud.keepers[hero.id].xp)} alt="" className={`h-full w-full object-cover object-[center_18%] ${locked ? "opacity-35 grayscale" : ""}`} />
                     {locked ? <Lock className="absolute top-1/2 left-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-gold" aria-hidden="true" /> : null}
                     <span className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,rgba(20,12,16,0.85),transparent)]" />
                     <LevelBadge hud={hud} hero={hero.id} />
@@ -239,7 +239,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
               }}
             >
               <img
-                src={chosen.portrait}
+                src={keeperPortrait(chosen, hud.keepers[chosen.id].xp)}
                 alt=""
                 className="size-14 rounded-lg border border-[#c6a15a]/70 object-cover object-[center_18%] sm:size-16"
               />
