@@ -35,6 +35,7 @@ export const KEEPERS: Array<{
     line: "Her shots make fruit drowsy, then asleep. Fully upgrade her towers and three more of her own open during the night.",
     toneHz: 250,
     portrait: asset("sprites/portrait-vael.webp"),
+    portraitTop: asset("sprites/portrait-vael-top.webp"),
   },
   {
     id: "michael",
