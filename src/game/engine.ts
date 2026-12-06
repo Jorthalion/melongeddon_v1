@@ -1620,6 +1620,8 @@ export function createWorld(
    */
   const progScore = (e: Enemy) =>
     world.routes.length > 1 ? -toExit(e) : e.wp * 1000 - Math.hypot(e.x - (world.points[e.wp]?.x ?? e.x), e.y - (world.points[e.wp]?.y ?? e.y));
+  /** The Underlings' order: the most doze hits, then the longest drowsy, then the furthest along. */
+  const dozeScore = (e: Enemy) => (e.dozeHits ?? 0) * 1e9 + Math.max(0, e.drowsy ?? 0) * 1e6 + progScore(e);
   /** How far along its own way a fruit is (0 at its entrance, 1 at the stacks). */
   const progressOf = (e: Enemy) => {
     const pts = routeOf(e);
@@ -1871,7 +1873,7 @@ export function createWorld(
     world.hud.guide === "backroom"
       ? 0
       : Math.round(
-          backRoomPrice(world.hud.hero, world.hud.fitted[kind]?.length ?? 0, world.hud.shopVisits, world.hud.bookmark) *
+          backRoomPrice(world.hud.hero, world.hud.fitted[kind]?.length ?? 0, world.hud.shopVisits, world.hud.bookmark, kind) *
             // Malpractice Insurance's fine print: the back room costs more.
             (has("malpractice") ? ELF_VALUES.malpracticeMarkup : 1),
         );
@@ -4208,9 +4210,11 @@ export function createWorld(
   /** Standing in one of her own puddles (the Cauldron's or Unstoppered's). */
   const inVaelPool = (e: Enemy) => world.pools.some((p) => p.vael && !p.hot && (p.x - e.x) ** 2 + (p.y - e.y) ** 2 < p.r * p.r);
   /** It nods off: a stop, not ice, then a rest before it can again. In her puddle with Unstoppered standing: Deep sleep. */
-  const fallAsleep = (e: Enemy) => {
+  const fallAsleep = (e: Enemy, longer = 1) => {
     let nap = e.boss ? DROWSY.sleepBoss : DROWSY.sleep;
-    if (world.towers.some((t) => t.kind === "flask") && inVaelPool(e)) nap *= VAEL_VALUES.deepSleep;
+    const deep = world.towers.some((t) => t.kind === "flask") && inVaelPool(e) ? VAEL_VALUES.deepSleep : 1;
+    // Deep sleep and the Spire's Deep hours don't stack: the longer one counts.
+    nap *= Math.max(longer, deep);
     e.freeze = nap;
     e.stunBy = "sleep";
     e.restT = nap + DROWSY.rest;
@@ -4266,12 +4270,17 @@ export function createWorld(
     if (tower.cd > 0) return;
     tower.cd = every;
     let n = 0;
+    // Awake: not drowsy, not asleep, and not still in the air.
+    const awake = world.enemies.filter((e) => e.hp > 0 && (e.drowsy ?? 0) <= 0 && !sleeping(e) && (e.descend ?? 0) <= 0);
     for (const e of world.enemies) {
       if (e.hp <= 0 || (e.drowsy ?? 0) <= 0 || e.guard === "husk" || expressOnBelt(e)) continue;
       if ((e.restT ?? 0) > 0 || e.freeze > 0) continue;
-      fallAsleep(e);
+      fallAsleep(e, hasMod(tower, "deephours") ? VAEL_VALUES.deepHours : 1);
       n++;
     }
+    // Mandatory meeting: the wide awake come out of it drowsy.
+    if (hasMod(tower, "meeting")) for (const e of awake) doze(e);
+    if (hasMod(tower, "closing") && n >= VAEL_VALUES.closingCount) tower.cd = every - VAEL_VALUES.closingSooner;
     world.lightsOut = world.reduced ? 0 : 0.25;
     world.floaters.push({ x: world.w / 2, y: world.h * 0.3, text: "LIGHTS OUT", life: 1.1, color: "#c9a6ff", size: 22 });
     cue("fire", "spire");
@@ -4726,7 +4735,20 @@ export function createWorld(
     if (e.hp > 0 && sleeping(e)) {
       if (shot.element === "potion" && !e.nightmared && (e.poison ?? 0) > 0) {
         e.nightmared = true;
-        const burst = (e.poison ?? 0) * (e.poisonDps ?? 0) * (e.poisonT ?? 0) * VAEL_VALUES.nightmareMul;
+        const burst = (e.poison ?? 0) * (e.poisonDps ?? 0) * (e.poisonT ?? 0) * (fitted("cauldron", "terrors") ? VAEL_VALUES.terrorsMul : VAEL_VALUES.nightmareMul);
+        // Shared nightmare: half its stacks (rounded up) go to every fruit within a tile.
+        if (fitted("cauldron", "shared")) {
+          const passed = Math.ceil((e.poison ?? 0) * VAEL_VALUES.sharedStacks);
+          const most = fitted("cauldron", "virulent") ? AFFLICT.virulentMax : AFFLICT.poisonMax;
+          for (const o of world.enemies) {
+            if (o === e || o.hp <= 0 || (o.descend ?? 0) > 0 || Math.hypot(o.x - e.x, o.y - e.y) > VAEL_VALUES.sharedRadius) continue;
+            o.poison = Math.max(o.poison ?? 0, Math.min(most, (o.poison ?? 0) + passed));
+            o.poisonT = Math.max(o.poisonT ?? 0, AFFLICT.poisonTime);
+            o.poisonDps = Math.max(o.poisonDps ?? 0, e.poisonDps ?? 0);
+            o.poisonBy = e.poisonBy;
+            float(o.x, o.y - 24, "shared", "#a970ff");
+          }
+        }
         e.poison = 0;
         e.poisonDps = 0;
         e.poisonT = 0;
@@ -4736,7 +4758,7 @@ export function createWorld(
       }
       if (shot.element === "vial") {
         if ((e.reportT ?? 0) <= 0) float(e.x, e.y - 30, "report filed", "#c9a6ff");
-        e.reportT = VAEL_VALUES.reportTime;
+        e.reportT = !fitted("underlings", "record") ? VAEL_VALUES.reportTime : e.boss ? VAEL_VALUES.recordBoss : Infinity;
       }
     }
     // Vaelithra's sleeping draught: drowsy, not frosted (the third hit while drowsy puts it to sleep).
@@ -4775,7 +4797,7 @@ export function createWorld(
       world.pools.push({
         x: e.x,
         y: e.y,
-        r: Math.round((CANNON.cauldronRadius + (has("sticky") ? PICKS.stickyRadius : 0)) * fx.poolWide * (world.heights.size && floodedAt(e.x, e.y) ? BASEMENT.puddleWide : 1)),
+        r: Math.round((CANNON.cauldronRadius + (has("sticky") ? PICKS.stickyRadius : 0)) * fx.poolWide * (fitted("cauldron", "batch") ? VAEL_VALUES.batchWide : 1) * (world.heights.size && floodedAt(e.x, e.y) ? BASEMENT.puddleWide : 1)),
         life,
         max: life,
         hot: false,
@@ -5372,6 +5394,12 @@ export function createWorld(
       // Drowsy (Vaelithra): slowed until it wears off, or until fire wakes it.
       if ((e.restT ?? 0) > 0) e.restT = (e.restT ?? 0) - dt;
       if ((e.reportT ?? 0) > 0) e.reportT = Math.max(0, (e.reportT ?? 0) - dt);
+      // Heavy fumes: any fruit in her puddle gets drowsy (not one still in the air, or on fire: fire wakes it).
+      if (
+        fitted("flask", "heavyfumes") && (e.drowsy ?? 0) <= 0 && e.hp > 0 && (e.descend ?? 0) <= 0 && !sleeping(e) && !burningNow(e) &&
+        world.towers.some((t) => t.kind === "flask") && inVaelPool(e)
+      )
+        doze(e);
       // Unstoppered's Fumes: a drowsy fruit standing in her puddle takes a doze hit every second.
       if ((e.drowsy ?? 0) > 0 && e.hp > 0 && !sleeping(e) && world.towers.some((t) => t.kind === "flask") && inVaelPool(e)) {
         e.fumeCd = (e.fumeCd ?? VAEL_VALUES.fumesEvery) - dt;
@@ -5694,7 +5722,7 @@ export function createWorld(
           tower.kind === "mimic"
             ? prog + (e.boss ? 0 : 1e6)
             : tower.kind === "underlings"
-              ? (e.dozeHits ?? 0) * 1e9 + Math.max(0, e.drowsy ?? 0) * 1e6 + prog
+              ? dozeScore(e)
               : targetScore(mode, tower, e, prog, Math.sqrt(d2), world.pools);
         if (score > bestScore || (score === bestScore && prog > bestProg)) {
           bestScore = score;
@@ -6063,8 +6091,13 @@ export function createWorld(
       const quack = tower.kind === "quackliber";
       if (quack) tower.volley = (tower.volley ?? 0) + 1;
       const lock = quack && fx.lockdown > 0 && (tower.volley ?? 0) % CANNON.quackLockEvery === 0;
-      for (let f = 0; f < flies; f++) {
-      const aimAt = f === 0 ? target : (inRange[Math.floor(Math.random() * inRange.length)] ?? target);
+      // The Underlings' Double shift: the second intern throws at the next drowsiest fruit, if there is one.
+      const second =
+        tower.kind === "underlings" && hasMod(tower, "doubleshift")
+          ? inRange.filter((e) => e !== target).sort((a, b) => dozeScore(b) - dozeScore(a))[0]
+          : undefined;
+      for (let f = 0; f < (second ? 2 : flies); f++) {
+      const aimAt = f === 0 ? target : second ? second : (inRange[Math.floor(Math.random() * inRange.length)] ?? target);
       world.shots.push({
         id: id(),
         owner: tower.id,
