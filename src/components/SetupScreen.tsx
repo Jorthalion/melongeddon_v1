@@ -224,7 +224,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                   : hud.night === "endless"
                     ? `No last wave. Your best: ${hud.endlessBest} wave${hud.endlessBest === 1 ? "" : "s"}.`
                   : hud.night === "draft"
-                    ? "Acquisitions: 21 waves with the Melon cannon and your keeper's own tower. After every wave, draft a new tower or an upgrade."
+                    ? "Acquisitions: 21 waves with the Melon cannon and your keeper's own tower. After every wave, draft a new tower and an upgrade."
                     : "Pick the room. The carpet does not care."}
               </p>
             </div>

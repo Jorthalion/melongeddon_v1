@@ -47,6 +47,7 @@ export type KeyAction =
   | { type: "setupPage"; page: "who" | "night" }
   | { type: "beginNight" }
   | { type: "pickUpgrade"; index: number }
+  | { type: "reroll" }
   | { type: "pickMod"; index: number }
   | { type: "closeShop" }
   | { type: "startWave" }
@@ -131,6 +132,8 @@ export function keyAction(hud: Hud, key: string): KeyAction | null {
       if (key === "Escape") return { type: "openMenu" };
       // Acquisitions lists its tower cards first, then the upgrades: the keys follow the cards.
       if (digit >= 0 && digit < hud.draftOffer.length + hud.offer.length) return { type: "pickUpgrade", index: digit };
+      // R: new tower cards (Acquisitions, while the tower half of the draft is open).
+      if (key === "r" && hud.night === "draft" && hud.draftOffer.length) return { type: "reroll" };
       return null;
 
     case "consequence":
@@ -222,6 +225,9 @@ export function runKeyAction(api: Api, action: KeyAction, onMute: () => void): b
     case "pickUpgrade":
       if (action.index < hud.draftOffer.length) api.draftTower(hud.draftOffer[action.index]);
       else api.pickUpgrade(hud.offer[action.index - hud.draftOffer.length].id as UpgradeId);
+      return true;
+    case "reroll":
+      api.rerollDraft();
       return true;
     case "pickMod":
       if (hud.workshop) api.pickMod(fittingsFor(hud.workshop)[action.index].id);

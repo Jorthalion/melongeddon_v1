@@ -73,7 +73,7 @@ for (const name of names) {
 // ---------- report ----------
 // Variants that differ only by armour still pair game by game: armour leaves the key when the variants play different ones.
 const byArmour = pairByArmour(names.map((n) => runs.get(n)!.map((r) => r.config.armour)));
-const keyOf = (r: RunResult) => [r.config.hero, r.config.difficulty, r.config.night, r.config.map, r.config.seed, byArmour ? (r.config.armour ?? "") : ""].join("|");
+const keyOf = (r: RunResult) => [r.config.hero, r.config.difficulty, r.config.night === "draft" ? "midnight" : r.config.night, r.config.map, r.config.seed, byArmour ? (r.config.armour ?? "") : ""].join("|");
 const gameOf = (r: RunResult): Game => ({
   key: keyOf(r),
   won: r.won,
@@ -156,7 +156,7 @@ lines.push("");
 // Broken down by whatever the scenario varies over (keeper, map, difficulty), when it covers more than one.
 const facets: Array<[string, (r: RunResult) => string]> = [
   ["keeper", (r) => r.config.hero],
-  ["map", (r) => (r.config.night === "midnight" ? r.config.map : r.config.night)],
+  ["map", (r) => (r.config.night === "midnight" || r.config.night === "draft" ? r.config.map : r.config.night)],
   ["difficulty", (r) => r.config.difficulty],
   ["armour", (r) => r.config.armour ?? "–"],
 ];

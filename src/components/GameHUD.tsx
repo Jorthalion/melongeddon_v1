@@ -13,6 +13,7 @@ import {
   VAEL_VALUES,
   vaelLockLine,
   fittingsFor,
+  fullyFitted,
   TRICK_LEVEL,
   TOWER_GOALS,
   TOWERS,
@@ -951,6 +952,8 @@ function TowerInspector({
   const armed = sellArmed === tower.id;
   const read = api.statsOf(tower.id) ?? towerReadout(hud.hero, tower.kind, tower.mods, hud.upgrades);
   const canFit = fittingsFor(tower.kind).length > 0;
+  // Every back-room upgrade for this kind is bought: say so, and the button only shows them.
+  const maxed = canFit && fullyFitted(tower.kind, hud.fitted);
   const aims = api.targetOf(tower.id) != null;
   // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
   // below (side by side with the icon they ran under the close button and off a 320 px screen).
@@ -1055,7 +1058,26 @@ function TowerInspector({
         ) : null}
         <DragonButtons api={api} towerId={tower.id} onGesture={onGesture} />
         {tower.kind === "dig" ? <DigButtons api={api} onGesture={onGesture} row={finds} side={sideFinds} inPanel /> : null}
-        {canFit ? (
+        {maxed ? (
+          <div className={`flex ${column ? "items-center gap-2" : "flex-col items-stretch gap-0.5"}`}>
+            <p role="status" className="flex items-center justify-center gap-1 text-[0.6875rem] leading-3 font-semibold text-rind">
+              <Check className="size-3" aria-hidden />
+              Fully upgraded
+            </p>
+            <button
+              type="button"
+              title="Back room (B): every upgrade for this kind is bought"
+              className={`touch-hit rounded-lg border border-rind/70 px-3 text-sm ${column ? "h-9" : "h-7"}`}
+              onClick={() => {
+                onGesture();
+                tone(200, 0.06, "triangle", 0.03);
+                api.openShop(tower.kind);
+              }}
+            >
+              See upgrades
+            </button>
+          </div>
+        ) : canFit ? (
           <button
             type="button"
             title="Back room (B): upgrades for every tower of this kind"

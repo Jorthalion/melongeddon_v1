@@ -240,7 +240,7 @@ After the guide, the next waves show short tips. They never sit on the board: on
   - **Start wave** (between waves) or the wave progress bar (during a wave).
   - **Build tabs:** Damage, Control, Support, your Keeper tab and Trick.
   - **Build bar:** after you build, the same cannon stays picked, so each tap on the floor builds another until you pick something else or run out of seeds; tap a built cannon to open it. Up to five cannons with their damage (and, on wider screens, seconds between shots) and price, so you can compare before you build. Towers that never deal damage say "No damage". Hover a card for its full numbers. On the Keeper tab the box beside the cards shows the picked tower's full numbers too. Pick one, then tap the floor.
-  - **Inspector** (when a cannon is selected): its type, stats, its kind's upgrades, **Upgrades** (opens the back room on its kind) and **Sell**. Below the stats, **Tonight** shows what it has done this night: damage dealt, fruit popped, and its share of all your damage. A cannon gets credit for its own puddles, fire patches and burrowing worms too. The count starts again each night.
+  - **Inspector** (when a cannon is selected): its type, stats, its kind's upgrades, **Upgrades** (opens the back room on its kind; once the kind has every upgrade, it says **Fully upgraded** with a **See upgrades** button instead) and **Sell**. Below the stats, **Tonight** shows what it has done this night: damage dealt, fruit popped, and its share of all your damage. A cannon gets credit for its own puddles, fire patches and burrowing worms too. The count starts again each night.
   - **Log line:** what just happened.
 
 ## Controls
@@ -589,7 +589,7 @@ The **Back room** is a tab on the right edge of the board; on a phone it's a but
 - **Each tower names its own reach and pace upgrades.** They do the same thing everywhere (reach farther, cycle faster), but each tower calls them what they are: the Melon's **Longer barrel** and **Oiled breech** (plus its own **Ripe core**: 20% more damage), the Spitter's **Long straw** and **Deep breath**, the Ballista's **Taut string** and **Ratchet winch**, the Orrery's **Wider orbit** and **Spin faster**, the Fly Hive's **Queen bee**, the Shush Bell's **Lighter clapper**, the Organ's **Bellows**, and so on.
 - **An upgrade belongs to the kind, not to one tower.** Buy Longer barrel for the Melon cannon and every Melon cannon on the floor reaches farther, and so does every one you build later tonight. A Mimic copying a Melon cannon gets it too.
 - **Each kind has its own price.** A kind's first upgrade costs 40 seeds, then 30 more for each upgrade it already has (40, 70, 100…). Upgrading Melon cannons never makes Mortar upgrades dearer.
-- **No cap.** Buy every upgrade a kind has, if you can pay for it. Each one can be bought once.
+- **No cap.** Buy every upgrade a kind has, if you can pay for it. Each one can be bought once. When a kind has them all, its towers say **Fully upgraded** when you select one.
 - **Between waves only.** You can open the tab and look during a wave; buying waits until it's over.
 - **They last the night.** Upgrades aren't part of a tower's price, so selling a tower refunds 70% of what you paid to build it, and its kind keeps the upgrades.
 
@@ -599,7 +599,7 @@ Mynxi's first upgrade of the night costs 15, and the Back-room Key bookmark make
 
 ## Upgrade picks
 
-After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Midnight also has one after wave 15), you choose one upgrade from three: 7 shelves on a 15-wave night, 11 on Midnight. Each upgrade is small and specific. Dr. Samodovol's shelves show four: the fourth is the Doctor's pick, a real upgrade from further along (see [Keepers](#keepers)). Upgrades last for the whole night.
+After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Midnight also has one after wave 15), you choose one upgrade from three: 7 shelves on a 15-wave night, 11 on Midnight. Each upgrade is small and specific, and its card gives the exact numbers. Dr. Samodovol's shelves show four: the fourth is the Doctor's pick, a real upgrade from further along (see [Keepers](#keepers)). Upgrades last for the whole night.
 
 - **The first two shelves** set your keeper's path with named cards (the table below), and each choice shapes which come next.
 - **From the third shelf on**, most cards are **tower picks** for the kinds you've built, most-built first: a kind *hits harder* (+10% damage), *fires faster* (+8%) or *reaches farther* (+7%). A tower pick can be taken up to **3 times** (the card shows II or III), and it only changes that one kind. A tower that does no damage (the Still, the Shush Bell) gets no damage pick, and one that already reaches the whole board gets no reach pick. Keeper towers, room towers and helpers (Reading Lamp, Compost Heap) get none. Each later shelf also has a cannon's own upgrade if you've built that cannon, and one named card.
@@ -607,16 +607,16 @@ After waves **1** and **2**, then after every second wave (4, 6, 8 and so on; Mi
 | Upgrade | What it does | Affects |
 |---|---|---|
 | Rapid Rind | Fire 15% faster | Cannon, Precision |
-| Reading Lamp | See farther down the carpet | Cannon, Precision |
-| Heavy Caliber | Hit harder, reload slower | Cannon |
-| Juicy Explosions | Hits burst, splashing everyone close | Cannon (not the Melon cannon) |
-| Knight's Splatter | Each hit chips everyone near the target | Cannon (not the Melon cannon) |
-| Electrified Rounds | Impacts spark into a nearby fruit | Cannon (not the Melon cannon) |
+| Reading Lamp | Reach 0.5 tiles farther (a Still 0.2) | Cannon, Precision |
+| Heavy Caliber | +4 damage before each cannon's own multiplier (14 becomes 18), 12% longer between shots | Cannon |
+| Juicy Explosions | Every hit bursts: 5 damage to each fruit within 0.8 tiles | Cannon (not the Melon cannon) |
+| Knight's Splatter | Every hit chips 6 damage into each fruit within 0.7 tiles | Cannon (not the Melon cannon) |
+| Electrified Rounds | Every hit sparks 9 damage into the nearest other fruit within 1.9 tiles (farther with frost) | Cannon (not the Melon cannon) |
 | Prize Melons | Melon cannons hit 12% harder | Melon cannon |
-| Sticky Pulp / Trial Vial / Distilled Batch | Stronger, longer-lasting slowing puddles | Alchemy |
+| Sticky Pulp / Trial Vial / Distilled Batch | Sticky: puddles slow to 45% speed (was 78%), last 3.2 s (was 1.8) and reach 1.1 tiles (was 0.8). Vial: smaller puddles (0.6 tiles, 2.6 s) at 55% speed. Distilled: 38% speed and 16 damage a second, and chills slow to 48%. Cauldron puddles: Sticky +20% longer, Vial +4 and Distilled +8 damage a second | Alchemy |
 | Seed Cache | +30 seeds now (can be taken again) | Seeds |
 | Overdue Fines | Every kill pays 3 extra seeds | Seeds |
-| Barbed Spears, Footnotes, Stinging Flies, Ink Blot, Interest | Each boosts one specific tower (Ballista, Long Reader, Fly Hive, Ink Well, Compost Heap). Offered only once you've built that tower | That tower |
+| Barbed Spears, Footnotes, Stinging Flies, Ink Blot, Interest | Each boosts one tower and is offered only once you've built it. Barbed Spears: Ballistas fire 18% faster, and a spear slows what it goes through to 62% speed for 1.5 s. Footnotes: Long Readers fire 39% faster, and each hit inks for 4 s (+25% damage taken). Stinging Flies: Hives fire 18% faster, and each fly hits a second fruit. Ink Blot: Ink Wells fire 61% faster, marks give +45% instead of +25%, and a marked fruit that pops inks everything within 1.3 tiles. Interest: after each wave, every Compost Heap pays 12 more seeds plus 10% of your unspent seeds (up to 20) | That tower |
 
 ### Checkout card
 
@@ -811,7 +811,7 @@ No last wave. Waves keep coming and keep getting tougher, Karl arrives every fif
 
 A separate mode: pick **Acquisitions** as the Night on Setup. It's Midnight's 21 waves in any open room, without the story. You start with only the **Melon cannon** and your keeper's **signature tower**; every other build card says **Draft** and can't be placed yet.
 
-After each of the first 20 waves you take one card from a **draft**: two new towers and one upgrade. A tower you draft is yours for the rest of the night. Unlocks still count: trick cannons need your keeper's level, heavy cannons turn up once the Heavy tab would open, Vaelithra's later towers once she has fully upgraded enough towers, and the Sump Pump only in the Flooded Basement. The back room only sells upgrades for towers in your lineup. When no tower is left to draft, the draft is three upgrades.
+After each of the first 20 waves you take a tower and an upgrade from a **draft**, in either order: it offers two new towers and two upgrades, and you take one of each. A tower you draft is yours for the rest of the night. Don't like the towers? **New towers** (or `R`) deals two others: twice a night for free, then for 30 seeds, 50, 70 and so on (each one 20 more). The upgrade cards stay as they are. Unlocks still count: trick cannons need your keeper's level, heavy cannons turn up once the Heavy tab would open, Vaelithra's later towers once she has fully upgraded enough towers, and the Sump Pump only in the Flooded Basement. The back room only sells upgrades for towers in your lineup. When no tower is left to draft, the draft is three upgrades and you take one.
 
 Dr. Samodovol still gets the **Doctor's pick**, and the Legal Elf's **Prompt Drop** comes after the draft. A win counts like any other won story night.
 

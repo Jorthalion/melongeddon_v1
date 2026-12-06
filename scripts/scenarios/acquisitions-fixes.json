@@ -1,0 +1,13 @@
+{
+  "question": "Acquisitions on the two hard difficulties: what would close the gap to Midnight?",
+  "base": "--strategies human --only stacks,annex,sorting,rotunda,basement,greathall --diffs hard,overdue --seeds 1",
+  "variants": {
+    "Acquisitions now": "--night draft --draft smart --set DRAFT.both=false",
+    "start with Mortar and Freeze": "--night draft --draft smart --grant mortar,freeze --set DRAFT.both=false",
+    "start with Mortar, Freeze, Peeler and Lamp": "--night draft --draft smart --grant mortar,freeze,peeler,lantern --set DRAFT.both=false",
+    "two upgrade cards": "--night draft --draft smart --set DRAFT.upgrades=2 --set DRAFT.both=false",
+    "three tower cards": "--night draft --draft smart --set DRAFT.towers=3 --set DRAFT.both=false",
+    "a tower and an upgrade each draft": "--night draft --draft smart",
+    "a tower and an upgrade, plus Mortar and Freeze": "--night draft --draft smart --grant mortar,freeze"
+  }
+}

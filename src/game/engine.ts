@@ -1,6 +1,6 @@
 import {
   CELL, BOARDS, baseMap, withLayouts, takesShortcut, boardSize, CANNON_UPGRADES, DIFFICULTIES, STATS, TOWERS, UPGRADES, WAVES, WAVE_COUNT, nightLength, carpetInReach, reachShape,
-  BALANCE, DROWSY, THAW, PICKS, canTake, isTowerPick, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
+  BALANCE, DROWSY, THAW, PICKS, PUDDLE, fullyFitted, canTake, isTowerPick, softenSlow, flyMiss, stacksWord, buildBoard, buildCost, killReward, hpScaleFor, difficultyHp, buildOffer, CANNON, GLOBAL_RANGE, PASSIVE, HEAVY_WAVE, HEAVY_SEEDS, nextBeat, DRAFT, draftStart, draftPool, drawTowers, rerollPrice, fittingsFor, refundFor, shopPrice, towerReadout, waveAt,
   type Difficulty, type EnemyKind, type Guard, type HeroId, type MapId,
   type ModId, type NightId, type Phase, type SpawnSpec, type TowerKind, type UpgradeDef, type UpgradeId,
   HEROES, KEEPER_NAMES, KEEPER_START, SIGNATURE, KEEPER_TOWERS, isSignature, TOWER_TYPE, groupOf, TRICK_LEVEL, shelfCells,
@@ -731,6 +731,8 @@ export interface Hud {
   drafted: TowerKind[];
   /** Acquisitions: the tower cards on the draft in front of you (beside the upgrade cards in `offer`). */
   draftOffer: TowerKind[];
+  /** Acquisitions: tower rerolls used this run (the first DRAFT.freeRerolls are free). */
+  draftRerolls: number;
   /**
    * Dr. Samodovol's shelves: the "Doctor's pick" on the current shelf, an extra real upgrade from
    * further along the shelves (two with Second Opinion). Empty for everyone else.
@@ -1178,6 +1180,8 @@ export function createWorld(
   pickUpgrade: (id: UpgradeId) => void;
   /** Acquisitions: take a tower card from the draft into the lineup. */
   draftTower: (kind: TowerKind) => void;
+  /** Acquisitions: new tower cards on the draft in front of you (free at first, then for seeds). */
+  rerollDraft: () => void;
   chooseHero: (hero: HeroId) => void;
   chooseMap: (map: MapId) => void;
   chooseBuild: (kind: TowerKind) => void;
@@ -1401,6 +1405,7 @@ export function createWorld(
       fullyUpgraded: 0,
       drafted: [],
       draftOffer: [],
+      draftRerolls: 0,
       setupPage: "who",
       builtKinds: [],
       pickCards: [],
@@ -1584,7 +1589,7 @@ export function createWorld(
     return [...real, ...picks];
   };
   /**
-   * Acquisitions: the upgrade cards on a draft. One drawn from the shelf the run is on, then the
+   * Acquisitions: the upgrade cards on a draft. Two (`DRAFT.upgrades`) drawn from the shelf the run is on, then the
    * Doctor's pick for Dr. Samodovol. With no towers left to draft, the whole shelf.
    */
   const draftUpgrades = (step: 1 | 2 | 3): UpgradeDef[] => {
@@ -3575,6 +3580,7 @@ export function createWorld(
       fullyUpgraded: 0,
       drafted: [],
       draftOffer: [],
+      draftRerolls: 0,
       setupPage: "who",
       builtKinds: [],
       pickCards: [],
@@ -3707,8 +3713,8 @@ export function createWorld(
   const addPool = (x: number, y: number, wide = false, cling = false, extra = 0) => {
     const sticky = has("sticky");
     const vial = has("vial") || has("distill");
-    let life = sticky ? 3.2 : vial ? 2.6 : 1.8;
-    let r = sticky ? 52 : vial ? 30 : 40;
+    let life = sticky ? PUDDLE.stickyLife : vial ? PUDDLE.vialLife : PUDDLE.life;
+    let r = sticky ? PUDDLE.stickyRadius : vial ? PUDDLE.vialRadius : PUDDLE.radius;
     if (wide) r += 16;
     r += extra;
     if (cling) life += 1.2;
@@ -4097,12 +4103,7 @@ export function createWorld(
    */
   const syncVael = () => {
     if (world.hud.hero !== "vael") return;
-    const full = (kind: TowerKind) => {
-      if (kind === "copycat") return false;
-      const all = fittingsFor(kind);
-      const have = world.hud.fitted[kind] ?? [];
-      return all.length > 0 && all.every((m) => have.includes(m.id));
-    };
+    const full = (kind: TowerKind) => kind !== "copycat" && fullyFitted(kind, world.hud.fitted);
     const fulls = world.towers.filter((t) => full(t.kind));
     world.hud.fullyUpgraded = fulls.length;
     const lines = [
@@ -4649,7 +4650,7 @@ export function createWorld(
         max: life,
         hot: false,
         burn: 0,
-        toxic: Math.round((CANNON.cauldronDps + (has("distill") ? 8 : has("vial") ? 4 : 0)) * fx.sigDmg),
+        toxic: Math.round((CANNON.cauldronDps + (has("distill") ? PUDDLE.distillToxic : has("vial") ? PUDDLE.vialToxic : 0)) * fx.sigDmg),
         owner: credit ?? undefined,
         vael: true,
       });
@@ -4717,7 +4718,7 @@ export function createWorld(
         const d = Math.hypot(other.x - e.x, other.y - e.y);
         // Ice conducts: the spark jumps farther to a fruit with frost.
         const reach =
-          (COMBO.on && (other.frost ?? 0) >= 1 ? 92 * COMBO.sparkFrost : 92) *
+          (COMBO.on && (other.frost ?? 0) >= 1 ? PICKS.sparkReach * COMBO.sparkFrost : PICKS.sparkReach) *
           // The Flooded Basement: water carries the spark farther between two fruit both in it.
           (world.heights.size && floodedAt(e.x, e.y) && floodedAt(other.x, other.y) ? BASEMENT.chainReach : 1);
         if (d < bestD && d < reach) {
@@ -5039,7 +5040,11 @@ export function createWorld(
         cleared === nightLength("draft") - 1
           ? "The last acquisition. Then the last wave."
           : world.hud.draftOffer.length
-            ? "Acquisitions: a new tower for the lineup, or an upgrade."
+            ? DRAFT.both
+              ? offer.length
+                ? "Acquisitions: a new tower for the lineup, and an upgrade."
+                : "Acquisitions: a new tower for the lineup."
+              : "Acquisitions: a new tower for the lineup, or an upgrade."
             : "Every tower is in the lineup. Upgrades only from here.";
     } else if (beat === "upgrade" && offer.length) {
       world.hud.offer = offer;
@@ -5222,17 +5227,17 @@ export function createWorld(
           dot = Math.max(dot, pool.toxic);
           continue;
         }
-        const crawl = has("distill") ? 0.38 : has("sticky") ? 0.45 : has("vial") ? 0.55 : 0.78;
+        const crawl = has("distill") ? PUDDLE.distillCrawl : has("sticky") ? PUDDLE.stickyCrawl : has("vial") ? PUDDLE.vialCrawl : PUDDLE.crawl;
         slow = Math.min(slow, softenSlow(crawl));
         stillCrawl = Math.min(stillCrawl, crawl);
         if (has("distill")) {
-          if (16 > dot) dotBy = pool.owner;
-          dot = Math.max(dot, 16);
+          if (PUDDLE.distillDps > dot) dotBy = pool.owner;
+          dot = Math.max(dot, PUDDLE.distillDps);
         }
       }
       if (e.chill > 0) {
         e.chill -= dt;
-        slow = Math.min(slow, softenSlow(has("distill") ? 0.48 : 0.62));
+        slow = Math.min(slow, softenSlow(has("distill") ? PUDDLE.distillChill : PUDDLE.chill));
       }
       // Drowsy (Vaelithra): slowed until it wears off, or until fire wakes it.
       if ((e.restT ?? 0) > 0) e.restT = (e.restT ?? 0) - dt;
@@ -6371,9 +6376,16 @@ export function createWorld(
       if (!world.hud.branch && !isTowerPick(upgradeId) && !Object.values(CANNON_UPGRADES).includes(upgradeId)) world.hud.branch = upgradeId;
       if (upgradeId === "seeds") world.hud.seeds += PICKS.seeds;
       syncPrice();
+      const name = cardName(upgradeId);
       world.hud.offer = [];
+      // Acquisitions: the draft stays open until a tower is taken too.
+      if (DRAFT.both && world.hud.draftOffer.length) {
+        world.hud.log = `${name} locked in. Now a tower for the lineup.`;
+        notify();
+        return;
+      }
       world.hud.draftOffer = [];
-      if (promptShelf(`${cardName(upgradeId)} locked in.`)) return;
+      if (promptShelf(`${name} locked in.`)) return;
       if (promptNext === "consequence") {
         promptNext = null;
         const last = waveAt(cleared, world.hud.night);
@@ -6400,18 +6412,56 @@ export function createWorld(
       if (world.hud.guide === "upgrade" || world.hud.guide === "speed" || world.hud.guide === "combat") world.hud.guide = "backroom";
       notify();
     },
+    rerollDraft() {
+      const h = world.hud;
+      if (h.phase !== "upgrade" || h.checkout || h.night !== "draft" || !h.draftOffer.length) return;
+      const price = rerollPrice(h.draftRerolls);
+      const pool = draftPool(h.hero, h.drafted, draftOpts());
+      // Towers you weren't just shown first; if too few are left, the old ones fill the gaps.
+      const fresh = pool.filter((k) => !h.draftOffer.includes(k));
+      if (!fresh.length) {
+        h.log = "No other towers are left to draw.";
+        notify();
+        return;
+      }
+      if (h.seeds < price) {
+        h.log = `New towers cost ${price} seeds.`;
+        notify();
+        return;
+      }
+      const n = h.draftOffer.length;
+      const out = drawTowers(fresh, n);
+      if (out.length < n) out.push(...drawTowers(h.draftOffer, n - out.length));
+      h.seeds -= price;
+      h.draftRerolls += 1;
+      h.draftOffer = out;
+      const free = DRAFT.freeRerolls - h.draftRerolls;
+      h.log = price
+        ? `New towers, for ${price} seeds. The next ones cost ${rerollPrice(h.draftRerolls)}.`
+        : free > 0
+          ? `New towers. ${free} free reroll${free === 1 ? "" : "s"} left tonight.`
+          : `New towers. That was the last free reroll: the next costs ${rerollPrice(h.draftRerolls)} seeds.`;
+      cue("build");
+      notify();
+    },
     draftTower(kind: TowerKind) {
       if (world.hud.phase !== "upgrade" || world.hud.checkout || world.hud.night !== "draft") return;
       if (!world.hud.draftOffer.includes(kind)) return;
       world.hud.drafted = [...world.hud.drafted, kind];
       world.hud.draftOffer = [];
-      world.hud.offer = [];
-      world.hud.pickCards = [];
       if (kind !== world.hud.build) prevPick = world.hud.build;
       world.hud.build = kind;
       const said = `${TheName(TOWERS[kind].name)} joins the lineup.`;
       cue("build");
       syncPrice();
+      // The draft stays open until an upgrade is taken too.
+      if (DRAFT.both && world.hud.offer.length) {
+        world.hud.log = `${said} Now an upgrade.`;
+        notify();
+        return;
+      }
+      world.hud.offer = [];
+      world.hud.pickCards = [];
       if (promptShelf(said)) return;
       promptNext = null;
       world.hud.phase = "prep";
@@ -7035,6 +7085,8 @@ export function createWorld(
         menu: null,
         checkout: false,
         workshop: null,
+        // Saves from before rerolls: none used yet.
+        draftRerolls: saved.hud.draftRerolls ?? 0,
         // A wave comes back paused, so the player has a moment to look first.
         paused: saved.hud.phase === "combat" ? true : saved.hud.paused,
       };

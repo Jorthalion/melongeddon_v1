@@ -1,0 +1,10 @@
+{
+  "question": "Acquisitions with a tower and an upgrade from each draft: how close is it to Midnight?",
+  "base": "--strategies human --only stacks,annex,sorting,rotunda,basement,greathall --diffs easy,normal,hard,overdue --seeds 2",
+  "variants": {
+    "Midnight": "",
+    "Acquisitions, one card (before)": "--night draft --draft smart --set DRAFT.both=false",
+    "Acquisitions, a tower and an upgrade": "--night draft --draft smart",
+    "Acquisitions, a tower and an upgrade, random cards": "--night draft --draft random"
+  }
+}
