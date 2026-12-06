@@ -26,6 +26,7 @@ export const KEEPERS: Array<{
     line: "Her first cannon costs 40, and every cannon she builds sees farther down the carpet.",
     toneHz: 300,
     portrait: asset("sprites/portrait-mynxi.webp"),
+    portraitTop: asset("sprites/portrait-mynxi-top.webp"),
   },
   {
     id: "vael",
@@ -45,6 +46,7 @@ export const KEEPERS: Array<{
     line: "Chooses his armour, then builds big: a Hoard for giant towers, Great merges, and a dragon that grows all night.",
     toneHz: 220,
     portrait: asset("sprites/portrait-michael.webp"),
+    portraitTop: asset("sprites/portrait-michael-top.webp"),
   },
   {
     id: "elf",
@@ -64,6 +66,7 @@ export const KEEPERS: Array<{
     line: "The first fruit that gets past each wave doesn't count, and her Copycat costs nothing.",
     toneHz: 360,
     portrait: asset("sprites/portrait-ooze.webp"),
+    portraitTop: asset("sprites/portrait-ooze-top.webp"),
   },
   {
     id: "scholar",
@@ -73,6 +76,7 @@ export const KEEPERS: Array<{
     line: "Every upgrade shelf has one extra card on it: the Doctor's pick.",
     toneHz: 200,
     portrait: asset("sprites/portrait-scholar.webp"),
+    portraitTop: asset("sprites/portrait-scholar-top.webp"),
   },
   {
     id: "quack",
