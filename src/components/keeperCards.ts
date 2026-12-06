@@ -92,6 +92,7 @@ export const KEEPERS: Array<{
     line: `He starts with ${KEEPER_START.asser?.lives ?? 20} stacks. Every one he loses pays seeds and makes his towers hit harder.`,
     toneHz: 240,
     portrait: asset("sprites/portrait-asser.webp"),
+    portraitTop: asset("sprites/portrait-asser-top.webp"),
   },
 ];
 
