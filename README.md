@@ -244,7 +244,7 @@ Mouse or touch to build and select. Keys: `1`â€“`5` pick a cannon (or choice 1â€
 
 The pause menu (`Esc` or the menu button) has Resume, Settings, Restart night and Leave to title. The game remembers your last setup: the Title's Continue starts it again, and the end cards offer Play again, Change setup and Title.
 
-Sound effects are synthesized in `src/game/audio.ts`; the engine raises cues in `world.sfx` and the UI plays them. Music is two MP3s in `public/music`: `midnight-library.mp3` on the Title, Setup, intro and end cards, and `midnight-library-keepers.mp3` through the night. `src/game/music.ts` picks the track and handles crossfades, looping and pausing (it pauses when sound or music is off and when the tab is hidden, and ignores game speed). Tracks are not in the offline precache: each is fetched whole the first time it plays, and `sw.js` saves it. If one can't load, a synthesized harpsichord loop plays until it can. Replace a track under a new file name.
+Sound effects are synthesized in `src/game/audio.ts`; the engine raises cues in `world.sfx` and the UI plays them. Music is two MP3s in `public/music`: `midnight-library.mp3` on the Title, Setup, intro and end cards, and `midnight-library-keepers.mp3` through the night. `src/game/music.ts` picks the track and handles crossfades, looping and pausing (it pauses when sound or music is off and when the tab is hidden, and ignores game speed). While the pause menu is open the music plays on at 40% (`PAUSE_DUCK` in `audio.ts`). Tracks are not in the offline precache: each is fetched whole the first time it plays, and `sw.js` saves it. If one can't load, a synthesized harpsichord loop plays until it can. Replace a track under a new file name.
 
 ## Status looks
 

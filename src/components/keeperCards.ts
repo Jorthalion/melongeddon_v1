@@ -26,6 +26,7 @@ export const KEEPERS: Array<{
     line: "Her first cannon costs 40, and every cannon she builds sees farther down the carpet.",
     toneHz: 300,
     portrait: asset("sprites/portrait-mynxi.webp"),
+    portraitTop: asset("sprites/portrait-mynxi-top.webp"),
   },
   {
     id: "vael",
@@ -45,6 +46,7 @@ export const KEEPERS: Array<{
     line: "Chooses his armour, then builds big: a Hoard for giant towers, Great merges, and a dragon that grows all night.",
     toneHz: 220,
     portrait: asset("sprites/portrait-michael.webp"),
+    portraitTop: asset("sprites/portrait-michael-top.webp"),
   },
   {
     id: "elf",
@@ -54,6 +56,7 @@ export const KEEPERS: Array<{
     line: "Objection! throws back what's at the door. Honey, stomp, then the Scales pass sentence.",
     toneHz: 330,
     portrait: asset("sprites/portrait-elf.webp"),
+    portraitTop: asset("sprites/portrait-elf-top.webp"),
   },
   {
     id: "ooze",
@@ -63,6 +66,7 @@ export const KEEPERS: Array<{
     line: "The first fruit that gets past each wave doesn't count, and her Copycat costs nothing.",
     toneHz: 360,
     portrait: asset("sprites/portrait-ooze.webp"),
+    portraitTop: asset("sprites/portrait-ooze-top.webp"),
   },
   {
     id: "scholar",
@@ -72,6 +76,7 @@ export const KEEPERS: Array<{
     line: "Every upgrade shelf has one extra card on it: the Doctor's pick.",
     toneHz: 200,
     portrait: asset("sprites/portrait-scholar.webp"),
+    portraitTop: asset("sprites/portrait-scholar-top.webp"),
   },
   {
     id: "quack",
@@ -81,6 +86,7 @@ export const KEEPERS: Array<{
     line: "His aura powers up every tower beside him, and his ki blasts daze the carpet.",
     toneHz: 280,
     portrait: asset("sprites/portrait-quack.webp"),
+    portraitTop: asset("sprites/portrait-quack-top.webp"),
   },
   {
     id: "asser",
@@ -90,6 +96,7 @@ export const KEEPERS: Array<{
     line: `He starts with ${KEEPER_START.asser?.lives ?? 20} stacks. Every one he loses pays seeds and makes his towers hit harder.`,
     toneHz: 240,
     portrait: asset("sprites/portrait-asser.webp"),
+    portraitTop: asset("sprites/portrait-asser-top.webp"),
   },
 ];
 
