@@ -8,7 +8,7 @@ import {
   ASSER_VALUES, LONE_TOWER, ELF_VALUES, UNHINGED, promptOffer, carpetAlong,
   nearestOnCarpet, gateStrip, VAEL_VALUES, VAEL_LADDER, vaelLockLine, buildRoutes, assignDoors, carpetInReachAll, nearestSegment, type DoorId,
   assignExits, combineRoutes, EXIT_NAME, HALL, type Exit, type ExitId,
-  pathFor, trackCells, type Bay, BASEMENT, deepWave, waterFor, underWater, heightTiles, type Height, ROOM_TOWERS, ROOM_TOWER_KINDS,
+  pathFor, wingTiles, trackCells, type Bay, BASEMENT, deepWave, waterFor, underWater, heightTiles, type Height, ROOM_TOWERS, ROOM_TOWER_KINDS,
   carpetLegs, legOf, legsTouching, bindLeg, besideCarpet, VERGE_NOTE, DEFAULT_TARGET, TARGET_LABEL, type TargetMode, COPY_STEP_KINDS, COPY_HEAVY_KINDS, canCopy,
   FLOOR, floorTiles, floorPace, type FloorTile, COMBO, AFFLICT, TRICKS, hiveCrowd, fittingName, ballistaPierce,
   NATIVES, NATIVE_INFO, waveQueue, trimSpawns, assignNatives, type NativeId, type QueueItem,
@@ -37,6 +37,7 @@ import {
   unlockedIds,
   unlockedMaps,
   TEST_MAPS,
+  DRAFT_MAPS,
   lockedTowers,
   TOWER_GOALS,
   type BookmarkId,
@@ -920,7 +921,10 @@ export function validateSetup(
   if (night === "overflow") map = "overflow";
   else if (night === "siege") map = "courtyard";
   else if (s.map && s.map !== "overflow" && s.map !== "courtyard" && s.map in BOARDS) {
-    if (have.maps.includes(s.map)) map = s.map;
+    // Acquisitions-only rooms (Meridian Nexus) come back only with Acquisitions, and always open there.
+    if (DRAFT_MAPS.includes(s.map)) {
+      if (night === "draft") map = s.map;
+    } else if (have.maps.includes(s.map)) map = s.map;
     else notes.push(`${BOARDS[s.map].name} is locked, so this starts in ${BOARDS.stacks.name}.`);
   }
   let bookmark: BookmarkId | null = null;
@@ -1194,7 +1198,7 @@ const isInt = (v: unknown): v is number => typeof v === "number" && Number.isInt
  * tile) must be on a tile of `map` that can be built on, as the board is with the saved crank `aisles` (the
  * Compact Stacks), worked out afresh rather than read from the save, and no two may share a tile.
  */
-export function towerTilesProblem(map: MapId, aisles: unknown, towers: ReadonlyArray<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } | null }>): string {
+export function towerTilesProblem(map: MapId, aisles: unknown, towers: ReadonlyArray<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } | null }>, wave = 1): string {
   const board = BOARDS[map];
   if (!board) return `unknown room ${String(map)}`;
   const { cols, rows } = boardSize(map);
@@ -1206,8 +1210,10 @@ export function towerTilesProblem(map: MapId, aisles: unknown, towers: ReadonlyA
     open = aisles as number[];
     corners = pathFor(board, open);
   }
+  // Meridian Nexus: the wings open for the wave about to be played.
+  if (board.wings) corners = pathFor(board, [], wave);
   const built = buildRoutes({ ...board, corners });
-  const shelves = shelfCells(map, built.cells, built.verge, open);
+  const shelves = shelfCells(map, built.cells, built.verge, open, wave);
   const tracks = trackCells(board);
   for (const k of built.cells) tracks.delete(k);
   const sign = board.signpost ? `${board.signpost[0]},${board.signpost[1]}` : "";
@@ -1674,14 +1680,19 @@ export function createWorld(
    * Doctor's pick for Dr. Samodovol. With no towers left to draft, the whole shelf.
    */
   const draftUpgrades = (step: 1 | 2 | 3): UpgradeDef[] => {
+    if (DRAFT.upgradeShelves && nextBeat(cleared, "midnight") !== "upgrade") return [];
     const shelf = buildOffer(world.hud.hero, step, world.hud.upgrades, world.hud.branch, builtKinds(), 0, unbuiltKinds());
-    const towersLeft = draftPool(world.hud.hero, world.hud.drafted, draftOpts()).length > 0;
+    // A full lineup (DRAFT.cap) keeps the usual upgrade cards; only a drawn-out pool shows the whole shelf.
+    const towersLeft = lineupFull() || draftPool(world.hud.hero, world.hud.drafted, draftOpts()).length > 0;
     const want = towersLeft ? DRAFT.upgrades : DRAFT.size;
     const pool = [...shelf];
     const real: UpgradeDef[] = [];
     while (real.length < want && pool.length) real.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
     return withDoctorsPick(real, step);
   };
+  const lineupFull = () => DRAFT.cap > 0 && world.hud.drafted.length >= DRAFT.cap;
+  /** Towers a draft can offer now: none once the lineup is full. */
+  const draftable = () => (lineupFull() ? [] : draftPool(world.hud.hero, world.hud.drafted, draftOpts()));
   const draftOpts = () => {
     syncHeavy();
     syncVael();
@@ -1689,8 +1700,9 @@ export function createWorld(
   };
   /** Acquisitions: the tower cards on a draft, topping the draft up to its size when upgrades run short. */
   const draftTowers = (upgradeCards: number): TowerKind[] => {
-    const want = Math.max(DRAFT.towers, DRAFT.size - upgradeCards);
-    return drawTowers(draftPool(world.hud.hero, world.hud.drafted, draftOpts()), want);
+    // On the shelf schedule (DRAFT.upgradeShelves) a wave without upgrade cards still shows only the usual tower cards.
+    const want = DRAFT.upgradeShelves ? DRAFT.towers : Math.max(DRAFT.towers, DRAFT.size - upgradeCards);
+    return drawTowers(draftable(), want);
   };
   /** Ooze Clues: leaks absorbed this wave (one a wave, more with perks). */
   let absorbed = 0;
@@ -3445,10 +3457,11 @@ export function createWorld(
    */
   const rebuildCarpet = () => {
     const board = BOARDS[world.hud.map];
-    const built = buildRoutes({ ...board, corners: pathFor(board, world.hud.aisles) });
+    // Meridian Nexus: with the wings open for the coming wave.
+    const built = buildRoutes({ ...board, corners: pathFor(board, world.hud.aisles, cleared + 1) });
     world.pathCells = built.cells;
     world.vergeCells = built.verge;
-    world.shelfCells = shelfCells(world.hud.map, built.cells, built.verge, world.hud.aisles);
+    world.shelfCells = shelfCells(world.hud.map, built.cells, built.verge, world.hud.aisles, cleared + 1);
     world.points = built.points;
     world.turns = built.turns;
     world.routes = built.routes;
@@ -3633,7 +3646,7 @@ export function createWorld(
     world.brawls = [];
     Object.assign(world, boardSize(map));
     world.hud.map = map;
-    if (bays) rebuildCarpet();
+    if (bays || BOARDS[map].wings) rebuildCarpet();
     syncDoors();
   };
   applyBoard(world.hud.map);
@@ -3679,6 +3692,8 @@ export function createWorld(
     queue = [];
     queueCursor = 0;
     spawnClock = 0;
+    // Meridian Nexus: every wing closed again.
+    if (BOARDS[world.hud.map].wings) rebuildCarpet();
     syncDoors();
     karlReward = false;
     absorbed = 0;
@@ -5260,6 +5275,15 @@ export function createWorld(
       if (d.from === cleared + 2) world.hud.log = `${world.hud.log} Someone's taken the boards off the back stairs.`;
       if (d.from === cleared + 1) world.hud.log = `${world.hud.log} The back stairs are open.`;
     }
+    // Meridian Nexus: a wing opening after the next wave is announced; one opening now moves the way in out to its door.
+    for (const w of BOARDS[world.hud.map].wings ?? []) {
+      if (w.from === cleared + 2) world.hud.log = `${world.hud.log} Facilities: ${w.name} opens after the next wave.`;
+      if (w.from === cleared + 1) {
+        rebuildCarpet();
+        world.hud.log = `${world.hud.log} Expansion authorized: ${w.name} is open. The fruit come in through it now (${world.pathCells.size} tiles of carpet).`;
+        cue("rumble");
+      }
+    }
     recordWave();
     notify();
   };
@@ -6292,10 +6316,13 @@ export function createWorld(
     const map = h.map;
     if (typeof map !== "string" || !Object.prototype.hasOwnProperty.call(BOARDS, map)) return "unknown room";
     if ((h.night === "overflow") !== (map === "overflow") || (h.night === "siege") !== (map === "courtyard")) return "room and night don't match";
+    if (DRAFT_MAPS.includes(map as MapId) && h.night !== "draft") return "room and night don't match";
     if (h.night === "siege" && !world.hud.siegeOpen) return "the Siege is locked";
     const anyRoom = dev || options.allTricks === true;
     if (map !== "overflow" && map !== "courtyard") {
-      if (TEST_MAPS.includes(map) ? !anyRoom : !anyRoom && !world.hud.maps.includes(baseMap(map))) return "a locked room";
+      if (DRAFT_MAPS.includes(map as MapId)) {
+        // Acquisitions-only rooms are always open there (checked against the night above).
+      } else if (TEST_MAPS.includes(map) ? !anyRoom : !anyRoom && !world.hud.maps.includes(baseMap(map))) return "a locked room";
     }
     if (h.bookmark != null && !(world.hud.unlocked as string[]).includes(h.bookmark)) return "a locked bookmark";
     // Every hud value and counter the way the game keeps it.
@@ -6339,7 +6366,8 @@ export function createWorld(
     for (let i = 1; i <= v.cleared; i++) if (nextBeat(i, h.night) === "upgrade") shelves++;
     if (picks > 2 * shelves + 2 || h.upgrades.length > picks + 2) return "more upgrades than shelves";
     const taken = picks + (h.night === "draft" ? h.drafted.length : 0);
-    if (taken < shelves - (h.phase === "upgrade" ? 1 : 0) - 1) return "waves cleared without their shelves";
+    const thinned = h.night === "draft" && (DRAFT.upgradeShelves || DRAFT.cap > 0);
+    if (!thinned && taken < shelves - (h.phase === "upgrade" ? 1 : 0) - 1) return "waves cleared without their shelves";
     if (!h.offer.every((u) => u && knownUpgrade((u as { id?: unknown }).id))) return "unknown card";
     if (![...h.drafted, ...h.draftOffer, ...h.builtKinds].every(knownKind)) return "unknown tower in the lineup";
     if (new Set(h.drafted).size !== h.drafted.length) return "a tower drafted twice";
@@ -6360,7 +6388,7 @@ export function createWorld(
       if (ROOM_TOWER_KINDS.includes(t.kind) && !(ROOM_TOWERS[map as MapId] ?? []).includes(t.kind)) return "another room's tower";
       if (h.night === "draft" && !h.drafted.includes(t.kind)) return "a tower not in the lineup";
     }
-    const tiles = towerTilesProblem(map as MapId, h.aisles, towers as Array<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } }>);
+    const tiles = towerTilesProblem(map as MapId, h.aisles, towers as Array<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } }>, v.cleared + 1);
     if (tiles) return tiles;
     if (!Array.isArray(w.enemies) || !(w.enemies as Array<Record<string, unknown>>).every((e) => e && typeof e === "object" && Number.isFinite(e.x) && Number.isFinite(e.y))) return "fruit";
     return "";
@@ -6467,6 +6495,12 @@ export function createWorld(
       }
       if (verge) {
         world.hud.log = VERGE_NOTE;
+        notify();
+        return;
+      }
+      const closedWing = (BOARDS[world.hud.map].wings ?? []).find((w) => w.from > cleared + 1 && wingTiles(w).includes(`${c},${r}`));
+      if (shelf && closedWing) {
+        world.hud.log = `Not authorized yet: ${closedWing.name} opens after wave ${closedWing.from - 1}.`;
         notify();
         return;
       }
@@ -6732,7 +6766,7 @@ export function createWorld(
       const h = world.hud;
       if (h.phase !== "upgrade" || h.checkout || h.night !== "draft" || !h.draftOffer.length) return;
       const price = rerollPrice(h.draftRerolls);
-      const pool = draftPool(h.hero, h.drafted, draftOpts());
+      const pool = draftable();
       // Towers you weren't just shown first; if too few are left, the old ones fill the gaps.
       const fresh = pool.filter((k) => !h.draftOffer.includes(k));
       if (!fresh.length) {
@@ -7021,7 +7055,10 @@ export function createWorld(
       // Test rooms open only in developer mode (and for the simulator, which plays with everything open).
       const testRoom = TEST_MAPS.includes(map) && (world.hud.dev || options.allTricks === true);
       // A room's layout B is open whenever the room is.
-      if (map === "overflow" || map === "courtyard" || (!world.hud.maps.includes(baseMap(map)) && !testRoom)) return;
+      // Acquisitions-only rooms: always open there, never on other nights.
+      const draftRoom = DRAFT_MAPS.includes(map);
+      if (draftRoom && world.hud.night !== "draft") return;
+      if (map === "overflow" || map === "courtyard" || (!draftRoom && !world.hud.maps.includes(baseMap(map)) && !testRoom)) return;
       applyBoard(map);
       world.hud.log = BOARDS[map].blurb;
       notify();
@@ -7158,7 +7195,7 @@ export function createWorld(
         applyBoard("courtyard");
         world.hud.log = "The courtyard. No fruit tonight: geese, then cats, then both.";
       } else {
-        if (world.hud.map === "overflow" || world.hud.map === "courtyard") applyBoard("stacks");
+        if (world.hud.map === "overflow" || world.hud.map === "courtyard" || (night !== "draft" && DRAFT_MAPS.includes(world.hud.map))) applyBoard("stacks");
         world.hud.log =
           night === "endless"
             ? `No last wave. Best so far: ${world.hud.endlessBest} waves.`

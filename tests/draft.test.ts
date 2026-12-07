@@ -496,3 +496,71 @@ test("a held R rerolls once: the held-key rule covers rerolls too", async () => 
   const { repeats } = await import("../src/game/keys.ts");
   assert.equal(repeats({ type: "reroll" }), false);
 });
+
+/** Run `fn` with DRAFT changed, then put it back (simulator what-ifs change the rules object the same way). */
+function withDraft(set: Partial<Record<"upgradeShelves" | "cap", boolean | number>>, fn: () => void) {
+  const d = DRAFT as unknown as Record<string, unknown>;
+  const was = Object.fromEntries(Object.keys(set).map((k) => [k, d[k]]));
+  Object.assign(d, set);
+  try {
+    fn();
+  } finally {
+    Object.assign(d, was);
+  }
+}
+
+test("what-if knobs are off in the game", () => {
+  assert.equal(DRAFT.upgradeShelves, false);
+  assert.equal(DRAFT.cap, 0);
+});
+
+test("what-if: upgrades on Midnight's shelf schedule, a tower after every wave", () => {
+  withDraft({ upgradeShelves: true }, () => {
+    const api = draftRun("mynxi");
+    const hud = api.world.hud;
+    tryBuild(api, "melon");
+    for (let n = 1; n <= 6; n++) {
+      clearWave(api);
+      const shelf = nextBeat(n, "midnight") === "upgrade";
+      assert.equal(hud.draftOffer.length, DRAFT.towers, `wave ${n}: tower cards`);
+      assert.equal(hud.offer.length > 0, shelf, `wave ${n}: upgrade cards only after a Midnight shelf`);
+      takeBoth(api);
+      assert.equal(hud.phase, "prep");
+    }
+    // Waves 1, 2, 4 and 6 have Midnight shelves.
+    assert.equal(hud.upgrades.length, 4);
+    assert.equal(hud.drafted.length, 2 + 6);
+  });
+});
+
+test("what-if: a capped lineup stops offering towers and keeps the usual upgrade cards", () => {
+  withDraft({ cap: 4 }, () => {
+    const api = draftRun("mynxi");
+    const hud = api.world.hud;
+    tryBuild(api, "melon");
+    for (let n = 1; n <= 4; n++) {
+      clearWave(api);
+      assert.equal(hud.draftOffer.length, n <= 2 ? DRAFT.towers : 0, `wave ${n}`);
+      assert.equal(hud.offer.length, DRAFT.upgrades, `wave ${n}`);
+      takeBoth(api);
+      assert.equal(hud.phase, "prep");
+    }
+    assert.equal(hud.drafted.length, 4);
+    assert.equal(hud.upgrades.length, 4);
+  });
+});
+
+test("what-if: both knobs together thin the picks, and the run still saves and resumes", () => {
+  withDraft({ cap: 3, upgradeShelves: true }, () => {
+    const api = draftRun("mynxi");
+    tryBuild(api, "melon");
+    for (let n = 1; n <= 9; n++) {
+      clearWave(api);
+      takeBoth(api);
+    }
+    // Nothing to take after waves 3, 5, 7 and 9: no room for a tower, no Midnight shelf.
+    assert.equal(api.world.hud.upgrades.length, 5);
+    const b = createWorld(() => {}, {});
+    assert.equal(b.resumeRun(api.saveRun()!), true);
+  });
+});

@@ -7,6 +7,7 @@ import {
   MAP_GOALS,
   PERK_LEVELS,
   PICKABLE_MAPS,
+  DRAFT_MAPS,
   TEST_MAPS,
   baseMap,
   layoutsOf,
@@ -310,13 +311,14 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
               <p className={label}>Room</p>
               {/* Phones: one row that scrolls sideways. Wider screens: a grid. */}
               <div className="-mx-4 mt-1.5 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
-                {PICKABLE_MAPS.map((id) => {
+                {/* Acquisitions adds its own rooms (Meridian Nexus), always open. */}
+                {(hud.night === "draft" ? [...PICKABLE_MAPS, ...DRAFT_MAPS] : PICKABLE_MAPS).map((id) => {
                   // A room with a layout B shows whichever layout is picked (A until B is chosen).
                   const layouts = layoutsOf(id);
                   const shown = layouts.includes(hud.map) ? hud.map : id;
                   const board = BOARDS[shown];
                   const on = baseMap(hud.map) === id;
-                  const locked = !hud.maps.includes(id);
+                  const locked = !hud.maps.includes(id) && !DRAFT_MAPS.includes(id);
                   return (
                     <div key={id} className="flex w-40 shrink-0 snap-start flex-col sm:w-auto">
                     <button

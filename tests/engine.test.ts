@@ -25,6 +25,7 @@ import {
 import { ALL_UNLOCKED, EMPTY_META, GLOBAL_RANGE, boardSize, TOWERS as T, buildOffer, TOWER_GROUPS, backRoomPrice, stepWorld, towerReadout, type TowerKind } from "../src/game/engine.ts";
 import { HEROES, KEEPER_TOWERS, ROOM_TOWER_KINDS, SIGNATURE, SIGNATURE_KINDS, keeperOf, type HeroId } from "../src/game/engine.ts";
 import { simulateRun, smartPick } from "../scripts/sim-core.ts";
+import { DRAFT_MAPS, pathFor } from "../src/game/engine.ts";
 
 const center = (c: number) => c * CELL + CELL / 2;
 
@@ -99,14 +100,16 @@ test("every board stays inside its own size and keeps fixed spots off the carpet
   for (const board of Object.values(BOARDS)) {
     const { cols, rows } = boardSize(board.id);
     const inside = (c: number, r: number) => c >= 0 && c < cols && r >= 0 && r < rows;
-    const { cells } = buildBoard(board.corners);
+    // A room with wings (Meridian Nexus) is checked fully open: its way in is the outermost wing's door.
+    const route = board.wings ? pathFor(board, [], 99) : board.corners;
+    const { cells } = buildBoard(route);
     for (const key of cells) {
       const [c, r] = key.split(",").map(Number);
       assert.ok(inside(c, r), `${board.id}: path cell ${key} off map`);
     }
     // Fruit walk in from an edge: the left one (the Flooded Basement's cellar stairs are top right), or (a board with doors) every door is on some edge.
-    const starts = board.doors ? board.doors.map((d) => d.corners[0]) : [board.corners[0]];
-    if (!board.doors && board.id !== "basement") assert.equal(board.corners[0][0], 0, `${board.id}: fruit enter on the left edge`);
+    const starts = board.doors ? board.doors.map((d) => d.corners[0]) : [route[0]];
+    if (!board.doors && board.id !== "basement") assert.equal(route[0][0], 0, `${board.id}: fruit enter on the left edge`);
     for (const [c, r] of starts) assert.ok(c === 0 || r === 0 || c === cols - 1 || r === rows - 1, `${board.id}: a door at ${c},${r} is on an edge`);
     for (const [c, r] of [board.michaelCannon]) {
       assert.ok(inside(c, r), `${board.id}: fixed tower spot ${c},${r} off map`);
@@ -123,7 +126,7 @@ test("big maps are bigger, and whole-board range still covers them", () => {
   for (const b of big) {
     const { w, h } = boardSize(b.id);
     assert.ok(Math.hypot(w, h) < GLOBAL_RANGE, `${b.id} is wider than whole-board range`);
-    const api = createWorld(() => {}, { meta: ALL_UNLOCKED, setup: { night: b.id === "courtyard" ? "siege" : "midnight", map: b.id }, siegeOpen: true });
+    const api = createWorld(() => {}, { meta: ALL_UNLOCKED, setup: { night: b.id === "courtyard" ? "siege" : DRAFT_MAPS.includes(b.id) ? "draft" : "midnight", map: b.id }, siegeOpen: true });
     assert.equal(api.world.hud.map, b.id);
     assert.equal(api.world.w, w);
     assert.equal(api.world.cols, b.cols);

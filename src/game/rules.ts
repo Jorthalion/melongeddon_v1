@@ -2040,7 +2040,9 @@ export type MapId =
   | "archiveB"
   | "mezzanineB"
   // The Cloister: the carpet runs round a ring twice.
-  | "loop";
+  | "loop"
+  // Meridian Nexus, Division 17: an Acquisitions-only room whose wings open during the night.
+  | "meridian";
 
 /** A board with more than one way in: each door's carpet runs to where it joins the board's own carpet (the trunk). */
 export type DoorId = "north" | "west" | "stairs" | "lift";
@@ -2322,6 +2324,38 @@ export interface Board {
    * carpet; a crank between waves opens the next aisle, and the carpet is rebuilt with `pathFor`.
    */
   bays?: Bay[];
+  /** Meridian Nexus: wings that open during the night, each moving the way in further out (see Wing). */
+  wings?: Wing[];
+}
+
+/**
+ * A wing of a room that opens during the night (Meridian Nexus). Until it opens, its area can't be built on and
+ * the fruit come in at the door where its carpet joins the rest. Once open, its carpet runs in front of the route:
+ * the way in moves out to the wing's far door. Wings are listed inner first; each one's carpet ends on the first
+ * tile of the route before it. (Which wing opens, and when, is all in this list, so a later draft could choose.)
+ */
+export interface Wing {
+  id: string;
+  /** "the Records Archive": for the log. */
+  name: string;
+  /** The first wave (1-based) played with the wing open. It opens after wave `from - 1` is cleared. */
+  from: number;
+  /** From the wing's far door to the first tile of the route it joins. */
+  corners: Array<[number, number]>;
+  /** Its floor, as [col0, col1, row0, row1] boxes (inclusive): closed off until it opens. */
+  area: Array<[number, number, number, number]>;
+}
+
+/** The wings open for wave `wave` (1-based: the wave about to be played, or being played). */
+export function openWings(board: Board, wave: number): Wing[] {
+  return (board.wings ?? []).filter((w) => w.from <= wave);
+}
+
+/** Tiles of a wing's area, as "c,r". */
+export function wingTiles(w: Wing): string[] {
+  const out: string[] = [];
+  for (const [c0, c1, r0, r1] of w.area) for (let c = c0; c <= c1; c++) for (let r = r0; r <= r1; r++) out.push(`${c},${r}`);
+  return out;
 }
 
 /** A bay of rolling shelving (the Compact Stacks): its columns and rows, its aisle rows, and its crank's tile. */
@@ -2354,7 +2388,14 @@ function tidyCorners(corners: Array<[number, number]>): Array<[number, number]> 
  * to the first bay's aisle, through it, across the corridor between the bays, through the second bay, and out by
  * the east door at the top right. A board without bays keeps its own corners.
  */
-export function pathFor(board: Board, aisles: number[]): Array<[number, number]> {
+export function pathFor(board: Board, aisles: number[], wave = 1): Array<[number, number]> {
+  let route = baysPath(board, aisles);
+  // Wings open for this wave run in front of the route, inner first.
+  for (const w of openWings(board, wave)) route = tidyCorners([...w.corners, ...route]);
+  return route;
+}
+
+function baysPath(board: Board, aisles: number[]): Array<[number, number]> {
   const bays = board.bays;
   if (!bays || bays.length !== 2) return board.corners;
   const [A, B] = bays;
@@ -2426,11 +2467,13 @@ export const DEFAULT_SHELVES: Array<[number, number]> = [
  * The bookshelf cells on a board, as "c,r" keys. Cannons can't go there. A shelf listed on the
  * carpet, outside the board, or on the kept-open `michaelCannon` tile is left out.
  */
-export function shelfCells(map: MapId, path: Set<string>, verge: Set<string> = new Set(), aisles?: number[]): Set<string> {
+export function shelfCells(map: MapId, path: Set<string>, verge: Set<string> = new Set(), aisles?: number[], wave = 1): Set<string> {
   const b = BOARDS[map];
   const { cols, rows } = boardSize(map);
   const fixed = new Set([b.michaelCannon].map(([c, r]) => `${c},${r}`));
   const out = new Set<string>();
+  // Meridian Nexus: a wing not open yet for this wave is closed off.
+  for (const w of b.wings ?? []) if (w.from > wave) for (const k of wingTiles(w)) if (!path.has(k)) out.add(k);
   // The Compact Stacks: every bay tile but its open aisle is shelving.
   if (b.bays) for (const k of bayShelves(b, aisles ?? b.bays.map((x) => x.aisles[1]))) if (!path.has(k)) out.add(k);
   // The Rotunda's desk is furniture on the floor: no building there (drawn by drawDoors, not as a shelf).
@@ -2821,6 +2864,43 @@ export const BOARDS: Record<MapId, Board> = {
       [14, 4],
     ],
     michaelCannon: [1, 5],
+  },
+  meridian: {
+    id: "meridian",
+    name: "Meridian Nexus: Division 17",
+    blurb: "Acquisitions only. The Main Office first; the Records Archive opens after wave 5 and the Potion Lab after wave 10, and the fruit come in from further away each time. Fruit have 50% more health.",
+    cols: 22,
+    rows: 14,
+    // Simulator (human bot, Acquisitions, every keeper, 4 seeds): 1.0 won 100% / 78% on Hard / Overdue, 1.2 91% / 75%,
+    // 1.45 78% / 47%, 1.5 66% / 38%, 1.7 38% / 9%. Nights are lost in the Archive and Lab stages, not the Office.
+    hp: 1.5,
+    // The Main Office: in at the Archive's security door (13, 2), out at the east wall.
+    corners: [
+      [13, 2],
+      [19, 2],
+      [19, 6],
+      [15, 6],
+      [15, 11],
+      [21, 11],
+    ],
+    wings: [
+      // The Records Archive: in at the Lab's door (6, 10), between the filing cabinets, to the Office door.
+      { id: "archive", name: "the Records Archive", from: 6, corners: [[6, 10], [10, 10], [10, 2], [13, 2]], area: [[7, 12, 0, 13]] },
+      // The Experimental Potion Lab: in from the west wall, round the vats, to the Archive's door.
+      { id: "lab", name: "the Potion Lab", from: 11, corners: [[0, 3], [3, 3], [3, 10], [6, 10]], area: [[0, 6, 0, 13]] },
+    ],
+    michaelCannon: [17, 8],
+    shelves: [
+      // Walls between the departments (their doors are carpet once open).
+      ...Array.from({ length: 14 }, (_, r) => [6, r] as [number, number]),
+      ...Array.from({ length: 14 }, (_, r) => [13, r] as [number, number]),
+      // Main Office desks.
+      [14, 0], [15, 0], [20, 4], [21, 4], [17, 9], [18, 9], [20, 13], [21, 13],
+      // Records Archive filing cabinets.
+      [7, 0], [8, 0], [9, 0], [7, 3], [7, 4], [7, 6], [7, 7], [12, 5], [12, 6], [12, 9], [12, 10], [11, 13], [12, 13], [7, 13], [8, 13],
+      // Potion Lab vats.
+      [0, 0], [1, 0], [0, 6], [1, 6], [0, 7], [1, 7], [5, 1], [5, 2], [5, 6], [4, 13], [5, 13], [0, 12], [0, 13], [1, 13],
+    ],
   },
   courtyard: {
     id: "courtyard",
@@ -4273,6 +4353,10 @@ export const DRAFT = {
   freeRerolls: 2,
   rerollCost: 30,
   rerollStep: 20,
+  /** Simulator what-if (off in the game): upgrade cards only after the waves Midnight opens a shelf, not every wave. */
+  upgradeShelves: false as boolean,
+  /** Simulator what-if (0, off in the game): at most this many towers in the lineup, the starting ones included. Once it's full, drafts are upgrades only. */
+  cap: 0 as number,
 } as const;
 
 /** What the next tower reroll costs, after `used` rerolls this run (0 while free ones are left). */

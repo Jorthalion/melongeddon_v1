@@ -20,6 +20,7 @@ import { BUILD_ANIM, BUILD_FRAME, BUILD_SHEETS } from "./buildAnims.ts";
 import { ENEMY_ANIM, ENEMY_FRAME, ENEMY_SHEETS } from "./enemyAnims.ts";
 import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
+import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
@@ -1978,6 +1979,7 @@ function drawCarpet(
   if (world.hud.map === "overflow" && world.points.length >= 2) drawChute(ctx, world, end, getSprites().chuteProp);
   drawDoors(ctx, world);
   drawCompact(ctx, world);
+  drawMeridian(ctx, world);
 }
 
 /**
@@ -3085,6 +3087,8 @@ const ROOM_LOOK: Partial<
   rotunda: { floor: ["#7a5636", 0.4], carpet: "#7d1c3a", light: { x: 0.55, y: 0.55, r: 0.55, color: "255,226,170", a: 0.16 } },
   // The Hall of Doors: cold marble, a plum runner, light pooled round the signpost.
   halldoors: { carpet: "#6a2346", light: { x: 0.47, y: 0.5, r: 0.5, color: "255,230,190", a: 0.14 } },
+  // Meridian Nexus: cool office lino under strip lights; the runner stays crimson.
+  meridian: { floor: ["#56606e", 0.5], light: { x: 0.65, y: 0.2, r: 0.8, color: "210,230,255", a: 0.12 } },
   belltower: { floor: ["#6a6a78", 0.45], carpet: "#8a1f2a", light: { x: 0.5, y: 0.45, r: 0.5, color: "230,200,140", a: 0.14 } },
 };
 
@@ -3164,6 +3168,8 @@ function drawShelves(
     if (underBell(c, r)) continue;
     // The Rotunda's desk stands on its own cell: drawn by drawDoors, not as a shelf.
     if (board.desk && c === board.desk[0] && r === board.desk[1]) continue;
+    // Meridian Nexus: desks, filing cabinets, vats and partition walls, by code.
+    if (drawMeridianShelf(ctx, world, c, r)) continue;
     const x = c * CELL + CELL / 2;
     const y = r * CELL + CELL / 2;
     const bay = bays.findIndex((b) => c >= b.cols[0] && c <= b.cols[1] && r >= b.rows[0] && r <= b.rows[1]);

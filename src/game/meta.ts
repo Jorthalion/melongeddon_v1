@@ -183,6 +183,9 @@ export const PICKABLE_MAPS: MapId[] = ["stacks", "annex", "mezzanine", "rarebook
  */
 export const TEST_MAPS: MapId[] = [];
 
+/** Rooms only for Acquisitions (always open there, never on other nights): Meridian Nexus, whose wings open during the night. */
+export const DRAFT_MAPS: MapId[] = ["meridian"];
+
 /** Maps the restored rooms have opened. */
 export function unlockedMaps(rooms: readonly RoomId[]): MapId[] {
   const open = openMaps(rooms);

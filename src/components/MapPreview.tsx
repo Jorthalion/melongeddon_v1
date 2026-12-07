@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ALL_UNLOCKED, TEST_MAPS, createWorld, type MapId, type World } from "@/game/engine";
+import { ALL_UNLOCKED, DRAFT_MAPS, TEST_MAPS, createWorld, type MapId, type World } from "@/game/engine";
 import { drawWorld, spritesSettled } from "@/game/draw";
 
 /** One empty world per map, drawn with the game's own renderer so previews always match play. */
@@ -7,7 +7,7 @@ const worlds = new Map<MapId, World>();
 function previewWorld(map: MapId): World {
   let w = worlds.get(map);
   if (!w) {
-    const night = map === "overflow" ? "overflow" : map === "courtyard" ? "siege" : "midnight";
+    const night = map === "overflow" ? "overflow" : map === "courtyard" ? "siege" : DRAFT_MAPS.includes(map) ? "draft" : "midnight";
     // A test room (dev only) needs everything open to load; the preview doesn't play, so that changes nothing else.
     w = createWorld(() => {}, { meta: ALL_UNLOCKED, setup: { night, map }, siegeOpen: true, allTricks: TEST_MAPS.includes(map) }).world;
 

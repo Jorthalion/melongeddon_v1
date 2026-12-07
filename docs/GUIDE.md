@@ -820,6 +820,14 @@ After each of the first 20 waves you take a tower and an upgrade from a **draft*
 
 Dr. Samodovol still gets the **Doctor's pick**, and the Legal Elf's **Prompt Drop** comes after the draft. A win counts like any other won story night.
 
+**Meridian Nexus: Division 17** is a room only Acquisitions has, always open there (22 × 14). It opens in three stages, all on one carpet with one way in:
+
+- **Waves 1–5: the Main Office.** The fruit come in at the security door in the Office's west wall and walk 26 tiles to the exit.
+- **After wave 5: the Records Archive opens** (narrow aisles between filing cabinets). The way in moves out to the Archive's far door: 41 tiles.
+- **After wave 10: the Experimental Potion Lab opens** (round the vats). The fruit now come in from the west wall: 54 tiles.
+
+Each opening happens between waves and adds building space. Towers you already have stay where they are, with their upgrades, and the Office carpet stays at the end of the route, so they keep working. A closed section is taped off ("Authorized personnel only") and can't be built on; the log warns a wave before it opens. Fruit have 50% more health.
+
 ## Rooms (maps)
 
 Some rooms have a second layout. On Setup, the room's card has a **Layout A · classic / Layout B · bigger** switch under it. Layout B opens with its room, and a win on it counts as a win on that room.
