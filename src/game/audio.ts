@@ -1,12 +1,12 @@
 /**
- * Sound effects are synthesized with Web Audio; the music is two MP3s (music.ts says which plays when).
+ * Sound effects are synthesized with Web Audio; the music is MP3s in public/music (music.ts says which plays when).
  * - tone(): small UI blips.
  * - playSfx(): game cues raised by the engine (world.sfx).
  * - setMusicPhase(): follows the game's phase. If a track can't be loaded, a quiet procedural harpsichord
  *   loop plays instead; combat adds a bass pulse to it.
  */
 import type { Sfx, TowerKind } from "./engine.ts";
-import { MusicMixer, TRACK_FILES, trackFor, type Deck, type Track } from "./music.ts";
+import { MusicMixer, TRACK_FILES, trackFor, type Deck, type RunAt, type Track } from "./music.ts";
 import type { Phase } from "./rules.ts";
 import { load, save } from "../lib/storage.ts";
 
@@ -334,6 +334,7 @@ export function playSfx(cue: Sfx) {
 const TRACK_LEVEL = 0.22;
 
 let phase: Phase = "coldopen";
+let run: RunAt | undefined;
 let mixer: MusicMixer | null = null;
 let lastTick = 0;
 
@@ -437,7 +438,7 @@ function tickMusic() {
   const now = performance.now();
   const dt = (now - lastTick) / 1000;
   lastTick = now;
-  mixer.tick(dt, { track: trackFor(phase), on: musicOn && !muted && ctx.state === "running", hidden: document.hidden });
+  mixer.tick(dt, { track: trackFor(phase, run), on: musicOn && !muted && ctx.state === "running", hidden: document.hidden });
   scheduleLoop();
 }
 
@@ -456,8 +457,9 @@ const CHORDS = [
 const PATTERN = [0, 2, 1, 3, 2, 1, 3, 2];
 const EIGHTH = 60 / 84 / 2;
 
-export function setMusicPhase(next: Phase) {
+export function setMusicPhase(next: Phase, at?: RunAt) {
   phase = next;
+  run = at;
 }
 
 function startMusic() {

@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { statSync } from "node:fs";
+import { endlessKarlWave, endlessWave } from "../src/game/rules.ts";
 import { CROSSFADE, MusicMixer, RETRY_AFTER, TRACK_FILES, trackFor, type Deck, type Track } from "../src/game/music.ts";
 
 const broken = new Set<Track>();
@@ -58,10 +59,31 @@ function rig() {
   return { decks, mixer, state, run, starts, live: () => decks.filter((d) => d.on) };
 }
 
-test("the night's phases get the night track, every other screen the menu track", () => {
-  for (const p of ["prep", "combat", "upgrade", "consequence"] as const) assert.equal(trackFor(p), "night");
-  for (const p of ["coldopen", "select", "poster", "victory", "defeat"] as const) assert.equal(trackFor(p), "menu");
+test("the night's phases get the night track, the menus the menu track, the end cards their own", () => {
+  for (const p of ["prep", "combat", "upgrade"] as const) assert.equal(trackFor(p, { wave: 3, waveCount: 21 }), "night");
+  for (const p of ["coldopen", "select", "poster"] as const) assert.equal(trackFor(p), "menu");
+  assert.equal(trackFor("victory"), "victory");
+  assert.equal(trackFor("defeat"), "defeat");
   for (const f of Object.values(TRACK_FILES)) assert.ok(statSync(`public/${f}`).size > 1e6, f);
+});
+
+test("Last Orders plays from the card before the last wave through that wave", () => {
+  assert.equal(trackFor("consequence", { wave: 20, waveCount: 21 }), "finale");
+  assert.equal(trackFor("combat", { wave: 21, waveCount: 21 }), "finale");
+  assert.equal(trackFor("combat", { wave: 15, waveCount: 15 }), "finale");
+  // The wave before (Karl's mini-boss), and the prep and pick screens around it, keep the night track.
+  assert.equal(trackFor("combat", { wave: 20, waveCount: 21 }), "night");
+  assert.equal(trackFor("prep", { wave: 21, waveCount: 21 }), "night");
+  assert.equal(trackFor("upgrade", { wave: 21, waveCount: 21 }), "night");
+});
+
+test("in Endless, Last Orders plays on the waves Karl comes on", () => {
+  for (let n = 1; n <= 60; n++) {
+    const karl = endlessWave(n - 1).spawns.some((s) => s.kind === "karl");
+    assert.equal(endlessKarlWave(n), karl, `wave ${n}`);
+    assert.equal(trackFor("combat", { wave: n, waveCount: 0 }), karl ? "finale" : "night", `wave ${n}`);
+  }
+  assert.equal(trackFor("prep", { wave: 10, waveCount: 0 }), "night");
 });
 
 test("a track change crossfades, then leaves one deck playing at full level", () => {

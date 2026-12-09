@@ -1,18 +1,39 @@
 // Which track plays when, and how tracks fade, loop and pause. No DOM and no Web Audio: audio.ts supplies
 // the decks (media elements), so tests can drive this with fake ones.
-import type { Phase } from "./rules.ts";
+import { endlessKarlWave, type Phase } from "./rules.ts";
 
-export type Track = "menu" | "night";
+export type Track = "menu" | "night" | "finale" | "victory" | "defeat";
 
 /** In public/music (relative URLs, like the sprites). A replaced track needs a new file name: sw.js keeps them by name. */
 export const TRACK_FILES: Record<Track, string> = {
   menu: "music/midnight-library.mp3",
   night: "music/midnight-library-keepers.mp3",
+  finale: "music/last-orders.mp3",
+  victory: "music/returned-on-time.mp3",
+  defeat: "music/overdue.mp3",
 };
 
-/** Menus, Setup, the intro and the end cards share one track; the night has its own from first prep to the end. */
-export function trackFor(phase: Phase): Track {
-  return phase === "prep" || phase === "combat" || phase === "upgrade" || phase === "consequence" ? "night" : "menu";
+/** Where the run is, for the finale: the wave on the board and how many the night has (0 in Endless). */
+export interface RunAt {
+  wave: number;
+  waveCount: number;
+}
+
+/**
+ * Menus, Setup and the intro share one track; the night has its own from first prep. Last Orders takes over
+ * from the card before the last wave through that wave (in Endless, the waves Karl comes on), and Victory and
+ * Defeat each have their own.
+ */
+export function trackFor(phase: Phase, run?: RunAt): Track {
+  if (phase === "victory") return "victory";
+  if (phase === "defeat") return "defeat";
+  if (phase === "consequence") return "finale";
+  if (phase === "combat" && run && isFinaleWave(run)) return "finale";
+  return phase === "prep" || phase === "combat" || phase === "upgrade" ? "night" : "menu";
+}
+
+function isFinaleWave({ wave, waveCount }: RunAt) {
+  return waveCount > 0 ? wave >= waveCount : endlessKarlWave(wave);
 }
 
 // Seconds.

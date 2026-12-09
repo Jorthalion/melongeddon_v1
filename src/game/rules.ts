@@ -4423,6 +4423,13 @@ const ENDLESS_NAMES = [
  * and grow by count and armour. Karl comes every fifth wave, and brings company later.
  * Deterministic: wave N is always the same, so runs are comparable.
  */
+/** Whether Karl comes on Endless wave `n` (1-based), without building the wave. Kept in step with endlessWave. */
+export function endlessKarlWave(n: number): boolean {
+  if (n < 1) return false;
+  if (n <= WAVES.length) return WAVES[n - 1].spawns.some((s) => s.kind === "karl");
+  return n % 5 === 0;
+}
+
 export function endlessWave(index: number): { name: string; blurb: string; spawns: SpawnSpec[] } {
   if (index < WAVES.length) return WAVES[index];
   const n = index + 1; // wave number shown to the player

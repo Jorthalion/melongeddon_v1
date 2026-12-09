@@ -163,8 +163,9 @@ export function MelonGame() {
         for (const cue of sfx) playSfx(cue);
         sfx.length = 0;
       }
-      setMusicPhase(api.world.hud.phase);
-      setMusicDucked(!!api.world.hud.menu);
+      const hud = api.world.hud;
+      setMusicPhase(hud.phase, { wave: hud.wave, waveCount: hud.night === "endless" ? 0 : hud.waveCount });
+      setMusicDucked(!!hud.menu);
       const rect = canvas.getBoundingClientRect();
       // The backing store follows the board's real on-screen size, so sprites stay sharp on 4K screens
       // (capped at about 4096 px wide for performance).
