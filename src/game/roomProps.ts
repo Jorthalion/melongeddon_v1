@@ -153,12 +153,14 @@ function shade(hex: string, k: number) {
 }
 
 /** A book lying flat on the floor or in a puddle (a painted spine, turned), half drowned when `wet`. */
-export function lyingBook(ctx: CanvasRenderingContext2D, art: Art, x: number, y: number, rot: number, seed: number, len = 22, wet = 0.5) {
+export function lyingBook(ctx: CanvasRenderingContext2D, art: Art, x: number, y: number, rot: number, seed: number, len = 22, wet = 0.5, flat = false) {
   const img = art[`spine${1 + (seed % 8)}`];
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  contactShadow(ctx, 1, 2, len * 0.55, len * 0.22, 0.35);
+  // Flat: a floor decal, no shadow, a little sunk into the water, so it never reads as something in the way.
+  if (flat) ctx.globalAlpha = 0.72;
+  else contactShadow(ctx, 1, 2, len * 0.55, len * 0.22, 0.35);
   if (ready(img)) {
     // Spines are tall: lay it on its side, and squash it a little for the view from above.
     ctx.save();
@@ -178,12 +180,13 @@ export function lyingBook(ctx: CanvasRenderingContext2D, art: Art, x: number, y:
 }
 
 /** An open book floating face up, its pages swollen and pale. */
-export function openBook(ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, seed: number, size = 18) {
+export function openBook(ctx: CanvasRenderingContext2D, x: number, y: number, rot: number, seed: number, size = 18, flat = false) {
   const rand = rng(seed);
   ctx.save();
   ctx.translate(x, y);
   ctx.rotate(rot);
-  contactShadow(ctx, 0, 2, size * 0.75, size * 0.35, 0.3);
+  if (flat) ctx.globalAlpha = 0.7;
+  else contactShadow(ctx, 0, 2, size * 0.75, size * 0.35, 0.3);
   ctx.fillStyle = BOOKS[Math.floor(rand() * BOOKS.length)];
   roundRect(ctx, -size * 0.62, -size * 0.36, size * 1.24, size * 0.72, 2);
   ctx.fill();
@@ -424,4 +427,57 @@ export function paintedProp(ctx: CanvasRenderingContext2D, img: HTMLImageElement
     ctx.drawImage(pic, x - w / 2, y - h / 2, w, h);
   } else fitImage(ctx, img, x, y, w, h);
   return true;
+}
+
+/** A reading chair that gave way: on its back, one leg snapped off beside it. (x, y) is where it lies. */
+export function brokenChair(ctx: CanvasRenderingContext2D, x: number, y: number, seed: number) {
+  const rand = rng(seed);
+  contactShadow(ctx, x, y + 6, 22, 8, 0.55);
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.rotate(-0.25 + rand() * 0.1);
+  // The back, lying flat, padded crimson gone dark with water.
+  ctx.fillStyle = "#3a2216";
+  roundRect(ctx, -16, -12, 22, 26, 4);
+  ctx.fill();
+  ctx.fillStyle = "#5a1a22";
+  roundRect(ctx, -13, -9, 16, 20, 3);
+  ctx.fill();
+  ctx.fillStyle = "rgba(8,16,28,0.4)";
+  ctx.fillRect(-13, 3, 16, 8);
+  // The seat, tipped up towards us, and the two legs still on it.
+  ctx.fillStyle = "#4a2d1c";
+  ctx.beginPath();
+  ctx.moveTo(6, -10);
+  ctx.lineTo(18, -6);
+  ctx.lineTo(18, 14);
+  ctx.lineTo(6, 12);
+  ctx.closePath();
+  ctx.fill();
+  ctx.fillStyle = "#6b2028";
+  ctx.fillRect(8, -6, 8, 16);
+  ctx.strokeStyle = "#2a1810";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(17, -5);
+  ctx.lineTo(26, -11);
+  ctx.moveTo(17, 12);
+  ctx.lineTo(25, 15);
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(230,195,106,0.4)";
+  ctx.lineWidth = 0.8;
+  roundRect(ctx, -16, -12, 22, 26, 4);
+  ctx.stroke();
+  ctx.restore();
+  // The snapped leg, in the wet.
+  ctx.save();
+  ctx.strokeStyle = "#2a1810";
+  ctx.lineWidth = 3;
+  ctx.lineCap = "round";
+  ctx.beginPath();
+  ctx.moveTo(x - 20, y + 14);
+  ctx.lineTo(x - 8, y + 18);
+  ctx.stroke();
+  ctx.restore();
 }

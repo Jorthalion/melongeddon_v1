@@ -1,8 +1,9 @@
 /**
  * Rooms drawn as places, in layers kept apart from the game (see drawWorld):
  *
+ *   0. frame         walls round the board, outside the 16 × 10 grid (part of architecture)
  *   1. floor         the room's own floor (cached)
- *   -  carpet        the route, drawn by draw.ts as before
+ *   -  carpet        the route: the scene's own runner if it has one (cached), else draw.ts's tiles
  *   2. carpet marks  wear and stains, clipped to the carpet (cached)
  *   3. architecture  walls, pipes and the room's edges (cached)
  *   4. props         furniture and clutter on the blocked tiles (cached)
@@ -44,8 +45,21 @@ export interface RoomLight {
   flicker: number;
 }
 
+/** Room walls outside the board, in world px: the canvas shows the board plus this much on each side. */
+export interface Frame {
+  l: number;
+  t: number;
+  r: number;
+  b: number;
+}
+const NO_FRAME: Frame = { l: 0, t: 0, r: 0, b: 0 };
+
 export interface RoomScene {
+  /** Walls drawn outside the board (MelonGame fits board + frame on screen). Draw them in architecture(). */
+  frame?: Frame;
   floor(ctx: CanvasRenderingContext2D, p: RoomPaint): void;
+  /** The carpet itself, in place of draw.ts's square tiles (return false to keep the tiles, e.g. a board with doors). */
+  runner?(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean;
   carpet?(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number, number]>): void;
   architecture?(ctx: CanvasRenderingContext2D, p: RoomPaint): void;
   /** Furniture on the blocked tiles (every one of them must get something). */
@@ -67,9 +81,20 @@ export function roomScene(world: World): RoomScene | null {
   return scenes[world.hud.map] ?? null;
 }
 
+/** The walls round this board (zero for a board without a scene). */
+export function roomFrame(world: World): Frame {
+  return roomScene(world)?.frame ?? NO_FRAME;
+}
+
+/** Whether the scene draws its own carpet this frame (then draw.ts skips its tiles). */
+export function ownsCarpet(world: World): boolean {
+  const scene = roomScene(world);
+  return Boolean(scene?.runner) && !world.doors.length && !world.exits.length;
+}
+
 // --- The room kit's own art: painted files the shared sprite list doesn't load. ---
 
-const KIT_SRC: Record<string, string> = {
+const KIT_SRC: Partial<Record<string, string>> = {
   spine1: "sprites/cat-spine-1.webp",
   spine2: "sprites/cat-spine-2.webp",
   spine3: "sprites/cat-spine-3.webp",
@@ -79,12 +104,18 @@ const KIT_SRC: Record<string, string> = {
   spine7: "sprites/cat-spine-7.webp",
   spine8: "sprites/cat-spine-8.webp",
 };
-let kit: Art | null = null;
+/**
+ * A scene's painted files (public/sprites/...), by name. Only files that exist should be listed: each listed
+ * name is requested once, and a prop with no loaded painting draws its placeholder instead.
+ */
+export function addArt(entries: Record<string, string>) {
+  Object.assign(KIT_SRC, entries);
+}
+const kit: Art = {};
 function kitArt(): Art {
-  if (kit) return kit;
   if (typeof Image === "undefined") return {};
-  kit = {};
   for (const [name, src] of Object.entries(KIT_SRC)) {
+    if (kit[name] || !src) continue;
     const img = new Image();
     img.decoding = "async";
     img.src = asset(src);
@@ -110,7 +141,7 @@ const cells = (keys: Iterable<string>) => [...keys].map((k) => k.split(",").map(
 function cacheKey(world: World, art: Art) {
   let loaded = 0;
   for (const img of Object.values(art)) if (ready(img)) loaded++;
-  return [world.hud.map, world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded].join("|");
+  return [world.hud.map, world.reduced ? "still" : "moving", world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded, world.hud.cosmetics?.carpet ?? ""].join("|");
 }
 
 /** The board's on-screen scale, rounded up to a step so the cache is sharp without being repainted on every resize. */
@@ -120,14 +151,18 @@ function scaleOf(ctx: CanvasRenderingContext2D) {
   return Math.min(3, Math.max(1, Math.ceil(s * 2) / 2));
 }
 
-function layer(old: HTMLCanvasElement | undefined, world: World, scale: number) {
+function layer(old: HTMLCanvasElement | undefined, world: World, scale: number, f: Frame) {
   const c = old ?? document.createElement("canvas");
-  c.width = Math.ceil(world.w * scale);
-  c.height = Math.ceil(world.h * scale);
+  c.width = Math.ceil((world.w + f.l + f.r) * scale);
+  c.height = Math.ceil((world.h + f.t + f.b) * scale);
   const ctx = c.getContext("2d")!;
-  ctx.setTransform(scale, 0, 0, scale, 0, 0);
-  ctx.clearRect(0, 0, world.w, world.h);
+  ctx.setTransform(scale, 0, 0, scale, f.l * scale, f.t * scale);
+  ctx.clearRect(-f.l, -f.t, world.w + f.l + f.r, world.h + f.t + f.b);
   return { c, ctx };
+}
+
+function blitLayer(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, world: World, f: Frame) {
+  ctx.drawImage(img, -f.l, -f.t, world.w + f.l + f.r, world.h + f.t + f.b);
 }
 
 function paintFor(world: World, art: Art): RoomPaint {
@@ -143,9 +178,11 @@ function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, a
   const had = caches.get(world);
   if (had && had.key === key && had.scale === scale) return had;
   const p = paintFor(world, art);
-  const under = layer(had?.under, world, scale);
+  const f = scene.frame ?? NO_FRAME;
+  const under = layer(had?.under, world, scale, f);
   scene.floor(under.ctx, p);
-  const over = layer(had?.over, world, scale);
+  if (ownsCarpet(world)) scene.runner?.(under.ctx, p);
+  const over = layer(had?.over, world, scale, f);
   const path = cells(world.pathCells);
   if (scene.carpet) {
     over.ctx.save();
@@ -178,14 +215,14 @@ function withKit(art: Art): Art {
 export function drawRoomFloor(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, sprites: Art) {
   const art = withKit(sprites);
   const cache = ensure(ctx, world, scene, art);
-  if (cache) ctx.drawImage(cache.under, 0, 0, world.w, world.h);
+  if (cache) blitLayer(ctx, cache.under, world, scene.frame ?? NO_FRAME);
   else scene.floor(ctx, paintFor(world, art));
 }
 
 /** Layers 2 to 5, after the carpet and before its door. */
 export function drawRoomStatic(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, sprites: Art) {
   const cache = ensure(ctx, world, scene, withKit(sprites));
-  if (cache) ctx.drawImage(cache.over, 0, 0, world.w, world.h);
+  if (cache) blitLayer(ctx, cache.over, world, scene.frame ?? NO_FRAME);
 }
 
 /** Layers 6 and 7: lights and ambient animation, each frame, under the gameplay. */
@@ -225,11 +262,11 @@ export function rng(seed: number) {
 }
 
 /** An irregular closed blob round (x, y): a puddle, a stain. */
-export function blob(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, seed: number, wobble = 0.22) {
+export function blob(ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, seed: number, wobble = 0.22, append = false) {
   const rand = rng(seed);
   const n = 22;
   const k = [rand() * 6, rand() * 6, rand() * 6];
-  ctx.beginPath();
+  if (!append) ctx.beginPath();
   const pts: Array<[number, number]> = [];
   for (let i = 0; i < n; i++) {
     const a = (i / n) * Math.PI * 2;

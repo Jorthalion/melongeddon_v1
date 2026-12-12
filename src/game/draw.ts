@@ -22,7 +22,7 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomFloor, drawRoomLive, drawRoomStatic, roomScene } from "./drawRoom.ts";
+import { drawRoomFloor, drawRoomLive, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
@@ -527,7 +527,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   }
 
   if (!scene) drawShelves(ctx, world, art);
-  drawCarpet(ctx, world, art);
+  // A room with its own runner draws it in its floor layer; every other board lays the square tiles.
+  if (!ownsCarpet(world)) drawCarpet(ctx, world, art);
   // A room's carpet marks, walls, furniture and shade go over the carpet and under its door.
   if (scene) drawRoomStatic(ctx, world, scene, art);
   drawCarpetEnds(ctx, world, art);
