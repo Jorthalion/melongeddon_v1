@@ -22,6 +22,8 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
+import { drawRoomFloor, drawRoomLive, drawRoomStatic, roomScene } from "./drawRoom.ts";
+import "./roomOverflow.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -454,7 +456,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     compact: art.floorCompact,
   } as Partial<Record<string, HTMLImageElement>>)[lookOf(world)];
   const floor = ready(ownFloor) ? ownFloor : art.floor;
-  if (world.hud.map === "basement") {
+  // A room drawn as a place (drawRoom.ts): its own layered floor, furniture, walls and light.
+  const scene = roomScene(world);
+  if (scene) {
+    drawRoomFloor(ctx, world, scene, art);
+  } else if (world.hud.map === "basement") {
     // Low flagstones, middle flags and high pallets, by code until the painted tiles exist.
     drawBasementFloor(ctx, world, art);
   } else if (world.hud.map === "compact" && !ready(ownFloor)) {
@@ -510,7 +516,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
   }
   const look = ROOM_LOOK[lookOf(world)];
-  if (look?.floor && floor === art.floor) {
+  if (!scene && look?.floor && floor === art.floor) {
     // A colour wash over the shared floor, so rooms without their own tile still feel like their own room.
     ctx.save();
     ctx.globalCompositeOperation = "color";
@@ -520,8 +526,11 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.restore();
   }
 
-  drawShelves(ctx, world, art);
+  if (!scene) drawShelves(ctx, world, art);
   drawCarpet(ctx, world, art);
+  // A room's carpet marks, walls, furniture and shade go over the carpet and under its door.
+  if (scene) drawRoomStatic(ctx, world, scene, art);
+  drawCarpetEnds(ctx, world, art);
   // On a rounded carpet, floors, vines and puddles stay inside the band (a bed on a turn doesn't poke out).
   ctx.save();
   if (isBand(world)) ctx.clip(bandShape(world.points));
@@ -537,6 +546,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   drawFountainProp(ctx, world, art);
   drawDrops(ctx, world);
   if (BOARDS[world.hud.map].dark) drawDark(ctx, world);
+  // A room's lamps and its moving water and dust, still under every tower and fruit.
+  if (scene) drawRoomLive(ctx, world, scene, art);
 
   const hover = world.hover;
   const placing = world.hud.phase === "prep" || world.hud.phase === "combat";
@@ -1893,14 +1904,6 @@ function drawCarpet(
     ctx.restore();
   }
 
-  if (world.hud.map === "overflow") {
-    ctx.fillStyle = "rgba(70, 130, 160, 0.28)";
-    for (const key of cells) {
-      const [c, r] = key.split(",").map(Number);
-      ctx.fillRect(c * CELL, r * CELL, CELL, CELL);
-    }
-  }
-
   ctx.strokeStyle = "rgba(230,195,106,0.85)";
   ctx.lineWidth = 2;
   ctx.beginPath();
@@ -1927,7 +1930,14 @@ function drawCarpet(
   }
   ctx.stroke();
   }
+}
 
+/** Where the carpet ends and starts: the exit door (or doors and exits), the chute, and each room's own fixtures. */
+function drawCarpetEnds(
+  ctx: CanvasRenderingContext2D,
+  world: World,
+  art: Partial<Record<SpriteName, HTMLImageElement>>,
+) {
   const end = world.points[world.points.length - 1];
   if (world.exits.length) {
     // A board with exits: no Stacks door; each exit has its own (with its lamp), and the signpost.
