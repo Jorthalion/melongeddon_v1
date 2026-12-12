@@ -9,6 +9,8 @@ export { keeperPortrait } from "./keeperPortrait";
 export const KEEPERS: Array<{
   id: HeroId;
   name: string;
+  /** Shown after the name: "Vaelithra the Schemer". */
+  title: string;
   role: string;
   flavor: string;
   /** The one line on the card. */
@@ -21,6 +23,7 @@ export const KEEPERS: Array<{
   {
     id: "mynxi",
     name: "Mynxi",
+    title: "the Hushbringer",
     role: "Head librarian",
     flavor: "“I'll file it under incidents once it stops moving.”",
     line: "Her first cannon costs 40, and every cannon she builds sees farther down the carpet.",
@@ -31,6 +34,7 @@ export const KEEPERS: Array<{
   {
     id: "vael",
     name: "Vaelithra",
+    title: "the Schemer",
     role: "Potions division",
     flavor: "“Sign here. The side effects are the fruit's problem.”",
     line: "Her shots make fruit drowsy, then asleep. Fully upgrade her towers and three more of her own open during the night.",
@@ -41,6 +45,7 @@ export const KEEPERS: Array<{
   {
     id: "michael",
     name: "Sir Michael",
+    title: "the Dragonsworn",
     role: "Dragon Knight",
     flavor: "“I'll tell you where I stand. Then I'll stand there.”",
     line: "Chooses his armour, then builds big: a Hoard for giant towers, Great merges, and a dragon that grows all night.",
@@ -51,6 +56,7 @@ export const KEEPERS: Array<{
   {
     id: "elf",
     name: "Legal Elf",
+    title: "the Unappealable",
     role: "Legal advisor",
     flavor: "“Objection. You're a pumpkin.”",
     line: "Objection! throws back what's at the door. Honey, stomp, then the Scales pass sentence.",
@@ -61,6 +67,7 @@ export const KEEPERS: Array<{
   {
     id: "ooze",
     name: "Ooze Clues",
+    title: "the Starlost",
     role: "Astral adventurer",
     flavor: "“This room has a secret. I can feel it.”",
     line: "The first fruit that gets past each wave doesn't count, and her Copycat costs nothing.",
@@ -71,6 +78,7 @@ export const KEEPERS: Array<{
   {
     id: "scholar",
     name: "Dr. Samodovol",
+    title: "the Well-Read",
     role: "The Scholar",
     flavor: "“All of this has happened before. I wrote down how it ended.”",
     line: "Every upgrade shelf has one extra card on it: the Doctor's pick.",
@@ -81,6 +89,7 @@ export const KEEPERS: Array<{
   {
     id: "quack",
     name: "Quackarot",
+    title: "the Foretold",
     role: "Duck of Destiny",
     flavor: "“Small duck. Big hair. Posts first, plans later.”",
     line: "His aura powers up every tower beside him, and his ki blasts daze the carpet.",
@@ -91,6 +100,7 @@ export const KEEPERS: Array<{
   {
     id: "asser",
     name: "Asser Mälkki",
+    title: "the Unbowed",
     role: "Author-Knight",
     flavor: "“You lose a few. You write them down. You keep going.”",
     line: `He starts with ${KEEPER_START.asser?.lives ?? 20} stacks. Every one he loses pays seeds and makes his towers hit harder.`,

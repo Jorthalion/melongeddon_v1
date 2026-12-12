@@ -79,12 +79,12 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
   return (
     <>
       <div className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4 sm:pt-6">
-        <div className="mx-auto w-full max-w-3xl">
+        <div className="mx-auto w-full max-w-4xl">
           <p className="text-xs tracking-[0.28em] text-gold uppercase">New night</p>
           <h1 className="mt-2 font-display text-3xl font-semibold sm:mt-3 sm:text-5xl">Who holds the stacks?</h1>
           <p className="mt-2 max-w-xl text-base text-muted sm:mt-3 sm:text-lg">Pick the person first. The carpet can wait one screen.</p>
 
-          <div className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-2" role="radiogroup" aria-label="Keeper">
+          <div className="mt-5 grid grid-cols-4 gap-2 sm:grid-cols-8 sm:gap-2.5" role="radiogroup" aria-label="Keeper">
             {KEEPERS.map((hero, i) => {
               const on = keeper === hero.id;
               const locked = hud.lockedKeepers.includes(hero.id);
@@ -96,7 +96,7 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
                   role="radio"
                   aria-checked={on}
                   aria-disabled={locked}
-                  aria-label={locked ? `${hero.name}, locked: restore ${room?.name}` : `${hero.name}, ${hero.role}`}
+                  aria-label={locked ? `${hero.name} ${hero.title}, locked: restore ${room?.name}` : `${hero.name} ${hero.title}, ${hero.role}`}
                   className={`relative flex flex-col overflow-hidden rounded-lg border text-left transition duration-200 ${
                     on
                       ? "border-[#c6a15a] shadow-[0_0_20px_rgba(226,59,74,0.32),inset_0_0_22px_rgba(198,161,90,0.2)]"
@@ -112,17 +112,18 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
                     if (locked && room) openCatalogue({ room: room.id, reward: { kind: "keeper", id: hero.id } });
                   }}
                 >
-                  <span className="relative block aspect-[4/5] overflow-hidden">
+                  <span className="relative block aspect-[3/4] overflow-hidden">
                     {/* Their own colours: the hair and the clothes are the difference. */}
                     <img src={keeperPortrait(hero, hud.keepers[hero.id].xp)} alt="" className={`h-full w-full object-cover object-[center_18%] ${locked ? "opacity-35 grayscale" : ""}`} />
                     {locked ? <Lock className="absolute top-1/2 left-1/2 size-5 -translate-x-1/2 -translate-y-1/2 text-gold" aria-hidden="true" /> : null}
                     <span className="absolute inset-x-0 bottom-0 h-1/3 bg-[linear-gradient(to_top,rgba(20,12,16,0.85),transparent)]" />
-                    <LevelBadge hud={hud} hero={hero.id} />
                     <kbd className="absolute top-1.5 left-1.5 hidden rounded-[4px] border border-b-2 border-line bg-ink/70 px-1 font-sans text-[0.625rem] leading-4 text-muted sm:block">
                       {i + 1}
                     </kbd>
                   </span>
                   <span className={`line-clamp-2 px-1 py-1.5 text-center font-display text-sm leading-tight font-semibold tracking-tight sm:text-xs lg:text-[0.8125rem] ${on ? "text-gold" : locked ? "text-muted" : ""}`}>{hero.name}</span>
+                  <span className="-mt-1.5 mb-1 hidden truncate px-1 text-center font-display text-[0.6875rem] text-muted italic sm:block">{hero.title}</span>
+                  <span className="flex justify-center"><LevelBadge hud={hud} hero={hero.id} /></span>
                   {room ? (
                     <span className="-mt-1 line-clamp-2 px-1 pb-1.5 text-center text-[0.625rem] leading-tight text-gold/90 underline decoration-gold/40 underline-offset-2">
                       Unlock: {room.name}
@@ -148,7 +149,7 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
             {chosen ? (
               <>
                 <div className="flex flex-wrap items-baseline gap-x-3">
-                  <p className="font-display text-2xl font-semibold">{chosen.name}</p>
+                  <p className="font-display text-2xl font-semibold">{chosen.name} <span className="font-normal text-muted italic">{chosen.title}</span></p>
                   <p className="text-xs tracking-[0.16em] text-gold uppercase">{chosen.role}</p>
                 </div>
                 <p className="mt-1 text-lg leading-snug">{chosen.line}</p>

@@ -13,12 +13,12 @@ import {
 } from "@/game/engine";
 import { tone } from "@/game/audio";
 
-/** "Lv 3" badge for a keeper portrait. */
+/** "Lv 3" badge under a keeper portrait (never over the picture). */
 export function LevelBadge({ hud, hero }: { hud: Hud; hero: HeroId }) {
   const level = levelFor(hud.keepers[hero].xp);
   return (
     <span
-      className="absolute top-1.5 right-1.5 rounded-md md:top-4 md:right-4 border border-[#c6a15a]/80 bg-ink/85 px-1.5 py-0.5 text-[0.6875rem] font-semibold text-gold"
+      className="mx-auto -mt-1 mb-1.5 inline-block rounded-md border border-[#c6a15a]/60 bg-ink/85 px-1.5 text-[0.625rem] leading-4 font-semibold text-gold"
       aria-hidden="true"
     >
       Lv {level}
