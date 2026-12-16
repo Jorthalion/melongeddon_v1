@@ -6,6 +6,7 @@ import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from 
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawWorld } from "@/game/draw";
+import { roomFrame } from "@/game/drawRoom";
 import { isMusicOn, isMuted, playSfx, setMusicDucked, setMusicPhase, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
 import { useHotkeys } from "@/components/hotkeys";
 import { TipFit, Tips } from "@/components/TutorialHint";
@@ -33,6 +34,16 @@ import { MenuButton, MenuCard } from "@/components/ui";
 function fitBoard(w: number, h: number, bw: number, bh: number) {
   const scale = Math.max(0.0001, Math.min(w / bw, h / bh));
   return { scale, x: (w - bw * scale) / 2, y: (h - bh * scale) / 2 };
+}
+
+/**
+ * What the canvas shows: the board plus a room's walls round it (drawRoom.ts; none for most boards). Fitting,
+ * zoom and panning work in this area's coordinates, whose origin is the frame's top-left corner, so the board
+ * itself sits at (f.l, f.t); world coordinates are unchanged.
+ */
+function viewArea(world: { w: number; h: number; hud: { map: string } }) {
+  const f = roomFrame(world as never);
+  return { f, w: world.w + f.l + f.r, h: world.h + f.t + f.b };
 }
 
 /** Touch screens can zoom the board (pinch, or the zoom button): this far in at most. */
@@ -183,11 +194,13 @@ export function MelonGame() {
       ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.fillStyle = "#140e12";
       ctx.fillRect(0, 0, canvas.width, canvas.height);
-      const view = boardView(rect.width, rect.height, api.world.w, api.world.h, viewRef.current);
+      const area = viewArea(api.world);
+      const view = boardView(rect.width, rect.height, area.w, area.h, viewRef.current);
       ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, view.x * dpr, view.y * dpr);
+      ctx.translate(area.f.l, area.f.t);
       ctx.save();
       ctx.beginPath();
-      ctx.rect(0, 0, api.world.w, api.world.h);
+      ctx.rect(-area.f.l, -area.f.t, area.w, area.h);
       ctx.clip();
       drawWorld(ctx, api.world);
       ctx.restore();
@@ -205,10 +218,11 @@ export function MelonGame() {
     const canvas = canvasRef.current;
     if (!canvas) return { x: 0, y: 0 };
     const rect = canvas.getBoundingClientRect();
-    const view = boardView(rect.width, rect.height, api.world.w, api.world.h, viewRef.current);
+    const area = viewArea(api.world);
+    const view = boardView(rect.width, rect.height, area.w, area.h, viewRef.current);
     return {
-      x: (clientX - rect.left - view.x) / view.scale,
-      y: (clientY - rect.top - view.y) / view.scale,
+      x: (clientX - rect.left - view.x) / view.scale - area.f.l,
+      y: (clientY - rect.top - view.y) / view.scale - area.f.t,
     };
   };
 
@@ -249,12 +263,13 @@ export function MelonGame() {
       const [a, b] = pts;
       setZoom(g.pinch.zoom * (Math.hypot(a.x - b.x, a.y - b.y) / g.pinch.d));
       // Keep the world point that started under the fingers there.
-      const base = fitBoard(rect.width, rect.height, api.world.w, api.world.h);
+      const area = viewArea(api.world);
+      const base = fitBoard(rect.width, rect.height, area.w, area.h);
       const scale = base.scale * viewRef.current.zoom;
       const mx = (a.x + b.x) / 2 - rect.left;
       const my = (a.y + b.y) / 2 - rect.top;
-      viewRef.current.cx = g.pinch.wx + (rect.width / 2 - mx) / scale;
-      viewRef.current.cy = g.pinch.wy + (rect.height / 2 - my) / scale;
+      viewRef.current.cx = g.pinch.wx + area.f.l + (rect.width / 2 - mx) / scale;
+      viewRef.current.cy = g.pinch.wy + area.f.t + (rect.height / 2 - my) / scale;
       return;
     }
     if (g.tap && Math.hypot(e.clientX - g.sx, e.clientY - g.sy) > TAP_SLOP) {
@@ -262,7 +277,8 @@ export function MelonGame() {
       if (viewRef.current.zoom > 1.01) g.pan = { x: e.clientX, y: e.clientY };
     }
     if (g.pan) {
-      const scale = fitBoard(rect.width, rect.height, api.world.w, api.world.h).scale * viewRef.current.zoom;
+      const area = viewArea(api.world);
+      const scale = fitBoard(rect.width, rect.height, area.w, area.h).scale * viewRef.current.zoom;
       viewRef.current.cx -= (e.clientX - g.pan.x) / scale;
       viewRef.current.cy -= (e.clientY - g.pan.y) / scale;
       g.pan = { x: e.clientX, y: e.clientY };
@@ -460,7 +476,8 @@ export function MelonGame() {
   }, [phase]);
   const coarse = coarsePointer();
   /** How much bigger the tiles get when the board fills its box (the zoom button's step). */
-  const fillGain = canvasBox.width > 0 && canvasBox.height > 0 ? fillZoom(canvasBox.width, canvasBox.height, api.world.w, api.world.h) : 1;
+  const area = viewArea(api.world);
+  const fillGain = canvasBox.width > 0 && canvasBox.height > 0 ? fillZoom(canvasBox.width, canvasBox.height, area.w, area.h) : 1;
   const showPlace = phase === "prep" || phase === "combat";
   /** The keeper is also set on Setup now, so "in a run" is decided by phase. */
   const inRun = hud.hero != null && phase !== "coldopen" && phase !== "select";
@@ -479,7 +496,7 @@ export function MelonGame() {
     }
   }, [catalogueAt, api]);
   // Wide screens: the build bar becomes a left column and the back room docks on the right.
-  const layout = layoutFor(box.w, box.h, api.world.w, api.world.h, box.rem, coarse);
+  const layout = layoutFor(box.w, box.h, area.w, area.h, box.rem, coarse);
   const wide = layout.mode === "wide" && showPlace;
   /** Short landscape screens (a phone on its side): the build column on the left, the back room stays a tab on the board. */
   const side = layout.mode === "side" && showPlace;
@@ -510,8 +527,8 @@ export function MelonGame() {
               gesture();
               if (zoomed) setZoom(1);
               else {
-                viewRef.current.cx = api.world.w / 2;
-                viewRef.current.cy = api.world.h / 2;
+                viewRef.current.cx = area.w / 2;
+                viewRef.current.cy = area.h / 2;
                 setZoom(Math.max(ZOOM_STEP, fillGain));
               }
             }}
