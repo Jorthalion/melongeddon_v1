@@ -23,6 +23,16 @@ Slots not in `DELIVERED` are never requested.
 - Transparent background unless marked *opaque*.
 - One tile is 48 px on the board. Paint at 4× or more, since phones draw the board at up to 3× scale.
 - Keep props darker and lower in contrast than the towers. Towers and fruit must stay the brightest things on the board.
+- **Light:** keep the light in each painting soft and even, from the upper left. The game adds the lantern pools, the moonlight and the vignette itself, so don't bake in strong pools of light, glows or dramatic shadows. The style line's "warm candlelight" means warm colour, not a light source. Exceptions are things that are lights themselves: the candles, the desk lamp and the windows.
+
+**Order:** make the art in five batches, and check each batch in the game before starting the next. That way a wrong angle, scale or style is caught before it spreads.
+1. **Architecture:** `pump` and `pump-flywheel` first, since they set the standard for the rest. Then `wall-back`, `wall-side`, `window`, `alcove`, `pillar`, `entry-arch`, `ledge-front`.
+2. **Surfaces:** `floor-1..4`, `runner`, `puddle-1..4`.
+3. **Furniture:** `bookcase-soaked`, `bookcase-collapsed`, `desk-returns`, `chair-broken`.
+4. **Small props:** `bucket`, `crate`, `candles`, `books-soaked-1..3`.
+5. **Decals:** `book-floating-1..3`, `pages`, `grate`.
+
+33 files in all.
 
 | Slot | Size (px) | Transparent | View | Board size |
 |---|---|---|---|---|
@@ -37,6 +47,7 @@ Slots not in `DELIVERED` are never requested.
 | entry-arch | 192 × 512 | yes | straight down | 24 × 72 px |
 | ledge-front | 1024 × 64 | opaque, tiles left–right | front-on | full width × 14 px |
 | pump | 1536 × 1024 | yes | 3/4 | 3 × 2 tiles |
+| pump-flywheel | 512 × 512 | yes | face-on | 38 px across |
 | bookcase-soaked | 512 × 640 | yes | 3/4 | 1 tile (stands taller) |
 | bookcase-collapsed | 1024 × 512 | yes | 3/4 | 2 × 1 tiles |
 | desk-returns | 640 × 576 | yes | 3/4 | 1 tile |
@@ -111,9 +122,14 @@ The game draws the gold edge line itself, and dyes the runner for the Bindery ca
 ## The centrepiece
 
 ### pump: the failing drainage pump (3 × 2 tiles, stands against the back wall)
-> An antique Victorian brass drainage pump standing against a library wall, in 3/4 view from above, three tiles wide. A riveted brass boiler drum in the middle with a pressure gauge, a large cast-iron flywheel on the left, copper pipes rising into the wall, a burst pipe joint on the right spraying water. Verdigris patches, water pooling on its iron base plate, a faint wisp of steam. It is clearly struggling: dented, patched with rags and twine. Warm brass highlights from a nearby lantern, cold rim light. Transparent background.
+> An antique Victorian brass drainage pump standing against a library wall, in 3/4 view from above, three tiles wide. A riveted brass boiler drum in the middle with a pressure gauge, on the left a bare iron axle mount with no wheel on it, copper pipes rising into the wall, a burst pipe joint on the right spraying water. Verdigris patches, water pooling on its iron base plate, a faint wisp of steam. It is clearly struggling: dented, patched with rags and twine. Soft even light, brass catching it warmly. Transparent background.
 
-Paint the flywheel whole, spokes and all. Once the painting is in, the code stops drawing its own turning spokes. It keeps adding the spray at the burst joint (right third, upper half) and the steam above the boiler. Keep those places as in the prompt.
+**Leave the flywheel out:** it is a separate painting (`pump-flywheel`), so the game can turn it. Put the axle hub about 16% of the image width from the left edge and about 66% of the height from the top. Leave clear space round the hub, about a quarter of the image width across, for the wheel.
+
+The game also adds the spray at the burst joint (right third, upper half) and the steam above the boiler. Keep those parts where the prompt puts them.
+
+### pump-flywheel: the pump's flywheel (turns in the game)
+> A single heavy cast-iron flywheel with six curved spokes and a brass hub, seen straight-on and perfectly circular. Rust and verdigris, a little water dripping from the rim. The centre of the hub is exactly the centre of the image. Even lighting with no cast shadow, so it still looks right when turned. Transparent background.
 
 ---
 

@@ -870,6 +870,7 @@ function pump(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   contactShadow(ctx, cx, 0.92 * C, 78, 12, 0.6);
   if (img) {
     fitImage(ctx, img, cx, 0.1 * C, 3 * C, 2 * C);
+    flywheel(ctx, p);
     return;
   }
   // Base plate.
@@ -907,10 +908,27 @@ function pump(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   ctx.ellipse(cx + 12, by + 1.1 * C, 10, 6, 0, 0, Math.PI * 2);
   ctx.fill();
   if (ready(art.gaugeProp)) fitImage(ctx, art.gaugeProp, cx, by + 0.5 * C, 24, 30);
-  // The flywheel's rim (its spokes turn in the ambient layer, or stand still here with reduced motion).
-  const { x: wx, y: wy, r: wr } = PUMP.wheel;
+  // The flywheel's axle out to the boiler, then the wheel.
+  const { x: wx, y: wy } = PUMP.wheel;
   ctx.fillStyle = "#2a1a10";
   ctx.fillRect(wx + 2, wy - 3, bx - wx - 2, 6);
+  flywheel(ctx, p);
+  // The burst joint on the outlet side.
+  if (ready(art.pipeProp)) fitImage(ctx, art.pipeProp, PUMP.joint.x, PUMP.joint.y, C * 0.95, C * 0.95);
+}
+
+/**
+ * The flywheel, in the cached layer. A painted wheel (its own slot, so it can turn) is drawn here only when it
+ * stands still (reduced motion); otherwise the ambient layer draws it turning. The code wheel's rim is always
+ * here and its spokes turn in the ambient layer.
+ */
+function flywheel(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const wheel = slot(p.art, "pump-flywheel");
+  if (wheel) {
+    if (p.reduced) turnWheel(ctx, p.art, 0.4);
+    return;
+  }
+  const { x: wx, y: wy, r: wr } = PUMP.wheel;
   ctx.strokeStyle = "#2a1a10";
   ctx.lineWidth = 5;
   ctx.beginPath();
@@ -920,8 +938,14 @@ function pump(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   ctx.lineWidth = 2.5;
   ctx.stroke();
   if (p.reduced) wheelSpokes(ctx, 0.4);
-  // The burst joint on the outlet side.
-  if (ready(art.pipeProp)) fitImage(ctx, art.pipeProp, PUMP.joint.x, PUMP.joint.y, C * 0.95, C * 0.95);
+}
+
+/** The flywheel at an angle: the painted wheel turned whole, or the code wheel's spokes. */
+function turnWheel(ctx: CanvasRenderingContext2D, art: Art, ang: number) {
+  const wheel = slot(art, "pump-flywheel");
+  const { x, y, r } = PUMP.wheel;
+  if (wheel) fitImage(ctx, wheel, x, y, r * 2 + 4, r * 2 + 4, ang);
+  else wheelSpokes(ctx, ang);
 }
 
 function wheelSpokes(ctx: CanvasRenderingContext2D, ang: number) {
@@ -1028,7 +1052,7 @@ function ambient(ctx: CanvasRenderingContext2D, p: RoomPaint) {
     ripple(ctx, pd.c * C + (rand() - 0.5) * pd.w * 0.4, pd.r * C + (rand() - 0.5) * pd.h * 0.3, k, 11);
   });
   // The pump: its flywheel lurching round, a spurt from the burst joint, steam from the valve.
-  if (!slot(p.art, "pump")) wheelSpokes(ctx, t * 1.6 + Math.sin(t * 1.6) * 0.9);
+  turnWheel(ctx, p.art, t * 1.6 + Math.sin(t * 1.6) * 0.9);
   const spurt = Math.max(0, Math.sin(t * 2.3)) ** 3;
   if (spurt > 0.05) {
     ctx.strokeStyle = `rgba(190,220,240,${(0.55 * spurt).toFixed(3)})`;
