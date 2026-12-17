@@ -17,7 +17,7 @@ const C = CELL;
  * Painted files that exist in public/sprites/overflow/ (name without .webp). Add a name here when its file lands;
  * names not listed are never requested and draw their placeholder.
  */
-const DELIVERED: string[] = [];
+const DELIVERED: string[] = ["pump", "pump-flywheel", "wall-back", "wall-side", "window", "alcove", "pillar", "entry-arch", "ledge-front"];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */
 const slot = (art: Art, name: string) => (ready(art[`ovf:${name}`]) ? art[`ovf:${name}`] : undefined);
@@ -715,8 +715,8 @@ function backWall(ctx: CanvasRenderingContext2D, art: Art, x0: number, y0: numbe
     if (alcove) fitImage(ctx, alcove, x, y0 + h * 0.45, 70, h * 0.84);
     else codeAlcove(ctx, art, x, y0 + 4, 62, h * 0.78, i);
   });
-  // Pilasters flanking the pump.
-  for (const x of [PUMP.x0 - 7, PUMP.x1 - 7]) codePillar(ctx, x, y0, 14, h);
+  // Pilasters flanking the pump (a painted wall has its own).
+  if (!panel) for (const x of [PUMP.x0 - 7, PUMP.x1 - 7]) codePillar(ctx, x, y0, 14, h);
   // Lanterns on the wall.
   for (const x of LANTERNS) {
     if (ready(art.doorLamp)) fitImage(ctx, art.doorLamp, x, y0 + h * 0.42, 22, 32);
