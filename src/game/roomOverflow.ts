@@ -17,7 +17,7 @@ const C = CELL;
  * Painted files that exist in public/sprites/overflow/ (name without .webp). Add a name here when its file lands;
  * names not listed are never requested and draw their placeholder.
  */
-const DELIVERED: string[] = ["pump", "pump-flywheel", "wall-back", "wall-side", "window", "alcove", "pillar", "entry-arch", "ledge-front"];
+const DELIVERED: string[] = ["floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "alcove", "pillar", "entry-arch", "ledge-front"];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */
 const slot = (art: Art, name: string) => (ready(art[`ovf:${name}`]) ? art[`ovf:${name}`] : undefined);
