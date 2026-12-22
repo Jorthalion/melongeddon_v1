@@ -23,9 +23,10 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
+import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, onPhoneBoard, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import "./roomStacks.ts";
+import "./roomMeridian.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -430,10 +431,30 @@ function roundRect(
 
 /**
  * A room scene's walls carried on into the canvas space above and below the board (portrait phones), in world
- * coordinates; `spare` is how far that space reaches past the frame. Nothing for boards without one.
+ * coordinates; `spare` is how far that space reaches past the frame. Boards without one get nothing, or with `plain` a plain library wall and floor (phones).
  */
-export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }) {
-  drawRoomExtension(ctx, world, getSprites(), spare);
+export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }, plain = false) {
+  drawRoomExtension(ctx, world, getSprites(), spare, plain);
+}
+
+const tilePatterns = new WeakMap<HTMLImageElement, CanvasPattern>();
+/**
+ * A loaded painting as a repeating fill, made once from a canvas copy of it. Chrome sends a pattern made straight from
+ * an image down a slow path on every fill: on a phone's full-screen canvas that halved the old rooms' frame rate.
+ * Phones only: the copy is sampled a shade differently, and desktops keep their floors to the pixel.
+ */
+function tilePattern(ctx: CanvasRenderingContext2D, img: HTMLImageElement): CanvasPattern | null {
+  if (!onPhoneBoard()) return ctx.createPattern(img, "repeat");
+  let pattern = tilePatterns.get(img) ?? null;
+  if (!pattern) {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    pattern = ctx.createPattern(c, "repeat");
+    if (pattern) tilePatterns.set(img, pattern);
+  }
+  return pattern;
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
@@ -504,7 +525,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.fillStyle = "rgba(16,12,14,0.3)";
     ctx.fillRect(0, 0, world.w, world.h);
   } else if (ready(floor)) {
-    const pattern = ctx.createPattern(floor, "repeat");
+    const pattern = tilePattern(ctx, floor);
     if (pattern) {
       ctx.fillStyle = pattern;
       ctx.fillRect(0, 0, world.w, world.h);
@@ -1806,7 +1827,7 @@ function drawBand(ctx: CanvasRenderingContext2D, world: World, art: Partial<Reco
   ctx.lineJoin = "round";
   path();
   const fabric = ready(art.carpetPath) ? art.carpetPath : ready(art.carpet) ? art.carpet : null;
-  const pattern = fabric ? ctx.createPattern(fabric, "repeat") : null;
+  const pattern = fabric ? tilePattern(ctx, fabric) : null;
   ctx.strokeStyle = "rgba(230,195,106,0.9)";
   ctx.lineWidth = CELL;
   ctx.stroke();
@@ -1855,7 +1876,7 @@ function drawCarpet(
   if (BOARDS[world.hud.map].carpet === "path") drawBand(ctx, world, art);
   else {
   if (ready(art.carpet)) {
-    const pattern = ctx.createPattern(art.carpet, "repeat");
+    const pattern = tilePattern(ctx, art.carpet);
     if (pattern) {
       ctx.fillStyle = pattern;
       for (const key of cells) {
@@ -1966,13 +1987,16 @@ function drawCarpetEnds(
     drawExits(ctx, world);
     return;
   }
-  const doorLight = ctx.createRadialGradient(end.x, end.y, 6, end.x, end.y, 78);
-  doorLight.addColorStop(0, "rgba(230,195,106,0.22)");
-  doorLight.addColorStop(1, "rgba(230,195,106,0)");
-  ctx.fillStyle = doorLight;
-  ctx.beginPath();
-  ctx.arc(end.x, end.y, 78, 0, Math.PI * 2);
-  ctx.fill();
+  const scene = roomScene(world);
+  if (!scene?.ownExit) {
+    const doorLight = ctx.createRadialGradient(end.x, end.y, 6, end.x, end.y, 78);
+    doorLight.addColorStop(0, "rgba(230,195,106,0.22)");
+    doorLight.addColorStop(1, "rgba(230,195,106,0)");
+    ctx.fillStyle = doorLight;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 78, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const breath = 0.18 + Math.sin(world.anim * 2.2) * 0.08;
   ctx.fillStyle = `rgba(160,36,48,${breath})`;
   for (const m of mouths(world)) {
@@ -1983,7 +2007,9 @@ function drawCarpetEnds(
   // The room's own exit if it has one (Archive vault, Rare Books door, Annex hatch), else the stacks.
   const ownDoor = ROOM_ART[lookOf(world)]?.door;
   const roomDoor = ownDoor ? art[ownDoor] : undefined;
-  if (ready(roomDoor)) {
+  if (scene?.ownExit) {
+    // Already there, in the room's own layers.
+  } else if (ready(roomDoor)) {
     // Wider than the Stacks' door: keep it on the board when the carpet ends at an edge.
     const h = 70;
     const half = (h * roomDoor.naturalWidth) / roomDoor.naturalHeight / 2;
@@ -2003,7 +2029,8 @@ function drawCarpetEnds(
   if (world.hud.map === "overflow" && world.points.length >= 2) drawChute(ctx, world, end, getSprites().chuteProp);
   drawDoors(ctx, world);
   drawCompact(ctx, world);
-  drawMeridian(ctx, world);
+  // The closed wings and the way in, for a Meridian Nexus drawn without its room scene.
+  if (!scene) drawMeridian(ctx, world);
 }
 
 /**

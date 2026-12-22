@@ -4,7 +4,9 @@ import { HOTKEY_HELP } from "@/components/hotkeys";
 import { load, save } from "@/lib/storage";
 
 /** Where the tips are docked: "full" shows the whole text (the wide layout's side column); "line" one line with a "more" toggle. */
-export const TipFit = createContext<"full" | "line">("line");
+export const TipFit = createContext<"full" | "line" | "button">("line");
+/** "button" (a phone's rail): only the title shows; a tap asks for the tip in full, and closing it says so. */
+export const TipOpen = createContext<(open: boolean) => void>(() => {});
 
 /**
  * One tip box. Tips never sit on the board: they live in the tip dock (MelonGame), under the Coming up
@@ -27,7 +29,14 @@ export function TipCard({
 }) {
   const fit = useContext(TipFit);
   const [more, setMore] = useState(false);
+  const setOpen = useContext(TipOpen);
   const line = fit === "line" && !more;
+  if (fit === "button")
+    return (
+      <button type="button" data-tip className="w-full shrink-0 rounded-lg border bg-ink px-1.5 text-left font-display text-xs leading-tight font-semibold" style={{ borderColor: `${border}b3`, color }} onClick={() => setOpen(true)}>
+        <span className="line-clamp-3">{title}</span>
+      </button>
+    );
   return (
     <div
       role="status"
@@ -46,7 +55,7 @@ export function TipCard({
           {more ? "less" : "more"}
         </button>
       ) : null}
-      <button type="button" className="shrink-0 rounded px-1.5 py-0.5 text-sm text-muted underline" onClick={onAction}>
+      <button type="button" className="shrink-0 rounded px-1.5 py-0.5 text-sm text-muted underline" onClick={() => (setOpen(false), onAction())}>
         {action}
       </button>
     </div>

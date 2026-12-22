@@ -11,7 +11,8 @@ import type { GameApi } from "@/components/ui";
 
 /** Settings: the Coming up bar is on unless switched off. */
 export const WAVEBAR_KEY = "melongeddon-wavebar";
-const EVENT = "melongeddon:wavebar";
+export const WAVEBAR_EVENT = "melongeddon:wavebar";
+const EVENT = WAVEBAR_EVENT;
 /** The phoneland variant in styles.css. */
 const PHONE_SIDEWAYS = "(pointer: coarse) and (orientation: landscape) and (max-height: 500px)";
 export const waveBarOn = () => load(WAVEBAR_KEY) !== "off";
@@ -31,7 +32,7 @@ const STAND_IN: Record<string, { fill: string; letter: string }> = {
 };
 
 /** The chip's picture: the enemy's own sprite, or a drawn stand-in if it hasn't been painted yet. */
-function ChipPicture({ src, kind }: { src: string; kind: string }) {
+export function ChipPicture({ src, kind }: { src: string; kind: string }) {
   const [failed, setFailed] = useState(!src);
   if (failed) {
     const s = STAND_IN[kind] ?? { fill: "#c4aa96", letter: "?" };
@@ -45,7 +46,7 @@ function ChipPicture({ src, kind }: { src: string; kind: string }) {
 }
 
 /** A group's modifier badges: the marks the board draws on fruit, as short labels. */
-function badges(g: WaveGroup | Chip): Array<{ text: string; title: string; tone: string }> {
+export function badges(g: WaveGroup | Chip): Array<{ text: string; title: string; tone: string }> {
   const out: Array<{ text: string; title: string; tone: string }> = [];
   if (g.guard === "rind") out.push({ text: "shell", title: "Shell: soaks the first 3 hits, then cracks", tone: "#f3e2c4" });
   if (g.guard === "husk") out.push({ text: "husk", title: "Husk: freeze, slows and the Bell don't work", tone: "#e6c36a" });
@@ -62,6 +63,16 @@ function badges(g: WaveGroup | Chip): Array<{ text: string; title: string; tone:
   if (g.native) out.push({ text: "room", title: `${NATIVE_INFO[g.native].name}: this room's own fruit`, tone: "#8fdc6a" });
   if (g.mini) out.push({ text: "mini", title: "Mini-boss: much less health than the finale's", tone: "#e6c36a" });
   return out;
+}
+
+/** "Your towers don't answer…": between waves only, not in the tutorial's first two waves. */
+export function unansweredIn(api: GameApi, preview: ReturnType<GameApi["comingUp"]>) {
+  const hud = api.world.hud;
+  const kinds = new Set(api.world.towers.map((t) => (t.kind === "copycat" && t.copy ? t.copy.kind : t.kind)));
+  const build: BuildInfo = { kinds, upgrades: hud.upgrades, dropsCovered: preview.drops.every((d) => api.dropCovered(d)) };
+  const needs = [...new Set(preview.groups.flatMap((g) => countersFor({ ...g, boss: g.boss, para: g.siege === "para" })))];
+  const quiet = hud.tutorial && preview.index < 2;
+  return hud.phase !== "combat" && !quiet && api.world.towers.length > 0 ? unanswered(needs, build) : [];
 }
 
 /**
@@ -141,12 +152,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
   const chips = chipsFor(preview.groups);
   if (!preview.groups.length && !between) return null;
 
-  // "Your towers don't answer…": between waves only, not in the tutorial's first two waves.
-  const kinds = new Set(api.world.towers.map((t) => (t.kind === "copycat" && t.copy ? t.copy.kind : t.kind)));
-  const build: BuildInfo = { kinds, upgrades: hud.upgrades, dropsCovered: preview.drops.every((d) => api.dropCovered(d)) };
-  const needs = [...new Set(preview.groups.flatMap((g) => countersFor({ ...g, boss: g.boss, para: g.siege === "para" })))];
-  const quiet = hud.tutorial && preview.index < 2;
-  const missing = between && !quiet && api.world.towers.length > 0 ? unanswered(needs, build) : [];
+  const missing = unansweredIn(api, preview);
 
   return (
     <div ref={box} data-board-controls className="relative z-20 shrink-0 border-b border-line/60 bg-ink/85 px-2 py-1 text-[0.8125rem]">

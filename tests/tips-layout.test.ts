@@ -33,7 +33,7 @@ test("the tip dock comes after the Coming up bar and before the board; phones do
 
 test("phones: the back room button leaves the board for the build bar", () => {
   const game = src("MelonGame.tsx");
-  assert.match(game, /!wide && \(!\(narrow \|\| side\) \|\| hud\.workshop != null\) \? <BackRoomTab/);
+  assert.match(game, /!wide && !phone && \(!\(narrow \|\| side\) \|\| hud\.workshop != null\) \? <BackRoomTab/);
   assert.match(game, /backRoom=\{narrow[^}]*<BackRoomTab[^>]*compact/);
   // A phone on its side too: the button heads the build column instead of covering the board's right edge.
   assert.match(game, /backRoom=\{side[^}]*<BackRoomTab[^>]*compact keyHint/);
@@ -44,16 +44,18 @@ test("Mynxi's lesson card sits above the board, never over it or the Coming up b
   assert.ok(!/absolute/.test(tutor), "Mynxi's card floats over the board again");
   const game = src("MelonGame.tsx");
   const bar = game.indexOf("<ComingUpBar");
-  const box = game.lastIndexOf("<MynxiTutor");
+  const box = game.indexOf("{tutorOn && !side && (!phone || showPlace) ? <MynxiTutor");
   const canvas = game.indexOf("<canvas");
   assert.ok(bar >= 0 && box > bar && canvas > box, "order: Coming up bar, Mynxi, board");
-  // Two places, never both: over the board column normally, at the head of the build column on short
-  // landscape screens (the side layout), where the board column has no height to spare.
-  assert.equal(game.split("<MynxiTutor").length, 3);
+  // Three places, never two at once: over the board column normally, at the head of the build column on short
+  // landscape screens (the side layout), where the board column has no height to spare, and on a phone's
+  // between-wave cards above the cards (they open over the whole build side there).
+  assert.equal(game.split("<MynxiTutor").length, 4);
+  assert.match(game, /\{tutorOn && !showPlace \? <MynxiTutor[^\n]*\n\s*<div className="relative min-h-0 flex-1">/);
+  assert.match(game, /const side = [^\n]*&& !phone;/);
   // Capped and scrollable there, so a long lesson never pushes its Next button off a short screen.
   // Keyed on the lesson, so each new lesson starts scrolled to the top.
   assert.match(game, /\{side && tutorOn \? <div key=\{hud\.guide \?\? "tips"\} className="max-h-\[55%\] shrink-0 overflow-y-auto pt-2"><MynxiTutor/);
-  assert.match(game, /\{tutorOn && !side \? <MynxiTutor/);
   assert.ok(game.indexOf("<MynxiTutor") < game.indexOf("<BuildFooter\n            api={api}\n            onGesture={gesture}\n            column\n"), "in the build column, above the build bar");
   // The between-wave card shares the board's box, so it starts below Mynxi too.
   assert.ok(game.indexOf("<CardOverlay") > canvas);
@@ -62,7 +64,8 @@ test("Mynxi's lesson card sits above the board, never over it or the Coming up b
 test("side layout (a phone on its side): the tips head the build column, not the board column", () => {
   const game = src("MelonGame.tsx");
   assert.match(game, /\{side \? <div className="max-h-\[40%\] shrink-0 overflow-y-auto px-3 pt-2">\{tipDock\("side", "line"\)\}<\/div> : null\}/);
-  assert.match(game, /\{showPlace && !column && !narrow \? tipDock\("top", "line"\) : null\}/);
+  // The top dock: not on narrow or side layouts, and on a phone only while a tip from the rail is open, on its side.
+  assert.ok(game.includes('{showPlace && !column && !narrow && (!phone || (phone === "landscape" && tipOpen)) ? tipDock("top", phone ? "full" : "line") : null}'));
   // The Back room tab never overhangs a short board.
   assert.match(src("Shop.tsx"), /absolute top-1\/2 right-0 z-10 flex max-h-\[calc\(100%-0\.5rem\)\]/);
 });

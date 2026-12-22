@@ -282,6 +282,57 @@ function CheckoutButton({ api, onGesture }: { api: GameApi; onGesture: () => voi
   );
 }
 
+/** One build card: what it costs, whether it can be built now, its label and tooltip, and what a tap does. Shared by every build bar. */
+export function cardState(api: GameApi, id: TowerKind, slot: number, gesture: () => void) {
+  const hud = api.world.hud;
+  const placed = api.world.towers.length;
+  const cost = Math.max(0, buildCost(hud.hero, placed, id, hud.builtKinds) - (hud.bookmark === "discount" ? 5 : 0));
+  const on = hud.build === id;
+  const built = groupOf(id).id === "keeper" && api.world.towers.some((t) => t.kind === id);
+  // The Anti-Geese Protocol went off this wave: it comes back when the wave is over.
+  const spent = id === "geese" && hud.geeseSpent;
+  // The Copycat goes down once a wave: sold this wave, it waits for the next.
+  const waits = id === "copycat" && hud.copycatPlaced && !built;
+  // Trick cannons open with the keeper's level (as it was when this night started).
+  const needs = TRICK_LEVEL[id] ?? 0;
+  // Keeper towers with an unlock goal (the Reserve Desk) stay locked until it's met.
+  const goal = hud.lockedTowers.includes(id) ? TOWER_GOALS[id]?.goal : undefined;
+  // Heavy cannons wait for wave 6, or 200 seeds in hand tonight.
+  const heavyWait = groupOf(id).id === "heavy" && !hud.heavyOpen;
+  // Vaelithra's ladder: her later towers open tonight as she fully upgrades towers.
+  const step = hud.hero === "vael" ? VAEL_LADDER.indexOf(id) : -1;
+  const vaelWait = step >= 0 && step >= hud.vaelOpen;
+  // Acquisitions: only the towers drafted into the lineup can be built.
+  const undrafted = hud.night === "draft" && !hud.drafted.includes(id);
+  const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait || undrafted;
+  // The numbers it will really have once built: fittings, perks, the room (api.previewStats).
+  const read = api.previewStats(id);
+  const title =
+    undrafted
+      ? `${TOWERS[id].name}: not in your lineup. Draft it between waves. ${TOWERS[id].blurb}`
+      : goal
+      ? `${TOWERS[id].name}: locked. ${goal} ${TOWERS[id].blurb}`
+      : vaelWait
+      ? `${vaelLockLine(id, hud.fullyUpgraded)} ${TOWERS[id].blurb}`
+      : heavyWait
+      ? `${TOWERS[id].name}: opens at wave ${HEAVY_WAVE}, or once you have ${HEAVY_SEEDS} seeds in hand. ${TOWERS[id].blurb}`
+      : locked
+      ? `${TOWERS[id].name}: opens at keeper level ${needs}. ${TOWERS[id].blurb}`
+      : `${TOWERS[id].name} (${slot + 1}) · ${TYPE_INFO[TOWER_TYPE[id]].name}: ${TOWERS[id].blurb}\n${describeStats(id, read)}${whyText(read)}`;
+  const label = undrafted ? "Draft" : goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost;
+  const pick = () => {
+    gesture();
+    // Locked by a Grand Catalogue room: open the Catalogue there instead.
+    const room = goal ? roomFor("tower", id) : null;
+    if (room && !hud.rooms.includes(room.id)) {
+      openCatalogue({ room: room.id, reward: { kind: "tower", id } });
+      return;
+    }
+    api.chooseBuild(id);
+  };
+  return { cost, on, built, spent, waits, locked, read, title, label, pick, dim: hud.seeds < cost || built || spent || waits || locked };
+}
+
 /** Bottom bar while building or fighting: start button or wave progress, build tabs, build bar or inspector, log. */
 export function BuildFooter({
   api,
@@ -404,57 +455,15 @@ export function BuildFooter({
       ) : (
         <div className={column ? "flex shrink-0 flex-col gap-1.5" : `grid h-[5.5rem] ${tabKinds(groupOf(hud.build), hud.map).length > 5 || (groupOf(hud.build).id === "keeper" && tabKinds(groupOf(hud.build), hud.map).length >= 4) ? "grid-cols-6" : "grid-cols-5"} gap-2 max-[359px]:gap-1`}>
           {tabKinds(groupOf(hud.build), hud.map).map((id, slot) => {
-            const placed = api.world.towers.length;
-            const cost = Math.max(0, buildCost(hud.hero, placed, id, hud.builtKinds) - (hud.bookmark === "discount" ? 5 : 0));
-            const on = hud.build === id;
-            const built = groupOf(id).id === "keeper" && api.world.towers.some((t) => t.kind === id);
-            // The Anti-Geese Protocol went off this wave: it comes back when the wave is over.
-            const spent = id === "geese" && hud.geeseSpent;
-            // The Copycat goes down once a wave: sold this wave, it waits for the next.
-            const waits = id === "copycat" && hud.copycatPlaced && !built;
-            // Trick cannons open with the keeper's level (as it was when this night started).
-            const needs = TRICK_LEVEL[id] ?? 0;
-            // Keeper towers with an unlock goal (the Reserve Desk) stay locked until it's met.
-            const goal = hud.lockedTowers.includes(id) ? TOWER_GOALS[id]?.goal : undefined;
-            // Heavy cannons wait for wave 6, or 200 seeds in hand tonight.
-            const heavyWait = groupOf(id).id === "heavy" && !hud.heavyOpen;
-            // Vaelithra's ladder: her later towers open tonight as she fully upgrades towers.
-            const step = hud.hero === "vael" ? VAEL_LADDER.indexOf(id) : -1;
-            const vaelWait = step >= 0 && step >= hud.vaelOpen;
-            // Acquisitions: only the towers drafted into the lineup can be built.
-            const undrafted = hud.night === "draft" && !hud.drafted.includes(id);
-            const locked = needs > hud.runLevel || goal != null || heavyWait || vaelWait || undrafted;
-            // The numbers it will really have once built: fittings, perks, the room (api.previewStats).
-            const read = api.previewStats(id);
+            const { on, locked, dim, read, title, label, pick } = cardState(api, id, slot, gesture);
             return (
               <button
                 key={id}
                 type="button"
                 aria-pressed={on}
-                title={
-                  undrafted
-                    ? `${TOWERS[id].name}: not in your lineup. Draft it between waves. ${TOWERS[id].blurb}`
-                    : goal
-                    ? `${TOWERS[id].name}: locked. ${goal} ${TOWERS[id].blurb}`
-                    : vaelWait
-                    ? `${vaelLockLine(id, hud.fullyUpgraded)} ${TOWERS[id].blurb}`
-                    : heavyWait
-                    ? `${TOWERS[id].name}: opens at wave ${HEAVY_WAVE}, or once you have ${HEAVY_SEEDS} seeds in hand. ${TOWERS[id].blurb}`
-                    : locked
-                    ? `${TOWERS[id].name}: opens at keeper level ${needs}. ${TOWERS[id].blurb}`
-                    : `${TOWERS[id].name} (${slot + 1}) · ${TYPE_INFO[TOWER_TYPE[id]].name}: ${TOWERS[id].blurb}\n${describeStats(id, read)}${whyText(read)}`
-                }
-                className={`relative min-w-0 rounded-lg border ${column ? "flex items-center gap-2.5 px-2 py-1.5 text-left" : "h-full px-1 py-1.5 text-center max-[359px]:px-0.5"} ${on ? "border-[#c6a15a] bg-[#3a242c]" : "border-line/70 bg-panel"} ${hud.seeds < cost || built || spent || waits || locked ? "opacity-55" : ""}`}
-                onClick={() => {
-                  gesture();
-                  // Locked by a Grand Catalogue room: open the Catalogue there instead.
-                  const room = goal ? roomFor("tower", id) : null;
-                  if (room && !hud.rooms.includes(room.id)) {
-                    openCatalogue({ room: room.id, reward: { kind: "tower", id } });
-                    return;
-                  }
-                  api.chooseBuild(id);
-                }}
+                title={title}
+                className={`relative min-w-0 rounded-lg border ${column ? "flex items-center gap-2.5 px-2 py-1.5 text-left" : "h-full px-1 py-1.5 text-center max-[359px]:px-0.5"} ${on ? "border-[#c6a15a] bg-[#3a242c]" : "border-line/70 bg-panel"} ${dim ? "opacity-55" : ""}`}
+                onClick={pick}
               >
                 <span data-keycap className={`absolute text-[0.6875rem] text-muted ${column ? "top-0.5 right-1.5" : "top-1 left-1.5 hidden sm:block"}`}>{slot + 1}</span>
                 <span className={`relative block ${column ? "size-10 shrink-0" : ""}`}>
@@ -465,7 +474,7 @@ export function BuildFooter({
                 <span className={`block truncate leading-tight font-semibold ${column ? "text-sm" : "mt-0.5 text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}>{column ? TOWERS[id].name : SHORT_NAME[id]}</span>
                 <span className={`block truncate leading-tight text-parchment ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}><CardStat kind={id} read={read} /></span>
                 <span className={`block truncate leading-tight text-muted ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs"}`}>
-                  {undrafted ? "Draft" : goal ? "Locked" : vaelWait ? `${hud.fullyUpgraded}/${VAEL_VALUES.unlocks[step]} upgraded` : heavyWait ? `Wave ${HEAVY_WAVE}` : locked ? `Level ${needs}` : built ? "Built" : spent ? "Spent" : waits ? "Next wave" : cost === 0 ? "Free" : cost}
+                  {label}
                   <span className="hidden sm:inline"> · {TOWERS[id].role}</span>
                 </span>
                 </span>
@@ -499,7 +508,7 @@ export function BuildFooter({
 }
 
 /** Build-bar labels (the full names are too long for five across on a phone). */
-const SHORT_NAME: Record<TowerKind, string> = {
+export const SHORT_NAME: Record<TowerKind, string> = {
   melon: "Melon",
   mortar: "Mortar",
   still: "Still",
@@ -548,7 +557,7 @@ const SHORT_NAME: Record<TowerKind, string> = {
   pump: "Sump Pump",
 };
 /** The Flooded Basement's water level (0–3) as three little bars. */
-function WaterGauge({ level, plugged }: { level: number; plugged: boolean }) {
+export function WaterGauge({ level, plugged }: { level: number; plugged: boolean }) {
   return (
     <span className="flex shrink-0 items-center gap-1 text-xs text-muted" title={plugged ? "A Drain Gourd plugged the drain: the low floor stays flooded" : "The water: 1 floods the low floor, 3 the middle floor too"}>
       Water
@@ -584,7 +593,7 @@ function whyText(read: PreviewStats) {
 }
 
 /** The build card's one-line number: damage (and pace and reach, on wider screens), marked where upgrades moved it. */
-function CardStat({ kind, read }: { kind: TowerKind; read: PreviewStats }) {
+export function CardStat({ kind, read }: { kind: TowerKind; read: PreviewStats }) {
   if (kind === "geese") return <>Throws back {CANNON.geeseShove / CELL} tiles</>;
   if (kind === "gourdgate") return <>Holds {CANNON.gateHold}s</>;
   if (kind === "pamphlet") return <>Ratios a straight</>;
@@ -801,7 +810,7 @@ function AimMenu({ api, towerId, onGesture, compact = false }: { api: GameApi; t
 const Label = ({ children }: { children: string }) => <p className="text-[0.6875rem] leading-none tracking-[0.16em] text-gold/80 uppercase">{children}</p>;
 
 /** The selected tower's numbers: what it does (and its line), then its reach and tonight's tally. */
-function InspectorNumbers({
+export function InspectorNumbers({
   api,
   tower,
   read,
@@ -897,7 +906,7 @@ function DragonButtons({ api, towerId, onGesture }: { api: GameApi; towerId: num
 }
 
 /** Dr. Samodovol's Archaeological Dig: choose what a waiting find is. */
-function DigButtons({ api, onGesture, row = false, side = false, inPanel = false }: { api: GameApi; onGesture: () => void; row?: boolean; side?: boolean; inPanel?: boolean }) {
+export function DigButtons({ api, onGesture, row = false, side = false, inPanel = false }: { api: GameApi; onGesture: () => void; row?: boolean; side?: boolean; inPanel?: boolean }) {
   const hud = api.world.hud;
   if (hud.digFinds <= 0) return <span className="self-center text-[0.8125rem] text-muted">Digging…</span>;
   const finds = [
@@ -927,20 +936,23 @@ function DigButtons({ api, onGesture, row = false, side = false, inPanel = false
   );
 }
 
-function TowerInspector({
+/** What can be done with a placed tower (its own trigger, dragon, dig, upgrades, sell): a run of buttons for any inspector. */
+export function TowerButtons({
   api,
   onGesture,
-  phase,
+  tower,
   column = false,
+  finds = false,
+  sideFinds = false,
 }: {
   api: GameApi;
   onGesture: () => void;
-  phase: World["hud"]["phase"];
-  /** The wide layout's left column: stacked, as tall as it needs. */
+  tower: World["towers"][number];
   column?: boolean;
+  finds?: boolean;
+  sideFinds?: boolean;
 }) {
   const hud = api.world.hud;
-  const tower = api.world.towers.find((t) => t.id === hud.selected);
   // Sell has no undo, so a tap arms it and a second tap sells. It disarms after a few seconds.
   const [sellArmed, setSellArmed] = useState<unknown>(null);
   useEffect(() => {
@@ -948,66 +960,12 @@ function TowerInspector({
     const t = window.setTimeout(() => setSellArmed(null), 3000);
     return () => window.clearTimeout(t);
   }, [sellArmed]);
-  if (!tower) return null;
   const armed = sellArmed === tower.id;
-  const read = api.statsOf(tower.id) ?? towerReadout(hud.hero, tower.kind, tower.mods, hud.upgrades);
   const canFit = fittingsFor(tower.kind).length > 0;
   // Every back-room upgrade for this kind is bought: say so, and the button only shows them.
   const maxed = canFit && fullyFitted(tower.kind, hud.fitted);
-  const aims = api.targetOf(tower.id) != null;
-  // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
-  // below (side by side with the icon they ran under the close button and off a 320 px screen).
-  const finds = !column && tower.kind === "dig" && hud.digFinds > 0;
-  // A phone on its side: no icon (the name needs the width), and with a find the buttons come straight after the name.
-  const sideDig = column && tower.kind === "dig";
-  const sideFinds = sideDig && hud.digFinds > 0;
   return (
-    <div
-      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? `flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3 ${sideFinds ? "phoneland:-order-1" : ""}` : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
-    >
-      <div className={column ? `flex items-center gap-3 ${sideFinds ? "phoneland:-order-2" : ""}` : "contents"}>
-      <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""} ${sideDig ? "phoneland:hidden" : ""}`} />
-      {/* Name and type, then the numbers: side by side on wider screens, one under the other on phones. */}
-      <div className={`min-w-0 flex-1 ${column ? "" : "sm:flex sm:items-center sm:gap-4"} ${finds ? "touch:max-sm:max-h-9 touch:max-sm:overflow-hidden" : ""}`}>
-        <div className={`min-w-0 ${column ? "" : "sm:w-48 sm:shrink-0"}`}>
-        <p className={`font-display text-lg leading-none font-semibold ${column ? "" : "truncate"} ${sideDig ? "phoneland:text-base phoneland:leading-none phoneland:[overflow-wrap:anywhere]" : ""}`}>
-          {tower.great ? `Great ${TOWERS[tower.kind].name}` : TOWERS[tower.kind].name}
-        </p>
-        {/* Phones: the aim menu takes the type line's place, so the panel keeps its height. */}
-        <p
-          className={`mt-1 text-[0.6875rem] tracking-[0.16em] text-gold uppercase ${column ? "" : "truncate"} ${!column && aims ? "hidden sm:block" : ""} ${sideFinds ? "phoneland:hidden" : ""}`}
-        >
-          {TYPE_INFO[TOWER_TYPE[tower.kind]].name} · {TOWERS[tower.kind].role}
-          {tower.kind === "bombard" && api.roostOf(tower.id) ? <span className="text-[#8fc0ff]"> · {ROOST_STAGES[api.roostOf(tower.id)!.stage]}</span> : null}
-          {tower.studyMarks ? <span className="text-parchment"> · Studied {tower.studyMarks}/{DOCTOR.maxMarks}</span> : null}
-        </p>
-        {!column && aims ? (
-          <div className="mt-1 w-full max-w-[7.5rem] sm:hidden">
-            <AimMenu api={api} towerId={tower.id} onGesture={onGesture} compact />
-          </div>
-        ) : null}
-        </div>
-        {column ? null : <InspectorNumbers api={api} tower={tower} read={read} column={false} />}
-        {!column && aims ? (
-          <div className="hidden w-44 shrink-0 sm:block">
-            <Label>Aims at</Label>
-            <div className="mt-1">
-              <AimMenu api={api} towerId={tower.id} onGesture={onGesture} />
-            </div>
-          </div>
-        ) : null}
-      </div>
-      </div>
-      {column ? <InspectorNumbers api={api} tower={tower} read={read} column /> : null}
-      {column && aims ? (
-        <div>
-          <Label>Aims at</Label>
-          <div className="mt-1">
-            <AimMenu api={api} towerId={tower.id} onGesture={onGesture} />
-          </div>
-        </div>
-      ) : null}
-      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"} ${finds ? "touch:max-sm:contents" : ""} ${sideFinds ? "phoneland:contents" : ""}`}>
+    <>
         {tower.kind === "geese" ? (
           <span className="flex gap-1" role="group" aria-label="Anti-Geese Protocol trigger">
             {(["auto", "manual"] as const).map((mode) => {
@@ -1104,6 +1062,81 @@ function TowerInspector({
         >
           {armed ? "Sure? Sell" : "Sell"} {refundFor(tower.kind, tower.paid) + (tower.bank ?? 0)}
         </button>
+    </>
+  );
+}
+
+function TowerInspector({
+  api,
+  onGesture,
+  phase,
+  column = false,
+}: {
+  api: GameApi;
+  onGesture: () => void;
+  phase: World["hud"]["phase"];
+  /** The wide layout's left column: stacked, as tall as it needs. */
+  column?: boolean;
+}) {
+  const hud = api.world.hud;
+  const tower = api.world.towers.find((t) => t.id === hud.selected);
+  if (!tower) return null;
+  const read = api.statsOf(tower.id) ?? towerReadout(hud.hero, tower.kind, tower.mods, hud.upgrades);
+  const aims = api.targetOf(tower.id) != null;
+  // A Dig with a find on a narrow touch screen: name and Sell on top, the three finds across the whole width
+  // below (side by side with the icon they ran under the close button and off a 320 px screen).
+  const finds = !column && tower.kind === "dig" && hud.digFinds > 0;
+  // A phone on its side: no icon (the name needs the width), and with a find the buttons come straight after the name.
+  const sideDig = column && tower.kind === "dig";
+  const sideFinds = sideDig && hud.digFinds > 0;
+  return (
+    <div
+      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? `flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3 ${sideFinds ? "phoneland:-order-1" : ""}` : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
+    >
+      <div className={column ? `flex items-center gap-3 ${sideFinds ? "phoneland:-order-2" : ""}` : "contents"}>
+      <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""} ${sideDig ? "phoneland:hidden" : ""}`} />
+      {/* Name and type, then the numbers: side by side on wider screens, one under the other on phones. */}
+      <div className={`min-w-0 flex-1 ${column ? "" : "sm:flex sm:items-center sm:gap-4"} ${finds ? "touch:max-sm:max-h-9 touch:max-sm:overflow-hidden" : ""}`}>
+        <div className={`min-w-0 ${column ? "" : "sm:w-48 sm:shrink-0"}`}>
+        <p className={`font-display text-lg leading-none font-semibold ${column ? "" : "truncate"} ${sideDig ? "phoneland:text-base phoneland:leading-none phoneland:[overflow-wrap:anywhere]" : ""}`}>
+          {tower.great ? `Great ${TOWERS[tower.kind].name}` : TOWERS[tower.kind].name}
+        </p>
+        {/* Phones: the aim menu takes the type line's place, so the panel keeps its height. */}
+        <p
+          className={`mt-1 text-[0.6875rem] tracking-[0.16em] text-gold uppercase ${column ? "" : "truncate"} ${!column && aims ? "hidden sm:block" : ""} ${sideFinds ? "phoneland:hidden" : ""}`}
+        >
+          {TYPE_INFO[TOWER_TYPE[tower.kind]].name} · {TOWERS[tower.kind].role}
+          {tower.kind === "bombard" && api.roostOf(tower.id) ? <span className="text-[#8fc0ff]"> · {ROOST_STAGES[api.roostOf(tower.id)!.stage]}</span> : null}
+          {tower.studyMarks ? <span className="text-parchment"> · Studied {tower.studyMarks}/{DOCTOR.maxMarks}</span> : null}
+        </p>
+        {!column && aims ? (
+          <div className="mt-1 w-full max-w-[7.5rem] sm:hidden">
+            <AimMenu api={api} towerId={tower.id} onGesture={onGesture} compact />
+          </div>
+        ) : null}
+        </div>
+        {column ? null : <InspectorNumbers api={api} tower={tower} read={read} column={false} />}
+        {!column && aims ? (
+          <div className="hidden w-44 shrink-0 sm:block">
+            <Label>Aims at</Label>
+            <div className="mt-1">
+              <AimMenu api={api} towerId={tower.id} onGesture={onGesture} />
+            </div>
+          </div>
+        ) : null}
+      </div>
+      </div>
+      {column ? <InspectorNumbers api={api} tower={tower} read={read} column /> : null}
+      {column && aims ? (
+        <div>
+          <Label>Aims at</Label>
+          <div className="mt-1">
+            <AimMenu api={api} towerId={tower.id} onGesture={onGesture} />
+          </div>
+        </div>
+      ) : null}
+      <div className={`flex shrink-0 gap-1.5 ${column ? "flex-wrap" : "flex-col"} ${finds ? "touch:max-sm:contents" : ""} ${sideFinds ? "phoneland:contents" : ""}`}>
+        <TowerButtons api={api} onGesture={onGesture} tower={tower} column={column} finds={finds} sideFinds={sideFinds} />
       </div>
       <button
         type="button"
@@ -1125,7 +1158,7 @@ function TowerInspector({
  * The Legal Elf's Objection!, next to Pause: ready (gold), spent or with nothing to hit (grey, the reason
  * as its title). O does the same.
  */
-function ObjectionButton({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
+export function ObjectionButton({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
   const hud = api.world.hud;
   const why = hud.phase === "combat" ? hud.objectionWhy : "Objections are for during a wave.";
   const ready = !why;
