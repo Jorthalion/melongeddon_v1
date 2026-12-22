@@ -22,7 +22,7 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomFloor, drawRoomLive, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
+import { drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
@@ -1312,6 +1312,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
       }
     }
   }
+
+  // A room's lamps falling on the towers near them (drawRoom.ts).
+  if (scene) drawRoomOnTowers(ctx, world, scene);
 
   // Orrery: a faint orbit and the two planets (a Copycat's copy too).
   for (const t of world.towers.map((o) => (o.kind === "copycat" && o.copy ? o.copy : o))) {

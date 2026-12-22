@@ -8,7 +8,7 @@
  * is listed in DELIVERED, and a code placeholder until then.
  */
 import { CARPET_DYE, CELL, type World } from "./engine";
-import { addArt, blob, fitImage, ready, registerScene, rng, roundRect, type Art, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
+import { addArt, blob, fitImage, ready, registerScene, rng, roundRect, texture, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
 import { bookStack, bookcase, brokenChair, bucket, contactShadow, crate, grate, loosePage, lyingBook, openBook, paintedProp, toppledCase } from "./roomProps.ts";
 
 const C = CELL;
@@ -17,7 +17,10 @@ const C = CELL;
  * Painted files that exist in public/sprites/overflow/ (name without .webp). Add a name here when its file lands;
  * names not listed are never requested and draw their placeholder.
  */
-const DELIVERED: string[] = ["floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "alcove", "pillar", "entry-arch", "ledge-front"];
+// Painted but held back (each keeps its code placeholder until it's redone; see ART_SLOTS.md in the notes):
+//   alcove: a gothic facade behind drawn bars and an arc, not a bookshelf, and too tall for the wall band;
+//   entry-arch: a flat grey placeholder with brackets, no doorway in it.
+const DELIVERED: string[] = ["floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "pillar", "ledge-front"];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */
 const slot = (art: Art, name: string) => (ready(art[`ovf:${name}`]) ? art[`ovf:${name}`] : undefined);
@@ -36,6 +39,32 @@ const PUDDLES: Array<{ c: number; r: number; w: number; h: number; seed: number 
   { c: 15.0, r: 2.5, w: 60, h: 40, seed: 23 },
   { c: 2.4, r: 9.55, w: 130, h: 26, seed: 29 },
 ];
+/** Water that spreads in as the night goes on: each appears at its damage stage. */
+const LATER_PUDDLES: Array<(typeof PUDDLES)[number] & { stage: number }> = [
+  { c: 8.3, r: 4.3, w: 96, h: 40, seed: 31, stage: 1 },
+  { c: 6.0, r: 9.35, w: 104, h: 36, seed: 37, stage: 2 },
+  { c: 5.2, r: 1.25, w: 70, h: 34, seed: 41, stage: 2 },
+  { c: 14.6, r: 6.3, w: 84, h: 44, seed: 43, stage: 3 },
+  { c: 2.6, r: 6.9, w: 74, h: 34, seed: 47, stage: 3 },
+];
+/** The top damage stage. */
+const STAGES = 3;
+
+/**
+ * How far the flooding has got: 0 on the first wave, STAGES by the last. A light touch, all in the background:
+ * more and wider puddles, wetter carpet, a higher tide mark on the walls, one more leak.
+ */
+function damageStage(world: World) {
+  const n = Math.max(2, world.hud.waveCount || 2);
+  const w = Math.min(n, Math.max(1, world.hud.wave || 1));
+  return Math.min(STAGES, Math.floor(((w - 1) / (n - 1)) * (STAGES + 0.999)));
+}
+
+/** The puddles at this stage, each a little wider as the water rises. */
+function puddlesAt(stage: number) {
+  const grow = 1 + stage * 0.05;
+  return [...PUDDLES, ...LATER_PUDDLES.filter((q) => q.stage <= stage)].map((q) => ({ ...q, w: q.w * grow, h: q.h * grow }));
+}
 
 /** Back wall layout (x in px): windows, recessed shelves, lanterns; the pump stands at tiles 8 to 10. */
 const WINDOWS = [104, 628];
@@ -99,17 +128,36 @@ function floor(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   floorDecals(ctx, art);
 }
 
-/** Painted floor tiles (2 × 2 tiles each), picked and flipped by position so neighbours differ. */
+/**
+ * Painted floor tiles (2 × 2 tiles each). Every tile has four boards at the same heights, so besides picking a
+ * variant each block can be mirrored either way and rolled down by whole boards (a quarter of the tile) without
+ * breaking a seam: sixteen layouts from one painting, so even a single tile doesn't read as a grid. Each board
+ * then gets its own slight tone, as old boards do.
+ */
 function paintedFloor(ctx: CanvasRenderingContext2D, W: number, H: number, tiles: HTMLImageElement[]) {
   const rand = rng(77);
-  for (let y = 0; y < H; y += 2 * C)
-    for (let x = 0; x < W; x += 2 * C) {
+  const S = 2 * C;
+  const board = S / 4;
+  for (let y = 0; y < H; y += S)
+    for (let x = 0; x < W; x += S) {
       const img = tiles[Math.floor(rand() * tiles.length)];
+      const fx = rand() < 0.5 ? -1 : 1;
+      const fy = rand() < 0.5 ? -1 : 1;
+      const roll = Math.floor(rand() * 4) * board;
       ctx.save();
-      ctx.translate(x + C, y + C);
-      if (rand() < 0.5) ctx.scale(-1, 1);
-      ctx.drawImage(img, -C, -C, 2 * C, 2 * C);
+      ctx.beginPath();
+      ctx.rect(x, y, S, S);
+      ctx.clip();
+      ctx.translate(x + S / 2, y + S / 2);
+      ctx.scale(fx, fy);
+      ctx.drawImage(img, -S / 2, -S / 2 - roll, S, S);
+      if (roll) ctx.drawImage(img, -S / 2, S / 2 - roll, S, S);
       ctx.restore();
+      for (let i = 0; i < 4; i++) {
+        const v = rand();
+        ctx.fillStyle = v < 0.5 ? `rgba(0,0,0,${(v * 0.2).toFixed(3)})` : `rgba(255,214,170,${((v - 0.5) * 0.05).toFixed(3)})`;
+        ctx.fillRect(x, y + i * board, S, board);
+      }
     }
 }
 
@@ -209,35 +257,73 @@ function puddlePath(ctx: CanvasRenderingContext2D, pd: (typeof PUDDLES)[number],
   }
 }
 
+/**
+ * One code puddle, composed once on its own canvas so its lobes read as one sheet of water: the wet boards
+ * round it, the water (a dark mirror holding the cold of the room, deepest in the middle, the far wall's dark
+ * band across it) and the meniscus catching light along the far edge only.
+ */
+function puddleWater(pd: (typeof PUDDLES)[number], stage: number) {
+  const S = 2;
+  const W = pd.w * 2.2;
+  const H = pd.h * 2.4;
+  return texture(`ovf:puddle-${pd.seed}-${stage}`, Math.ceil(W * S), Math.ceil(H * S), (g) => {
+    const x = pd.c * C;
+    const y = pd.r * C;
+    g.scale(S, S);
+    g.translate(W / 2 - x, H / 2 - y);
+    const shape = (k: number) => {
+      puddlePath(g, pd, k);
+      g.fill();
+    };
+    // The water, opaque here; the room shows through when the whole canvas is laid down.
+    g.fillStyle = "#000";
+    shape(1);
+    g.globalCompositeOperation = "source-in";
+    const sky = g.createLinearGradient(0, y - pd.h / 2, 0, y + pd.h / 2);
+    sky.addColorStop(0, "#1c2538");
+    sky.addColorStop(0.55, "#0d1320");
+    sky.addColorStop(1, "#05080e");
+    g.fillStyle = sky;
+    g.fillRect(x - W, y - H, W * 2, H * 2);
+    g.globalCompositeOperation = "source-atop";
+    g.fillStyle = "rgba(2,4,9,0.45)";
+    shape(0.62);
+    g.fillStyle = "rgba(1,2,5,0.4)";
+    g.fillRect(x - W, y - pd.h * 0.12, W * 2, pd.h * 0.16);
+    // Behind it: the lit far rim, showing only where the water does not cover it, then the wet boards.
+    g.globalCompositeOperation = "destination-over";
+    g.save();
+    g.translate(0, -1.3);
+    g.fillStyle = "rgba(170,196,232,0.3)";
+    shape(1);
+    g.restore();
+    g.fillStyle = "rgba(4,7,12,0.16)";
+    shape(1.14);
+    g.fillStyle = "rgba(4,7,12,0.1)";
+    shape(1.3);
+  });
+}
+
 function puddles(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   const { world, art } = p;
   const lights = lightsFor(world);
   const moons = moonPatches();
   const decals = [1, 2, 3, 4].map((i) => slot(art, `puddle-${i}`)).filter((x): x is HTMLImageElement => Boolean(x));
-  PUDDLES.forEach((pd, i) => {
+  puddlesAt(p.stage).forEach((pd, i) => {
     const x = pd.c * C;
     const y = pd.r * C;
     if (decals.length) {
       // Painted water; the lamps' reflections are added over it below.
       fitImage(ctx, decals[i % decals.length], x, y, pd.w * 1.15, pd.h * 1.15, i % 2 ? Math.PI : 0);
     } else {
-      // Wet boards round the water, fading out; then the water, deeper in the middle.
-      for (const [k, a] of [
-        [1.3, 0.1],
-        [1.15, 0.12],
-      ] as const) {
-        ctx.fillStyle = `rgba(4,7,12,${a})`;
-        puddlePath(ctx, pd, k);
-        ctx.fill();
-      }
-      for (const [k, a] of [
-        [1, 0.36],
-        [0.85, 0.26],
-        [0.66, 0.22],
-      ] as const) {
-        ctx.fillStyle = `rgba(2,6,13,${a})`;
-        puddlePath(ctx, pd, k);
-        ctx.fill();
+      const water = puddleWater(pd, p.stage);
+      if (water) {
+        const W = pd.w * 2.2;
+        const H = pd.h * 2.4;
+        ctx.save();
+        ctx.globalAlpha = 0.88;
+        ctx.drawImage(water, x - W / 2, y - H / 2, W, H);
+        ctx.restore();
       }
     }
     ctx.save();
@@ -388,9 +474,9 @@ function runner(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean {
   ctx.fill();
   ctx.restore();
   // Each straight run, its weave running along it, cut on the diagonal where it meets the next.
-  const straight = slot(art, "runner");
-  const weave = straight ?? art.carpet;
-  const pattern = ready(weave) ? ctx.createPattern(weave, "repeat") : null;
+  // The painted runner if it's in; until then the embroidered one painted in code (never the plain shared weave).
+  const straight = slot(art, "runner") ?? embroideredRunner();
+  const pattern = straight ? ctx.createPattern(straight, "repeat") : null;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -403,9 +489,9 @@ function runner(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean {
     ctx.lineTo(R[i].x, R[i].y);
     ctx.closePath();
     ctx.clip();
-    if (pattern) {
-      // A painted runner is one tile wide; the shared weave keeps its own scale.
-      const k = straight ? C / straight.naturalHeight : 1;
+    if (pattern && straight) {
+      // One tile wide, its length along the run.
+      const k = C / (straight instanceof HTMLImageElement ? straight.naturalHeight : straight.height);
       pattern.setTransform(new DOMMatrix().translate(a.x, a.y).rotate((along * 180) / Math.PI).translate(0, -C / 2).scale(k));
       ctx.fillStyle = pattern;
     } else ctx.fillStyle = "#7a2a32";
@@ -451,9 +537,92 @@ function runner(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean {
   return true;
 }
 
+/**
+ * The runner's placeholder, painted once: an old crimson runner, its pile worn pale down the middle where feet
+ * go, a dull gold lozenge pattern in the field and embroidered borders (a stitched vine of slanted gold stitches
+ * and knots on a dark band) inside the gold edging. One tile across (y) by four along (x), tiling along x;
+ * drawn at 2× so the 3× cache stays sharp. The water marks go on top in the carpet layer.
+ */
+function embroideredRunner(): HTMLCanvasElement | null {
+  const L = 4 * C;
+  return texture("ovf:runner-code", L * 2, C * 2, (g) => {
+    g.scale(2, 2);
+    const rand = rng(2718);
+    g.fillStyle = "#6a1a24";
+    g.fillRect(0, 0, L, C);
+    // Pile: short strokes along the run, darker and lighter, drawn twice across the wrap so it tiles.
+    for (let i = 0; i < 1400; i++) {
+      const x = rand() * L;
+      const y = rand() * C;
+      const len = 1.5 + rand() * 3;
+      g.fillStyle = rand() < 0.6 ? `rgba(30,4,10,${(0.1 + rand() * 0.18).toFixed(3)})` : `rgba(190,80,90,${(0.05 + rand() * 0.1).toFixed(3)})`;
+      for (const dx of [0, -L]) g.fillRect(x + dx, y, len, 0.8);
+    }
+    // Worn down the middle: paler, flatter pile.
+    const wear = g.createLinearGradient(0, 0, 0, C);
+    wear.addColorStop(0.2, "rgba(220,150,140,0)");
+    wear.addColorStop(0.5, "rgba(220,150,140,0.1)");
+    wear.addColorStop(0.8, "rgba(220,150,140,0)");
+    g.fillStyle = wear;
+    g.fillRect(0, 0, L, C);
+    // The field: a dull gold lozenge every tile, with a small rosette in each.
+    g.strokeStyle = "rgba(196,146,78,0.34)";
+    g.lineWidth = 1;
+    for (let x = C / 2; x < L + C; x += C) {
+      g.beginPath();
+      g.moveTo(x - 13, C / 2);
+      g.lineTo(x, C / 2 - 9);
+      g.lineTo(x + 13, C / 2);
+      g.lineTo(x, C / 2 + 9);
+      g.closePath();
+      g.stroke();
+      g.fillStyle = "rgba(196,146,78,0.3)";
+      for (let k = 0; k < 4; k++) {
+        const a = (k * Math.PI) / 2;
+        g.beginPath();
+        g.arc(x + Math.cos(a) * 3, C / 2 + Math.sin(a) * 3, 1.3, 0, Math.PI * 2);
+        g.fill();
+      }
+      // Small diamonds between them.
+      g.fillStyle = "rgba(196,146,78,0.22)";
+      g.beginPath();
+      g.moveTo(x + C / 2 - 3, C / 2);
+      g.lineTo(x + C / 2, C / 2 - 3);
+      g.lineTo(x + C / 2 + 3, C / 2);
+      g.lineTo(x + C / 2, C / 2 + 3);
+      g.closePath();
+      g.fill();
+    }
+    // The embroidered borders: a dark band each side, a stitched vine along it.
+    for (const top of [6.5, C - 12.5]) {
+      g.fillStyle = "#33090f";
+      g.fillRect(0, top, L, 6);
+      g.fillStyle = "rgba(0,0,0,0.3)";
+      g.fillRect(0, top + 5.2, L, 0.8);
+      g.strokeStyle = "rgba(214,170,92,0.75)";
+      g.lineWidth = 0.7;
+      for (let x = 0; x < L; x += 3) {
+        // Slanted satin stitches riding a wave: the vine.
+        const yy = top + 3 + Math.sin((x / L) * Math.PI * 16) * 1.3;
+        g.beginPath();
+        g.moveTo(x, yy - 1);
+        g.lineTo(x + 1.6, yy + 1);
+        g.stroke();
+      }
+      g.fillStyle = "rgba(226,186,104,0.8)";
+      for (let x = C / 4; x < L; x += C / 2) {
+        // French knots for the buds.
+        g.beginPath();
+        g.arc(x, top + 3 + (Math.round(x / (C / 2)) % 2 ? -1.6 : 1.6), 0.9, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+  });
+}
+
 // --- 2. Carpet marks ---
 
-function carpet(ctx: CanvasRenderingContext2D, _p: RoomPaint, cells: Array<[number, number]>) {
+function carpet(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number, number]>) {
   const on = new Set(cells.map(([c, r]) => `${c},${r}`));
   // Damp all through: darker and duller than in the dry rooms (the gold edging is outside this clip).
   ctx.fillStyle = "rgba(16,12,26,0.28)";
@@ -485,15 +654,20 @@ function carpet(ctx: CanvasRenderingContext2D, _p: RoomPaint, cells: Array<[numb
     if (edge(-1, 0)) strip(x, y, x + band, y, x, y, band, C);
     if (edge(1, 0)) strip(x + C, y, x + C - band, y, x + C - band, y, band, C);
   }
-  // Water stains with pale tide marks, and a few worn patches; never on every tile.
+  // Water stains with pale tide marks, and a few worn patches; never on every tile. More and wider as the
+  // night's flooding builds up (the same stains grow, so the carpet never reshuffles between stages).
   const rand = rng(4242);
+  const wet = 0.5 + p.stage * 0.08;
   for (const [c, r] of cells) {
     const roll = rand();
     const x = c * C + C * (0.25 + rand() * 0.5);
     const y = r * C + C * (0.25 + rand() * 0.5);
-    if (roll < 0.5) {
-      const rr = 9 + rand() * 13;
-      const seed = Math.floor(rand() * 1000);
+    // The same draws for every cell whatever it gets, so a stage changes only what's drawn, not where.
+    const size = rand();
+    const size2 = rand();
+    const seed = Math.floor(rand() * 1000);
+    if (roll < wet) {
+      const rr = (9 + size * 13) * (1 + p.stage * 0.1);
       ctx.fillStyle = "rgba(10,18,30,0.34)";
       blob(ctx, x, y, rr, rr * 0.8, seed, 0.3);
       ctx.fill();
@@ -501,9 +675,9 @@ function carpet(ctx: CanvasRenderingContext2D, _p: RoomPaint, cells: Array<[numb
       ctx.lineWidth = 1;
       blob(ctx, x, y, rr, rr * 0.8, seed, 0.3);
       ctx.stroke();
-    } else if (roll < 0.64) {
+    } else if (roll < wet + 0.14) {
       ctx.fillStyle = "rgba(245,222,190,0.05)";
-      blob(ctx, x, y, 12 + rand() * 8, 8 + rand() * 5, Math.floor(rand() * 1000), 0.35);
+      blob(ctx, x, y, 12 + size * 8, 8 + size2 * 5, seed, 0.35);
       ctx.fill();
     }
   }
@@ -529,7 +703,7 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   shadow(W, 0, W - 24, 0, W - 24, 0, 24, H, 0.5);
   shadow(0, H, 0, H - 16, 0, H - 16, W, 16, 0.4);
 
-  backWall(ctx, art, -l, -t, W + l + r, t);
+  backWall(ctx, art, -l, -t, W + l + r, t, p.stage);
   // Side walls, seen from above: their stone tops and a brass edge on the room side.
   const wallTop = (x: number, w: number, from: number, to: number) => {
     const g = ctx.createLinearGradient(x, 0, x + w, 0);
@@ -567,16 +741,36 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   const arch = slot(art, "entry-arch");
   if (arch) fitImage(ctx, arch, -l / 2, (entryTop + entryBottom) / 2, l + 6, entryBottom - entryTop + 14);
   else {
-    const g = ctx.createLinearGradient(-l, 0, 6, 0);
-    g.addColorStop(0, "rgba(2,1,3,0.85)");
+    // A passage through the wall's thickness, dark going in, with a little cold light from the corridor beyond.
+    const g = ctx.createLinearGradient(-l, 0, 8, 0);
+    g.addColorStop(0, "rgba(2,1,3,0.92)");
+    g.addColorStop(0.7, "rgba(2,1,3,0.35)");
     g.addColorStop(1, "rgba(2,1,3,0)");
     ctx.fillStyle = g;
-    ctx.fillRect(-l, entryTop, l + 6, entryBottom - entryTop);
-    for (const y of [entryTop - 6, entryBottom]) {
-      ctx.fillStyle = "#3a302a";
-      ctx.fillRect(-l - 1, y, l + 5, 6);
-      ctx.fillStyle = "rgba(255,230,200,0.18)";
-      ctx.fillRect(-l - 1, y, l + 5, 1);
+    ctx.fillRect(-l, entryTop, l + 8, entryBottom - entryTop);
+    const beyond = ctx.createRadialGradient(-l, (entryTop + entryBottom) / 2, 0, -l, (entryTop + entryBottom) / 2, 30);
+    beyond.addColorStop(0, "rgba(120,150,200,0.16)");
+    beyond.addColorStop(1, "rgba(120,150,200,0)");
+    ctx.fillStyle = beyond;
+    ctx.fillRect(-l, entryTop, l, entryBottom - entryTop);
+    // Stone jambs, dressed blocks with a brass cap: each throws a short shadow into the opening.
+    for (const [y, into] of [
+      [entryTop - 8, 1],
+      [entryBottom, -1],
+    ] as const) {
+      ctx.fillStyle = "rgba(0,0,0,0.45)";
+      ctx.fillRect(-l, into > 0 ? y + 8 : y - 4, l + 4, 4);
+      const s = ctx.createLinearGradient(0, y, 0, y + 8);
+      s.addColorStop(0, "#5a4c42");
+      s.addColorStop(1, "#2a211c");
+      ctx.fillStyle = s;
+      ctx.fillRect(-l - 1, y, l + 6, 8);
+      ctx.fillStyle = "rgba(0,0,0,0.35)";
+      ctx.fillRect(-l + 6, y, 1, 8);
+      ctx.fillStyle = "rgba(198,161,90,0.7)";
+      ctx.fillRect(-l - 1, into > 0 ? y + 7 : y, l + 6, 1);
+      ctx.fillStyle = "rgba(255,232,200,0.2)";
+      ctx.fillRect(-l - 1, y, l + 6, 1);
     }
   }
   // The low front ledge.
@@ -626,8 +820,38 @@ function codePillar(ctx: CanvasRenderingContext2D, x: number, y: number, w: numb
   ctx.fillRect(x - 2, y + h - 7, w + 4, 1);
 }
 
+/**
+ * What makes the back wall stand in a room rather than lie on the board: the dark under the ceiling (which also
+ * quietens the painted wall's busy arches), damp creeping up from the floor to a pale tide line that rises with
+ * the night's flooding, and rust-and-water streaks down from each leak in the pipe.
+ */
+function wallDepth(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: number, h: number, stage: number) {
+  const ceil = ctx.createLinearGradient(0, y0, 0, y0 + h * 0.55);
+  ceil.addColorStop(0, "rgba(4,3,8,0.62)");
+  ceil.addColorStop(1, "rgba(4,3,8,0)");
+  ctx.fillStyle = ceil;
+  ctx.fillRect(x0, y0, w, h * 0.55);
+  const tide = 7 + stage * 3;
+  const damp = ctx.createLinearGradient(0, y0 + h - tide - 6, 0, y0 + h);
+  damp.addColorStop(0, "rgba(6,12,20,0)");
+  damp.addColorStop(0.35, "rgba(6,12,20,0.42)");
+  damp.addColorStop(1, "rgba(6,12,20,0.55)");
+  ctx.fillStyle = damp;
+  ctx.fillRect(x0, y0 + h - tide - 6, w, tide + 6);
+  ctx.fillStyle = "rgba(210,200,170,0.2)";
+  for (let x = x0; x < x0 + w; x += 6) ctx.fillRect(x, y0 + h - tide + Math.sin(x * 0.07) * 0.8, 6, 1);
+  for (const lk of LEAKS) {
+    if (lk.y0 > 0) continue;
+    const s = ctx.createLinearGradient(0, PIPE_Y, 0, y0 + h);
+    s.addColorStop(0, "rgba(70,40,20,0.5)");
+    s.addColorStop(1, "rgba(30,50,50,0.15)");
+    ctx.fillStyle = s;
+    ctx.fillRect(lk.x - 2.5, PIPE_Y, 5, y0 + h - PIPE_Y);
+  }
+}
+
 /** The back wall's face: stone above, panelling below, windows, recessed shelves, pilasters, lanterns, the pipe. */
-function backWall(ctx: CanvasRenderingContext2D, art: Art, x0: number, y0: number, w: number, h: number) {
+function backWall(ctx: CanvasRenderingContext2D, art: Art, x0: number, y0: number, w: number, h: number, stage = 0) {
   const panel = slot(art, "wall-back");
   if (panel) {
     const pat = ctx.createPattern(panel, "repeat");
@@ -669,12 +893,8 @@ function backWall(ctx: CanvasRenderingContext2D, art: Art, x0: number, y0: numbe
     ctx.fillStyle = "rgba(198,161,90,0.6)";
     ctx.fillRect(x0, y0 + h * 0.62, w, 1.4);
     ctx.fillRect(x0, y0, w, 1.2);
-    // Where the water stood: darker below a pale tide line.
-    ctx.fillStyle = "rgba(6,12,20,0.4)";
-    ctx.fillRect(x0, y0 + h - 7, w, 7);
-    ctx.fillStyle = "rgba(210,200,170,0.18)";
-    ctx.fillRect(x0, y0 + h - 7, w, 1);
   }
+  wallDepth(ctx, x0, y0, w, h, stage);
   // Windows with moonlight in them.
   const win = slot(art, "window");
   for (const x of WINDOWS) {
@@ -918,14 +1138,21 @@ function pump(ctx: CanvasRenderingContext2D, p: RoomPaint) {
 }
 
 /**
- * The flywheel, in the cached layer. A painted wheel (its own slot, so it can turn) is drawn here only when it
- * stands still (reduced motion); otherwise the ambient layer draws it turning. The code wheel's rim is always
- * here and its spokes turn in the ambient layer.
+ * The flywheel, in the cached layer. The delivered painting is seen at an angle (an ellipse), so spinning it
+ * whole made it wobble like a coin; it's drawn still here, clipped to its rim to drop the grey square it was
+ * painted on, and the ambient layer runs a glint round the rim instead (wheelGlint). A face-on repaint can go
+ * back to turning whole. The code wheel's rim is here and its spokes turn in the ambient layer.
  */
 function flywheel(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   const wheel = slot(p.art, "pump-flywheel");
   if (wheel) {
-    if (p.reduced) turnWheel(ctx, p.art, 0.4);
+    const { x, y, r } = PUMP.wheel;
+    ctx.save();
+    ctx.beginPath();
+    ctx.ellipse(x - 0.5, y, r * 0.98, r * 1.08, 0, 0, Math.PI * 2);
+    ctx.clip();
+    fitImage(ctx, wheel, x, y, r * 2 + 4, r * 2 + 4);
+    ctx.restore();
     return;
   }
   const { x: wx, y: wy, r: wr } = PUMP.wheel;
@@ -940,12 +1167,29 @@ function flywheel(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   if (p.reduced) wheelSpokes(ctx, 0.4);
 }
 
-/** The flywheel at an angle: the painted wheel turned whole, or the code wheel's spokes. */
+/** The flywheel turning: a glint running round the painted wheel's rim, or the code wheel's spokes. */
 function turnWheel(ctx: CanvasRenderingContext2D, art: Art, ang: number) {
-  const wheel = slot(art, "pump-flywheel");
-  const { x, y, r } = PUMP.wheel;
-  if (wheel) fitImage(ctx, wheel, x, y, r * 2 + 4, r * 2 + 4, ang);
+  if (slot(art, "pump-flywheel")) wheelGlint(ctx, ang);
   else wheelSpokes(ctx, ang);
+}
+
+/** Light catching the rim as it turns: two short bright arcs opposite each other, on the rim's ellipse. */
+function wheelGlint(ctx: CanvasRenderingContext2D, ang: number) {
+  const { x, y, r } = PUMP.wheel;
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  ctx.lineCap = "round";
+  for (const [off, a] of [
+    [0, 0.5],
+    [Math.PI, 0.28],
+  ] as const) {
+    ctx.strokeStyle = `rgba(255,214,150,${a})`;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.ellipse(x - 0.5, y, r * 0.84, r * 0.94, 0, ang + off, ang + off + 0.55);
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 function wheelSpokes(ctx: CanvasRenderingContext2D, ang: number) {
@@ -1025,7 +1269,7 @@ function ambient(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   ctx.lineWidth = 1;
   // Drips: a drop falls, then rings spread where it lands.
   const fall = 0.42;
-  for (const l of LEAKS) {
+  for (const l of p.stage >= 2 ? [...LEAKS, ...LATER_LEAKS] : LEAKS) {
     const s = (t + l.phase) % l.period;
     if (s < fall) {
       const k = s / fall;
@@ -1043,14 +1287,18 @@ function ambient(ctx: CanvasRenderingContext2D, p: RoomPaint) {
       }
     }
   }
-  // Now and then a ring on still water.
-  PUDDLES.forEach((pd, i) => {
+  // Now and then a ring on still water; and the lamps' and moon's reflections shivering on its surface.
+  const water = puddlesAt(p.stage);
+  const lights = lightsFor(p.world);
+  water.forEach((pd, i) => {
     const period = 3.6 + (i % 4) * 0.9;
     const k = ((t + i * 1.3) % period) / 1.6;
-    if (k >= 1) return;
-    const rand = rng(Math.floor((t + i * 1.3) / period) * 97 + i * 13);
-    ripple(ctx, pd.c * C + (rand() - 0.5) * pd.w * 0.4, pd.r * C + (rand() - 0.5) * pd.h * 0.3, k, 11);
+    if (k < 1) {
+      const rand = rng(Math.floor((t + i * 1.3) / period) * 97 + i * 13);
+      ripple(ctx, pd.c * C + (rand() - 0.5) * pd.w * 0.4, pd.r * C + (rand() - 0.5) * pd.h * 0.3, k, 11);
+    }
   });
+  if (!p.low) shimmer(ctx, t, water, lights);
   // The pump: its flywheel lurching round, a spurt from the burst joint, steam from the valve.
   turnWheel(ctx, p.art, t * 1.6 + Math.sin(t * 1.6) * 0.9);
   const spurt = Math.max(0, Math.sin(t * 2.3)) ** 3;
@@ -1074,37 +1322,80 @@ function ambient(ctx: CanvasRenderingContext2D, p: RoomPaint) {
     ctx.arc(PUMP.valve.x + Math.sin(t + i) * 5 + u * 8, PUMP.valve.y - u * 26, 4 + u * 8, 0, Math.PI * 2);
     ctx.fill();
   }
-  // Dust drifting in the lamplight and the moonlight.
-  ctx.globalCompositeOperation = "lighter";
-  const lights = lightsFor(p.world);
-  const moons = moonPatches();
-  for (let i = 0; i < 30; i++) {
-    const sp = 0.6 + ((i * 37) % 10) / 12;
-    const u = (((t * sp * 0.12 + i * 0.137) % 1) + 1) % 1;
-    let x: number;
-    let y: number;
-    let color: string;
-    if (i % 3 === 2) {
-      // In a moonbeam: anywhere along the shaft.
-      const m = moons[i % moons.length];
-      const along = ((i * 0.31) % 1) * 0.9 + 0.05;
-      x = m.wx + (m.x - m.wx) * along + Math.sin(t * 0.3 * sp + i) * 6;
-      y = -6 + (m.y + 6) * along - u * 18;
-      color = "200,215,255";
-    } else {
-      const l = lights[i % lights.length];
-      const ang = i * 2.39;
-      x = l.x + Math.cos(ang) * l.r * 0.42 + Math.sin(t * 0.4 * sp + i) * 8;
-      y = l.y + Math.sin(ang) * l.r * 0.25 + 18 - u * 54;
-      color = "255,222,170";
-    }
-    const a = Math.sin(u * Math.PI) * (0.32 + 0.22 * Math.sin(t * 3 + i));
-    if (a <= 0.02) continue;
-    ctx.fillStyle = `rgba(${color},${a.toFixed(3)})`;
-    ctx.fillRect(x, y, 1.4, 1.4);
-  }
   ctx.restore();
 }
+
+/** Reflections on the water moving with it: short bright dashes sliding and fading under each light near a puddle. */
+function shimmer(ctx: CanvasRenderingContext2D, t: number, water: ReturnType<typeof puddlesAt>, lights: RoomLight[]) {
+  ctx.save();
+  ctx.globalCompositeOperation = "lighter";
+  const moons = moonPatches();
+  water.forEach((pd, i) => {
+    const x = pd.c * C;
+    const y = pd.r * C;
+    const sources: Array<{ x: number; color: string; a: number }> = [];
+    for (const l of lights) {
+      const k = 1 - Math.hypot(l.x - x, l.y - y) / (l.r + pd.w / 2);
+      if (k > 0) sources.push({ x: Math.max(x - pd.w * 0.35, Math.min(x + pd.w * 0.35, l.x)), color: l.color, a: 0.32 * k });
+    }
+    for (const m of moons) if (Math.abs(m.x - x) < pd.w * 0.7 + 30 && Math.abs(m.y - y) < pd.h * 0.7 + 30) sources.push({ x: m.x, color: "180,200,240", a: 0.22 });
+    for (const s of sources)
+      for (let j = 0; j < 4; j++) {
+        const u = (t * 0.5 + j * 0.25 + i * 0.13) % 1;
+        const a = s.a * Math.sin(u * Math.PI);
+        const w = 4 + ((j * 5 + i) % 4) * 2;
+        ctx.fillStyle = `rgba(${s.color},${a.toFixed(3)})`;
+        ctx.fillRect(s.x - w / 2 + Math.sin(t * 1.7 + j * 2 + i) * 3, y - pd.h * 0.2 + j * pd.h * 0.12 + u * 2, w, 1);
+      }
+  });
+  ctx.restore();
+}
+
+/** Dust in the lamplight rising on the warm air, motes drifting down the moonbeams; steam off the pump. */
+let emitterSet: Emitter[] | null = null;
+function emitters(world: World): Emitter[] {
+  if (emitterSet) return emitterSet;
+  const lamps: Emitter[] = lightsFor(world).map((l) => ({
+    count: 7,
+    life: 7,
+    color: "255,222,170",
+    a: 0.5,
+    size: 1.4,
+    sway: 6,
+    spawn: (rand) => {
+      const ang = rand() * Math.PI * 2;
+      const d = Math.sqrt(rand()) * l.r * 0.42;
+      return { x: l.x + Math.cos(ang) * d, y: l.y + Math.sin(ang) * d * 0.6 + 20, vx: (rand() - 0.5) * 2, vy: -5 - rand() * 4 };
+    },
+  }));
+  const moon: Emitter[] = moonPatches().map((m) => ({
+    count: 9,
+    life: 9,
+    color: "200,215,255",
+    a: 0.42,
+    size: 1.3,
+    sway: 5,
+    spawn: (rand) => {
+      const along = 0.05 + rand() * 0.9;
+      return { x: m.wx + (m.x - m.wx) * along + (rand() - 0.5) * 16, y: -6 + (m.y + 6) * along, vx: 0.8, vy: 2 + rand() * 2 };
+    },
+  }));
+  const steam: Emitter = {
+    count: 6,
+    life: 2.6,
+    color: "225,225,232",
+    a: 0.16,
+    size: 5,
+    sway: 3,
+    blend: "source-over",
+    spawn: (rand) => ({ x: PUMP.valve.x + (rand() - 0.5) * 4, y: PUMP.valve.y, vx: 3 + rand() * 3, vy: -12 - rand() * 6 }),
+  };
+  emitterSet = [...lamps, ...moon, steam];
+  return emitterSet;
+}
+
+/** The night's flooding: once it's well on, water also comes through the ceiling over the middle of the room. */
+const LATER_LEAKS: typeof LEAKS = [{ x: 8.2 * C, y0: 3.2 * C, y1: 4.3 * C, period: 2.9, phase: 1.6 }];
 
 registerScene("overflow", {
   frame: FRAME,
@@ -1116,4 +1407,7 @@ registerScene("overflow", {
   shade,
   lights: lightsFor,
   ambient,
+  emitters,
+  damage: damageStage,
+  grounding: { shadow: 0.5, light: 0.5 },
 });
