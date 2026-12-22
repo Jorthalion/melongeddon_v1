@@ -15,6 +15,8 @@
  *   8. particles     the room's emitters: dust, steam, motes (each frame; off with reduced motion, fewer in low mode)
  *   -  gameplay      towers, fruit, shots and effects, untouched, on top of all of it
  *   9. on towers     the room's lamps falling on the towers near them, a faint warm wash (each frame)
+ *  10. beyond        the room carrying on past its walls into spare canvas space above and below the board
+ *                    (portrait phones), never over the board (cached; drawn by MelonGame before the board)
  *
  * The cached layers are painted once into two offscreen canvases (under and over the carpet) and only
  * repainted when the carpet, the blocked tiles, the loaded art, the damage stage or the quality change, so a
@@ -108,6 +110,12 @@ export interface RoomScene {
   damage?: (world: World) => number;
   /** Ground the towers: a soft shadow under each, cast away from the nearest light, and lamp light on them. */
   grounding?: { shadow: number; light: number };
+  /**
+   * The room past its walls, for a screen taller than the board (portrait phones): `ext.t` px above the frame's
+   * top edge and `ext.b` px below its bottom edge, in world px. Clipped to those bands, so it can never cover
+   * the board or the frame. Background only: keep it darker and quieter the further it is from the board.
+   */
+  extension?(ctx: CanvasRenderingContext2D, p: RoomPaint, ext: { t: number; b: number }): void;
 }
 
 const scenes: Partial<Record<MapId, RoomScene>> = {};
@@ -442,6 +450,70 @@ function particles(ctx: CanvasRenderingContext2D, p: RoomPaint, emitters: Emitte
     }
   });
   ctx.restore();
+}
+
+// --- Beyond the walls: the extension bands above and below. ---
+
+/** Bands grow in whole steps (so a resize doesn't repaint them every frame), up to this far. */
+const EXT_STEP = 48;
+const EXT_MAX = 720;
+interface ExtCache {
+  key: string;
+  t: number;
+  b: number;
+  scale: number;
+  top: HTMLCanvasElement | null;
+  bottom: HTMLCanvasElement | null;
+}
+const extCaches = new WeakMap<World, ExtCache>();
+
+/**
+ * The room carried on into the spare canvas above and below the board (`spare`, world px past the frame), for a
+ * scene with an extension. Each band is painted once into its own canvas (at most 2×: it's background) and only
+ * repainted when the room's cache would be or the band grows a step; a frame costs two image draws.
+ */
+export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, sprites: Art, spare: { t: number; b: number }) {
+  const scene = roomScene(world);
+  if (!scene?.extension || typeof document === "undefined") return;
+  const step = (v: number) => Math.min(EXT_MAX, Math.max(0, Math.ceil((v - 2) / EXT_STEP) * EXT_STEP));
+  const ext = { t: step(spare.t), b: step(spare.b) };
+  if (!ext.t && !ext.b) return;
+  const art = withKit(sprites);
+  let scale = Math.min(lowMode() ? 1 : 2, scaleOf(ctx));
+  const key = cacheKey(world, art);
+  const f = scene.frame ?? NO_FRAME;
+  const x0 = -f.l;
+  const w = world.w + f.l + f.r;
+  let cache = extCaches.get(world);
+  // The bands only ever grow, so pinching in and out (which shrinks the spare space) repaints nothing.
+  if (cache) {
+    ext.t = Math.max(ext.t, cache.t);
+    ext.b = Math.max(ext.b, cache.b);
+    if (cache.key === key) scale = Math.max(scale, cache.scale);
+  }
+  if (!cache || cache.key !== key || cache.t !== ext.t || cache.b !== ext.b || cache.scale !== scale) {
+    const p = paintFor(world, art);
+    const paint = (y0: number, h: number, old: HTMLCanvasElement | null | undefined) => {
+      if (h <= 0) return null;
+      const c = old ?? document.createElement("canvas");
+      c.width = Math.ceil(w * scale);
+      c.height = Math.ceil(h * scale);
+      const g = c.getContext("2d")!;
+      g.setTransform(scale, 0, 0, scale, -x0 * scale, -y0 * scale);
+      g.clearRect(x0, y0, w, h);
+      g.save();
+      g.beginPath();
+      g.rect(x0, y0, w, h);
+      g.clip();
+      scene.extension!(g, p, ext);
+      g.restore();
+      return c;
+    };
+    cache = { key, t: ext.t, b: ext.b, scale, top: paint(-f.t - ext.t, ext.t, cache?.top), bottom: paint(world.h + f.b, ext.b, cache?.bottom) };
+    extCaches.set(world, cache);
+  }
+  if (cache.top) ctx.drawImage(cache.top, x0, -f.t - ext.t, w, ext.t);
+  if (cache.bottom) ctx.drawImage(cache.bottom, x0, world.h + f.b, w, ext.b);
 }
 
 /** A pattern painted once in code (a carpet weave, a placeholder texture), kept by name. */

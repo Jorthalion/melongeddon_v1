@@ -1,4 +1,5 @@
 import { asset } from "../lib/asset.ts";
+import { coarsePointer, lastInput } from "../lib/inputMode.ts";
 import { BOARDS, EXIT_COLOR, CANNON, FLOOR, CARPET_DYE, CELL, SIEGE, gateStrip, VERGE_NOTE, bindLeg, carpetLegs, GLOBAL_RANGE, PASSIVE, carpetInReach, reachShape, roundedSpot, roostStageFor, boardLegs, carpetInReachAll, nearestSegment, VAEL_VALUES, type TowerKind, type World } from "./engine";
 import { DRAWN_KINDS, drawBoomerangShape, drawCannon, drawGlobeShape, drawPlaneShape, drawQuillShape, drawShot, drawFootShape, drawRoost, drawGreatPlinth } from "./drawCannons.ts";
 import {
@@ -22,8 +23,9 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
+import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
+import "./roomStacks.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -426,6 +428,14 @@ function roundRect(
   ctx.closePath();
 }
 
+/**
+ * A room scene's walls carried on into the canvas space above and below the board (portrait phones), in world
+ * coordinates; `spare` is how far that space reaches past the frame. Nothing for boards without one.
+ */
+export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }) {
+  drawRoomExtension(ctx, world, getSprites(), spare);
+}
+
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   watchWorld(world);
   const shake = world.shake;
@@ -516,8 +526,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
   }
   const look = ROOM_LOOK[lookOf(world)];
-  if (!scene && look?.floor && floor === art.floor) {
-    // A colour wash over the shared floor, so rooms without their own tile still feel like their own room.
+  if (!scene && look?.floor && ready(floor)) {
+    // The room's colour wash, over its own painted tile as well as the shared one.
     ctx.save();
     ctx.globalCompositeOperation = "color";
     ctx.globalAlpha = look.floor[1];
@@ -2086,12 +2096,13 @@ function drawCompact(ctx: CanvasRenderingContext2D, world: World) {
       ctx.fill();
     }
     ctx.restore();
-    // Which bay and its key; a jam says so.
+    // Which bay, and its key for anyone with a keyboard (a touch screen shows it once a key is used); a jam says so.
+    const key = !coarsePointer() || lastInput() === "key" ? ` ${i ? "]" : "["}` : "";
     ctx.save();
     ctx.font = "700 10px 'Outfit Variable', Outfit, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = jammed ? "#e2645a" : "#efe0bd";
-    ctx.fillText(jammed ? "JAMMED" : `Bay ${"AB"[i]} ${i ? "]" : "["}`, x, y + CELL * 0.62);
+    ctx.fillText(jammed ? "JAMMED" : `Bay ${"AB"[i]}${key}`, x, y + CELL * 0.62);
     ctx.restore();
   });
   if (hint && world.hud.phase === "prep") {
@@ -3072,6 +3083,7 @@ function drawReach(
  * How each room is lit and dyed, on top of the shared art: a colour wash over the floor ([colour, strength]),
  * the carpet's dye (its hue only, so the weave shows through), and where the room's light falls
  * (x and y as shares of the board, its reach as a share of the board's width, and its colour).
+ * The Reading Room, Sorting Room, Bell Tower and Rotunda have no wash: it dulls their painted floors.
  * The Stacks keep the original look; the Archive keeps its dark (that's its rule).
  */
 /** The room whose look a board uses: its own, or the room a test room is a version of. */
@@ -3089,21 +3101,21 @@ const ROOM_LOOK: Partial<
   // The Great Hall: cold stone and moonlight through high windows, a purple carpet of state.
   greathall: { floor: ["#5a6a8a", 0.4], carpet: "#6a2fa0", light: { x: 0.15, y: 0.0, r: 0.8, color: "170,196,255", a: 0.16 } },
   // The Reading Room: honey wood and green banker's lamps, a teal runner.
-  readingroom: { floor: ["#b08a3a", 0.3], carpet: "#1f7f86", light: { x: 0.5, y: 0.5, r: 0.6, color: "190,255,190", a: 0.1 } },
+  readingroom: { carpet: "#1f7f86", light: { x: 0.5, y: 0.5, r: 0.6, color: "190,255,190", a: 0.1 } },
   // The Sorting Room: grey concrete and strip lights, a mustard runner between the belts.
-  sorting: { floor: ["#6a7078", 0.45], carpet: "#b88a1e", light: { x: 0.5, y: 0.0, r: 0.75, color: "220,235,255", a: 0.14 } },
+  sorting: { carpet: "#b88a1e", light: { x: 0.5, y: 0.0, r: 0.75, color: "220,235,255", a: 0.14 } },
   // The Greenhouse: green glass light from above, a terracotta path.
   greenhouse: { floor: ["#4f7a3a", 0.4], carpet: "#b0552e", light: { x: 0.6, y: 0.1, r: 0.8, color: "200,255,170", a: 0.18 } },
   // The Courtyard: moonlight over the flagstones (the runner keeps the library's crimson).
   courtyard: { light: { x: 0.75, y: 0.1, r: 0.8, color: "190,205,255", a: 0.16 } },
   // The Bell Tower: cold stone, a deep red runner, moonlight through the louvres.
   // The Rotunda: warm parquet under a skylight in the middle of the room.
-  rotunda: { floor: ["#7a5636", 0.4], carpet: "#7d1c3a", light: { x: 0.55, y: 0.55, r: 0.55, color: "255,226,170", a: 0.16 } },
+  rotunda: { carpet: "#7d1c3a", light: { x: 0.55, y: 0.55, r: 0.55, color: "255,226,170", a: 0.16 } },
   // The Hall of Doors: cold marble, a plum runner, light pooled round the signpost.
   halldoors: { carpet: "#6a2346", light: { x: 0.47, y: 0.5, r: 0.5, color: "255,230,190", a: 0.14 } },
   // Meridian Nexus: cool office lino under strip lights; the runner stays crimson.
   meridian: { floor: ["#56606e", 0.5], light: { x: 0.65, y: 0.2, r: 0.8, color: "210,230,255", a: 0.12 } },
-  belltower: { floor: ["#6a6a78", 0.45], carpet: "#8a1f2a", light: { x: 0.5, y: 0.45, r: 0.5, color: "230,200,140", a: 0.14 } },
+  belltower: { carpet: "#8a1f2a", light: { x: 0.5, y: 0.45, r: 0.5, color: "230,200,140", a: 0.14 } },
 };
 
 /** The Post (pamphlet)'s straight: a faint orange wash over its tiles and an arrowhead at the corner where it goes off. */
@@ -3182,6 +3194,8 @@ function drawShelves(
     if (underBell(c, r)) continue;
     // The Rotunda's desk stands on its own cell: drawn by drawDoors, not as a shelf.
     if (board.desk && c === board.desk[0] && r === board.desk[1]) continue;
+    // The Flooded Basement's pipe and gauge have their cells to themselves: drawn by drawBasement, not on a bookcase.
+    if ([board.pipe, board.gauge].some((p) => p && c === p[0] && r === p[1])) continue;
     // Meridian Nexus: desks, filing cabinets, vats and partition walls, by code.
     if (drawMeridianShelf(ctx, world, c, r)) continue;
     const x = c * CELL + CELL / 2;

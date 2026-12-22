@@ -5,7 +5,7 @@ import { ACHIEVEMENTS_KEY } from "@/game/achievements";
 import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from "@/lib/runClaim";
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
-import { drawWorld } from "@/game/draw";
+import { drawRoomBeyond, drawWorld } from "@/game/draw";
 import { roomFrame } from "@/game/drawRoom";
 import { isMusicOn, isMuted, playSfx, setMusicDucked, setMusicPhase, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
 import { useHotkeys } from "@/components/hotkeys";
@@ -198,6 +198,10 @@ export function MelonGame() {
       const view = boardView(rect.width, rect.height, area.w, area.h, viewRef.current);
       ctx.setTransform(view.scale * dpr, 0, 0, view.scale * dpr, view.x * dpr, view.y * dpr);
       ctx.translate(area.f.l, area.f.t);
+      // A room carries on into the space above and below the board (portrait phones); the board itself is untouched.
+      const spareTop = view.y / view.scale;
+      const spareBottom = (rect.height - view.y) / view.scale - area.h;
+      if (spareTop > 1 || spareBottom > 1) drawRoomBeyond(ctx, api.world, { t: Math.max(0, spareTop), b: Math.max(0, spareBottom) });
       ctx.save();
       ctx.beginPath();
       ctx.rect(-area.f.l, -area.f.t, area.w, area.h);
