@@ -38,6 +38,7 @@ import {
   sideShelves,
   tableStack,
   teacup,
+  walnut,
   wingback,
   type Dir,
 } from "./roomLibrary.ts";
@@ -455,7 +456,170 @@ function emitters(world: World): Emitter[] {
   return emitterSet;
 }
 
+// --- 10. Beyond the walls (portrait phones): the gallery tier above, more of the stacks below. ---
+
+/** Darker the further from the board: a band fades into the room's dark, so it never competes with play. */
+function fadeAway(ctx: CanvasRenderingContext2D, x0: number, w: number, near: number, far: number, rgb: string, a: number) {
+  const g = ctx.createLinearGradient(0, near, 0, far);
+  g.addColorStop(0, `rgba(${rgb},0.12)`);
+  g.addColorStop(1, `rgba(${rgb},${a})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x0, Math.min(near, far), w, Math.abs(far - near));
+}
+
+function beyond(ctx: CanvasRenderingContext2D, p: RoomPaint, ext: { t: number; b: number }) {
+  const { world } = p;
+  const { l, t, r, b } = FRAME;
+  const x0 = -l;
+  const w = world.w + l + r;
+  if (ext.t) galleryTier(ctx, x0, w, -t, ext.t);
+  if (ext.b) nearStacks(ctx, x0, w, world.h + b, ext.b);
+}
+
+/**
+ * Above the bookcase wall: the gallery. Its walkway and turned railing run along the top of the wall, a second
+ * tier of bookcases rises behind (a ladder left against it), a third tier above that, then a coffered ceiling
+ * with a brass chandelier, all fading up into the dark.
+ */
+function galleryTier(ctx: CanvasRenderingContext2D, x0: number, w: number, yb: number, h: number) {
+  const top = yb - h;
+  ctx.fillStyle = "#0b0604";
+  ctx.fillRect(x0, top, w, h);
+  const tier = (base: number, hh: number, seed: number, bays: number) => {
+    const pitch = w / bays;
+    for (let i = 0; i < bays; i++) {
+      const x = x0 + i * pitch;
+      bookcaseBay(ctx, x + 8, base - hh, pitch - 8, hh, seed + i * 13, Math.max(2, Math.round(hh / 22)));
+      pilaster(ctx, x, base - hh - 1, 8, hh + 1, seed + i);
+    }
+    pilaster(ctx, x0 + w - 8, base - hh - 1, 8, hh + 1, seed + 99);
+  };
+  // The walkway along the top of the wall, its railing in front of the second tier.
+  const walk = yb - 4;
+  const t2 = Math.min(92, h - 30);
+  if (t2 > 24) {
+    tier(walk - 18, t2, 300, 12);
+    libraryLadder(ctx, 0.62 * w + x0, walk - 18 - t2 + 4, walk - 18, 5, 77);
+  }
+  walnut(ctx, x0, walk - 4, w, 8, 401, true, 0.85);
+  ctx.fillStyle = "rgba(0,0,0,0.5)";
+  ctx.fillRect(x0, walk + 3, w, 3);
+  ctx.fillStyle = "#24140c";
+  for (let x = x0 + 4; x < x0 + w; x += 8) {
+    ctx.fillRect(x, walk - 20, 3, 16);
+    ctx.fillStyle = "rgba(255,220,170,0.12)";
+    ctx.fillRect(x, walk - 20, 1, 16);
+    ctx.fillStyle = "#24140c";
+  }
+  walnut(ctx, x0, walk - 23, w, 5, 402, true, 1.1);
+  ctx.fillStyle = BRASS.mid;
+  ctx.fillRect(x0, walk - 23, w, 1.2);
+  // A third tier, smaller and darker, if there's room.
+  const t3top = walk - 18 - t2 - 10;
+  const t3 = Math.min(70, t3top - top - 30);
+  if (t3 > 24) {
+    cornice(ctx, x0, x0 + w, walk - 18 - t2 - 10, 9);
+    tier(walk - 18 - t2 - 10, t3, 700, 14);
+  }
+  // The coffered ceiling and the chandelier.
+  const ceil = t3 > 24 ? t3top - t3 - 6 : t3top;
+  for (let y = ceil - 28; y > top - 28; y -= 30)
+    for (let x = x0 + ((Math.round((ceil - y) / 30) % 2) * 24); x < x0 + w; x += 48) {
+      ctx.fillStyle = "rgba(40,24,14,0.8)";
+      ctx.fillRect(x + 3, y + 3, 42, 24);
+      ctx.fillStyle = "rgba(0,0,0,0.5)";
+      ctx.fillRect(x + 8, y + 8, 32, 14);
+      ctx.fillStyle = "rgba(168,128,60,0.35)";
+      ctx.fillRect(x + 23, y + 14, 2, 2);
+    }
+  const cx = x0 + w / 2;
+  const cy = Math.max(top + 30, ceil - 40);
+  if (cy < ceil + 10 && cy > top + 10) {
+    ctx.strokeStyle = BRASS.dark;
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(cx, top);
+    ctx.lineTo(cx, cy);
+    ctx.stroke();
+    ctx.strokeStyle = BRASS.mid;
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, 34, 7, 0, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const glow = ctx.createRadialGradient(cx, cy, 2, cx, cy, 110);
+    glow.addColorStop(0, "rgba(255,196,120,0.35)");
+    glow.addColorStop(1, "rgba(255,196,120,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 110, cy - 110, 220, 220);
+    ctx.restore();
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const fx = cx + Math.cos(a) * 34;
+      const fy = cy + Math.sin(a) * 7;
+      ctx.fillStyle = "#e8dcc0";
+      ctx.fillRect(fx - 1, fy - 6, 2, 6);
+      ctx.fillStyle = "#ffd890";
+      ctx.beginPath();
+      ctx.ellipse(fx, fy - 8, 1.4, 2.4, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+  fadeAway(ctx, x0, w, yb, top, "6,3,2", 0.8);
+}
+
+/**
+ * Below the balustrade: the stacks carry on towards us. Parquet, then a row of freestanding bookcases with an
+ * aisle between them, a reading table lit by its lamp in the aisle, all fading out into the dark.
+ */
+function nearStacks(ctx: CanvasRenderingContext2D, x0: number, w: number, y0: number, h: number) {
+  const tile = parquetMaterial("stk:parquet");
+  const pat = tile ? ctx.createPattern(tile, "repeat") : null;
+  if (pat && tile) {
+    pat.setTransform(new DOMMatrix().scale(192 / tile.width));
+    ctx.fillStyle = pat;
+    ctx.fillRect(x0, y0, w, h);
+  }
+  ctx.fillStyle = "rgba(10,6,4,0.35)";
+  ctx.fillRect(x0, y0, w, h);
+  const dir = { x: 0.15, y: 1 };
+  const row = (y: number, seed: number) => {
+    let x = x0 + 6;
+    let i = 0;
+    while (x < x0 + w - 30) {
+      const aisle = Math.abs(x - (x0 + w * 0.5)) < 60;
+      if (aisle) {
+        x += 120;
+        continue;
+      }
+      const ww = (i % 3 === 1 ? 2 : 1) * C - 6;
+      if (x + ww > x0 + w) break;
+      freestandingCase(ctx, x, y, ww, seed + i * 7, dir, i % 3, i % 4 === 2);
+      x += ww + 10;
+      i++;
+    }
+  };
+  if (h > 30) row(y0 + 18, 500);
+  if (h > 110) row(y0 + 100, 600);
+  if (h > 60) {
+    readingTable(ctx, x0 + w * 0.5 - 36, y0 + 40, 72, 30, 91, dir);
+    brassLamp(ctx, x0 + w * 0.5 - 18, y0 + 46, 1.2);
+    ctx.save();
+    ctx.globalCompositeOperation = "screen";
+    const lx = x0 + w * 0.5 - 18;
+    const g = ctx.createRadialGradient(lx, y0 + 46, 0, lx, y0 + 46, 120);
+    g.addColorStop(0, "rgba(255,192,112,0.32)");
+    g.addColorStop(1, "rgba(255,192,112,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(lx - 120, y0 - 70, 240, 240);
+    ctx.restore();
+  }
+  fadeAway(ctx, x0, w, y0, y0 + h, "6,3,2", 0.85);
+}
+
 registerScene("stacks", {
+  extension: beyond,
   frame: FRAME,
   floor,
   runner,

@@ -22,7 +22,7 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
+import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import "./roomStacks.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
@@ -425,6 +425,14 @@ function roundRect(
   ctx.arcTo(x, y + h, x, y, r);
   ctx.arcTo(x, y, x + w, y, r);
   ctx.closePath();
+}
+
+/**
+ * A room scene's walls carried on into the canvas space above and below the board (portrait phones), in world
+ * coordinates; `spare` is how far that space reaches past the frame. Nothing for boards without one.
+ */
+export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }) {
+  drawRoomExtension(ctx, world, getSprites(), spare);
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
