@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   ALL_ROOMS,
   ALL_UNLOCKED,
+  CARPET_DYE,
   CELL,
   EMPTY_META,
   FRAGMENTS,
@@ -185,4 +186,9 @@ test("cosmetics: hidden until The Bindery; a carpet colour changes nothing in pl
   assert.equal(w.hud.cosmetics.gilded, false, "the gilded title is The Restricted Section's");
   assert.deepEqual({ stats: bound.statsOf(w.towers[0].id), seeds: w.hud.seeds, lives: w.hud.lives }, before);
   assert.equal(ROOM.bindery.cost, 12);
+  // "Room" keeps the name old saves gave it, and carries no dye; crimson chosen on purpose has one.
+  assert.equal(CARPET_DYE.crimson, null);
+  bound.setCosmetics({ carpet: "red" });
+  assert.equal(w.hud.cosmetics.carpet, "red");
+  assert.ok(CARPET_DYE.red);
 });

@@ -64,7 +64,7 @@ export function rewardName(w: Reward): string {
   return COSMETIC_NAME[w.id];
 }
 const COSMETIC_BLURB = {
-  carpets: "Dye the carpet blue, green or black on every map (Settings › Appearance).",
+  carpets: "Dye the carpet crimson, blue, green or black on every map (Settings › Appearance).",
   frames: "Gold or ink frames for the keeper cards on Setup (Settings › Appearance).",
   gilded: "Gold trim around the title screen (Settings › Appearance).",
   archivist: "A glowing gold frame for the keeper cards (Settings › Appearance).",
