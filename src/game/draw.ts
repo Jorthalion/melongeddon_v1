@@ -431,10 +431,10 @@ function roundRect(
 
 /**
  * A room scene's walls carried on into the canvas space above and below the board (portrait phones), in world
- * coordinates; `spare` is how far that space reaches past the frame. Nothing for boards without one.
+ * coordinates; `spare` is how far that space reaches past the frame. Boards without one get nothing, or with `plain` a plain library wall and floor (phones).
  */
-export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }) {
-  drawRoomExtension(ctx, world, getSprites(), spare);
+export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spare: { t: number; b: number }, plain = false) {
+  drawRoomExtension(ctx, world, getSprites(), spare, plain);
 }
 
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {

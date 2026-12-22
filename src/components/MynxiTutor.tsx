@@ -147,9 +147,10 @@ const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; when: (
 /**
  * The box sits in the layout above the board instead of over it, so the board (and any card)
  * shrinks to fit below and the carpet stays in sight while a lesson waits for a tap.
+ * `bar` (a phone on its side, or a short one upright): as low as it goes, across the top of the board.
  * `small` (phones): a smaller face and a narrower box.
  */
-export function MynxiTutor({ api, onGesture, small = false }: { api: GameApi; onGesture: () => void; small?: boolean }) {
+export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api: GameApi; onGesture: () => void; small?: boolean; bar?: boolean }) {
   const hud = api.world.hud;
   const seen = useRef(new Set<string>());
   const [, setTick] = useState(0);
@@ -169,15 +170,16 @@ export function MynxiTutor({ api, onGesture, small = false }: { api: GameApi; on
       <div
         role="status"
         aria-live="polite"
-        className={`flex w-full ${small ? "max-w-lg" : "max-w-2xl"} items-start gap-3 rounded-xl border border-[#c6a15a]/80 bg-[#140c10]/95 p-3 shadow-[0_8px_28px_rgba(0,0,0,0.55)]`}
+        className={`flex w-full ${bar ? "gap-2 p-1.5" : `gap-3 p-3 ${small ? "max-w-lg" : "max-w-2xl"}`} items-start rounded-xl border border-[#c6a15a]/80 bg-[#140c10]/95 shadow-[0_8px_28px_rgba(0,0,0,0.55)]`}
       >
         <img
           src={FACE[line.mood]}
           alt="Mynxi"
-          className={`${small ? "size-12" : "size-16"} shrink-0 rounded-lg border border-[#c6a15a]/60 object-cover object-[center_18%]`}
+          className={`${bar ? "size-11 max-[480px]:hidden" : small ? "size-12" : "size-16"} shrink-0 rounded-lg border border-[#c6a15a]/60 object-cover object-[center_18%]`}
         />
-        <div className="min-w-0 flex-1">
-          <p className="text-[0.6875rem] tracking-[0.22em] text-gold uppercase">
+        {/* `bar`: the words on the left and the way on beside them, not under them. */}
+        <div className={bar && !(asking && step) ? "flex min-w-0 flex-1 items-center gap-2 max-[480px]:flex-wrap max-[480px]:justify-end max-[480px]:gap-1 [&>div:last-child]:mt-0 [&>div:last-child]:shrink-0 [&_[aria-hidden]]:hidden" : "min-w-0 flex-1"}>
+          <p className={bar ? "hidden" : "text-[0.6875rem] tracking-[0.22em] text-gold uppercase"}>
             Mynxi{step ? ` · lesson ${at + 1} of ${GUIDE_STEPS.length}` : ""}
           </p>
           {asking && step ? (
@@ -212,8 +214,16 @@ export function MynxiTutor({ api, onGesture, small = false }: { api: GameApi; on
             </>
           ) : (
             <>
-          <p className="mt-0.5 font-display text-base leading-tight font-semibold text-[#f6e7b4]">{line.title}</p>
-          <p className="mt-1 text-[0.8125rem] leading-snug text-parchment sm:text-sm">{line.text}</p>
+          {bar ? (
+            <p className="min-w-0 flex-1 text-xs leading-tight text-parchment max-[480px]:basis-full max-[480px]:pl-1.5 max-[480px]:text-[0.8125rem]">
+              <span className="font-display text-sm font-semibold text-[#f6e7b4]">{line.title}</span> {line.text}
+            </p>
+          ) : (
+            <>
+              <p className="mt-0.5 font-display text-base leading-tight font-semibold text-[#f6e7b4]">{line.title}</p>
+              <p className="mt-1 text-[0.8125rem] leading-snug text-parchment sm:text-sm">{line.text}</p>
+            </>
+          )}
           <div className="mt-2 flex items-center gap-2">
             {step ? (
               <div className="flex flex-1 gap-0.5" aria-hidden="true">

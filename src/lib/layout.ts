@@ -121,3 +121,30 @@ export function layoutFor(boxW: number, boxH: number, boardW: number, boardH: nu
     right: wide ? RIGHT_REM * remPx : 0,
   };
 }
+
+// --- Phones: the room fills the screen, with the controls round it (components/phone). ---
+
+/** A touch screen whose short side is at most this (CSS px) is a phone; tablets and desktops keep the layouts above. */
+export const PHONE_MAX_PX = 500;
+export type PhoneMode = "portrait" | "landscape" | null;
+export function phoneMode(screenW: number, screenH: number, touch: boolean): PhoneMode {
+  if (!touch || screenW <= 0 || Math.min(screenW, screenH) > PHONE_MAX_PX) return null;
+  return screenW > screenH ? "landscape" : "portrait";
+}
+/** The rails either side of the board on a phone held sideways (CSS px, without the notch). */
+export function phoneRails(screenW: number) {
+  return screenW < 740 ? { left: 104, right: 120 } : { left: 124, right: 140 };
+}
+/** The smallest thing a finger should have to hit (CSS px). */
+export const TOUCH_PX = 44;
+/** The close-up makes a tile about this big (CSS px). */
+export const CLOSE_TILE_PX = 45;
+/** How far the close-up zooms in from the whole board, whose tiles are `tilePx` now. */
+export function closeUpZoom(tilePx: number) {
+  return Math.max(1.2, CLOSE_TILE_PX / Math.max(1, tilePx));
+}
+/** A tap just off the board's edge (a thumb against a rail or the screen's side) counts as the edge tile. World px. */
+export function edgeTap(x: number, y: number, w: number, h: number, reach: number) {
+  const near = (v: number, size: number) => (v < 0 && v >= -reach ? 1 : v >= size && v <= size + reach ? size - 1 : v);
+  return { x: near(x, w), y: near(y, h) };
+}

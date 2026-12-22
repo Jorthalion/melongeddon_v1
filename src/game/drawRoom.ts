@@ -471,19 +471,20 @@ const extCaches = new WeakMap<World, ExtCache>();
 
 /**
  * The room carried on into the spare canvas above and below the board (`spare`, world px past the frame), for a
- * scene with an extension. Each band is painted once into its own canvas (at most 2×: it's background) and only
+ * scene with an extension (or `plain`, for one without: see plainExtension). Each band is painted once into its own canvas (at most 2×: it's background) and only
  * repainted when the room's cache would be or the band grows a step; a frame costs two image draws.
  */
-export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, sprites: Art, spare: { t: number; b: number }) {
+export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, sprites: Art, spare: { t: number; b: number }, plain = false) {
   const scene = roomScene(world);
-  if (!scene?.extension || typeof document === "undefined") return;
+  const extension = scene?.extension ?? (plain ? plainExtension : null);
+  if (!extension || typeof document === "undefined") return;
   const step = (v: number) => Math.min(EXT_MAX, Math.max(0, Math.ceil((v - 2) / EXT_STEP) * EXT_STEP));
   const ext = { t: step(spare.t), b: step(spare.b) };
   if (!ext.t && !ext.b) return;
   const art = withKit(sprites);
   let scale = Math.min(lowMode() ? 1 : 2, scaleOf(ctx));
   const key = cacheKey(world, art);
-  const f = scene.frame ?? NO_FRAME;
+  const f = roomFrame(world);
   const x0 = -f.l;
   const w = world.w + f.l + f.r;
   let cache = extCaches.get(world);
@@ -507,7 +508,7 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
       g.beginPath();
       g.rect(x0, y0, w, h);
       g.clip();
-      scene.extension!(g, p, ext);
+      extension(g, p, ext);
       g.restore();
       return c;
     };
@@ -516,6 +517,84 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
   }
   if (cache.top) ctx.drawImage(cache.top, x0, -f.t - ext.t, w, ext.t);
   if (cache.bottom) ctx.drawImage(cache.bottom, x0, world.h + f.b, w, ext.b);
+}
+
+/**
+ * The band for a room that paints none of its own, on a phone (which shows that space behind its controls): the
+ * board set in a plain dark library, with a bookcase wall above, floorboards below and a wooden edge between, so
+ * it reads as a room and not as an empty screen.
+ */
+function plainExtension(ctx: CanvasRenderingContext2D, p: RoomPaint, ext: { t: number; b: number }) {
+  const { world } = p;
+  const f = roomFrame(world);
+  const x0 = -f.l;
+  const w = world.w + f.l + f.r;
+  const band = (img: HTMLCanvasElement | null, edge: number, h: number, dir: 1 | -1) => {
+    if (!img || h <= 0) return;
+    const y = dir > 0 ? edge : edge - h;
+    // Rows start at the board's edge, so a shelf always sits right on the wall's foot.
+    for (let x = x0; x < x0 + w; x += img.width)
+      for (let i = 0; i * img.height < h; i++) ctx.drawImage(img, x, dir > 0 ? edge + i * img.height : edge - (i + 1) * img.height);
+    const g = ctx.createLinearGradient(0, edge, 0, edge + dir * 420);
+    g.addColorStop(0, "rgba(12,8,11,0.25)");
+    g.addColorStop(1, "rgba(12,8,11,0.86)");
+    ctx.fillStyle = g;
+    ctx.fillRect(x0, y, w, h);
+    ctx.fillStyle = "#3b2822";
+    ctx.fillRect(x0, dir > 0 ? edge : edge - 9, w, 9);
+    ctx.fillStyle = "rgba(198,161,90,0.38)";
+    ctx.fillRect(x0, dir > 0 ? edge : edge - 2, w, 2);
+  };
+  band(texture("plain-shelves", 288, 192, plainShelves), -f.t, ext.t, -1);
+  band(texture("plain-boards", 288, 192, plainBoards), world.h + f.b, ext.b, 1);
+}
+
+function plainShelves(ctx: CanvasRenderingContext2D) {
+  const rand = rng(71);
+  ctx.fillStyle = "#120c10";
+  ctx.fillRect(0, 0, 288, 192);
+  const spines = ["#3a1f26", "#2a2f3a", "#33291c", "#24332c", "#3d2a1e", "#2c2030"];
+  for (let row = 0; row < 3; row++) {
+    const foot = row * 64 + 58;
+    for (let x = 6; x < 280; ) {
+      const bw = 6 + rand() * 8;
+      if (x + bw > 282) break;
+      // A gap here and there, as on a shelf in use.
+      if (rand() < 0.09) {
+        x += bw * 2;
+        continue;
+      }
+      const bh = 34 + rand() * 14;
+      ctx.fillStyle = spines[Math.floor(rand() * spines.length)];
+      ctx.fillRect(x, foot - bh, bw - 1, bh);
+      ctx.fillStyle = "rgba(198,161,90,0.22)";
+      ctx.fillRect(x + 1, foot - bh + 7, bw - 3, 1.5);
+      x += bw;
+    }
+    ctx.fillStyle = "#2f1f1b";
+    ctx.fillRect(0, foot, 288, 6);
+    ctx.fillStyle = "rgba(255,220,170,0.08)";
+    ctx.fillRect(0, foot, 288, 1);
+  }
+  ctx.fillStyle = "#2f1f1b";
+  ctx.fillRect(0, 0, 5, 192);
+  ctx.fillRect(283, 0, 5, 192);
+}
+
+function plainBoards(ctx: CanvasRenderingContext2D) {
+  const rand = rng(72);
+  for (let row = 0; row < 8; row++) {
+    let x = -rand() * 90;
+    while (x < 288) {
+      const len = 90 + rand() * 80;
+      const v = 30 + rand() * 9;
+      ctx.fillStyle = `rgb(${v + 8},${v - 6},${v - 6})`;
+      ctx.fillRect(x, row * 24, len - 1, 23);
+      ctx.fillStyle = "rgba(255,220,170,0.03)";
+      ctx.fillRect(x, row * 24, len - 1, 1);
+      x += len;
+    }
+  }
 }
 
 /** A pattern painted once in code (a carpet weave, a placeholder texture), kept by name. */

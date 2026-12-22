@@ -149,3 +149,25 @@
     font-size: 0.75rem !important;
   }
 }
+
+/* A night on a phone (MelonGame's phone layout): whatever opens there, a thumb gets a true 44 px to press. */
+[data-phone] button {
+  min-width: 44px;
+  min-height: 44px;
+}
+/* A placed tower's buttons share one row's width and read as one set. */
+[data-phone] .phone-actions > button {
+  flex: 1 1 auto;
+  justify-content: center;
+  text-align: center;
+}
+/* The back room fills its side of the screen, with no sliver of the build rail beside it. */
+[data-phone-over] aside {
+  right: 0;
+}
+[data-phone] [data-tip] {
+  align-items: center;
+}
+[data-phone] [data-tip-dock] {
+  padding-inline: 0;
+}
