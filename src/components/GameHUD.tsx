@@ -1,4 +1,4 @@
-import { Check, ChevronDown, Crosshair, BookOpen, Coins, Gavel, Heart, IdCard, Lock, Menu, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
+import { Check, ChevronDown, Crosshair, BookOpen, Gavel, IdCard, Menu, Pause, Play, Volume2, VolumeX, X } from "lucide-react";
 import {
   BOARDS,
   CANNON,
@@ -43,6 +43,7 @@ import {
 } from "@/game/engine";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { tone } from "@/game/audio";
+import { BRASS, SeedIcon, StackIcon, TowerArt, TowerCard } from "@/components/brass";
 import { TowerIcon } from "@/components/TowerIcon";
 import { checkoutCount } from "@/components/CheckoutCard";
 import { openCatalogue } from "@/components/catalogueLink";
@@ -78,7 +79,7 @@ export function GameHeader({
   const gesture = onGesture;
   const toggleMute = onMute;
   return (
-    <header data-board-controls className={`flex items-center justify-between gap-2 border-b border-line px-2 py-2 touch:py-1 sm:gap-3 sm:px-4 sm:py-3 ${wide ? "sm:px-6" : ""}`}>
+    <header data-board-controls data-brass className={`b-head flex items-center justify-between gap-2 border-b border-line px-2 py-2 touch:py-1 sm:gap-3 sm:px-4 sm:py-3 ${wide ? "sm:px-6" : ""}`}>
       <div className={`flex min-w-0 items-center gap-2 ${inRun ? "max-lg:hidden" : ""}`}>
         {/* During a night the title needs the room the controls use, so it comes back only on wide screens. */}
         <BookOpen className={`size-5 shrink-0 text-gold ${inRun ? "hidden lg:block" : ""}`} aria-hidden="true" />
@@ -107,14 +108,14 @@ export function GameHeader({
       <div className={`flex min-w-0 items-center justify-end gap-1 text-sm touch:gap-2 sm:gap-2 ${wide ? "sm:gap-4" : ""}`}>
         {inRun ? (
           <>
-            <span className="flex shrink-0 items-center gap-1.5 max-[399px]:gap-0.5">
-              <Coins className={`text-gold max-[399px]:size-3.5 ${wide ? "size-6" : "size-5"}`} aria-hidden="true" />
+            <span className={`flex shrink-0 items-center gap-1.5 max-[399px]:gap-0.5 ${wide ? "b-meter" : ""}`} title="Seeds">
+              <SeedIcon className={`b-seed max-[399px]:size-3.5 ${wide ? "size-6" : "size-5"}`} aria-hidden="true" />
               <span className={`font-display leading-none font-semibold ${wide ? "text-2xl" : "text-lg"}`}>{hud.seeds}</span>
             </span>
             {/* Keeper readouts (Power, Hoard, Sisu…) wrap under the stacks on narrow screens instead of pushing the buttons off. */}
             <span className="flex flex-wrap items-center gap-x-1.5 gap-y-0 max-[399px]:ml-1">
-              <span className="flex shrink-0 items-center gap-1.5 max-[399px]:gap-0.5">
-                <Heart className={`text-flesh max-[399px]:size-3.5 ${wide ? "size-6" : "size-5"}`} aria-hidden="true" />
+              <span className={`flex shrink-0 items-center gap-1.5 max-[399px]:gap-0.5 ${wide ? "b-meter" : ""}`} title="Stacks">
+                <StackIcon className={`text-flesh max-[399px]:size-3.5 ${wide ? "size-6" : "size-5"}`} aria-hidden="true" />
                 <span className={`font-display leading-none font-semibold ${wide ? "text-2xl" : "text-lg"}`}>
                   {hud.lives}/{hud.maxLives}
                 </span>
@@ -174,7 +175,7 @@ export function GameHeader({
                 type="button"
                 aria-label="Slow down"
                 disabled={hud.speed <= 0.5}
-                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
+                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
                 onClick={() => {
                   gesture();
                   api.nudgeSpeed(-1);
@@ -185,7 +186,7 @@ export function GameHeader({
               <button
                 type="button"
                 aria-label={hud.paused ? "Resume" : "Pause"}
-                className="touch-hit grid size-7 min-[400px]:size-8 touch:size-10 touch:max-[359px]:size-9 md:size-11 place-items-center rounded-lg border border-line/70"
+                className="touch-hit grid size-7 min-[400px]:size-8 touch:size-10 touch:max-[359px]:size-9 md:size-11 b-btn place-items-center rounded-lg border border-line/70"
                 onClick={() => {
                   gesture();
                   api.togglePause();
@@ -198,7 +199,7 @@ export function GameHeader({
                 type="button"
                 aria-label="Speed up"
                 disabled={hud.speed >= 3}
-                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
+                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
                 onClick={() => {
                   gesture();
                   api.nudgeSpeed(1);
@@ -210,7 +211,7 @@ export function GameHeader({
               <button
                 type="button"
                 aria-label={`Game speed ${hud.speed}×, tap to change`}
-                className="touch-hit hidden size-10 max-[359px]:size-9 place-items-center rounded-lg border border-line/70 text-[0.8125rem] font-semibold touch:grid"
+                className="touch-hit hidden size-10 max-[359px]:size-9 b-btn place-items-center rounded-lg border border-line/70 text-[0.8125rem] font-semibold touch:grid"
                 onClick={() => {
                   gesture();
                   if (hud.speed >= 3) {
@@ -229,7 +230,7 @@ export function GameHeader({
                   aria-label="Menu"
                   aria-haspopup="dialog"
                   title="Menu (Esc)"
-                  className="touch-hit grid size-7 min-[400px]:size-8 touch:ml-2 touch:max-[359px]:ml-1 touch:size-10 touch:max-[359px]:size-9 md:size-11 place-items-center rounded-lg border border-line/70"
+                  className="touch-hit grid size-7 min-[400px]:size-8 touch:ml-2 touch:max-[359px]:ml-1 touch:size-10 touch:max-[359px]:size-9 md:size-11 b-btn place-items-center rounded-lg border border-line/70"
                   onClick={() => {
                     gesture();
                     api.openMenu();
@@ -245,7 +246,7 @@ export function GameHeader({
         ) : null}
         <button
           type="button"
-          className={`touch-hit grid size-7 min-[400px]:size-8 shrink-0 touch:size-10 touch:max-[359px]:size-9 md:size-11 place-items-center rounded-xl border border-line bg-panel ${inRun ? "touch:hidden" : ""}`}
+          className={`touch-hit grid size-7 min-[400px]:size-8 shrink-0 touch:size-10 touch:max-[359px]:size-9 md:size-11 b-btn place-items-center rounded-xl border border-line bg-panel ${inRun ? "touch:hidden" : ""}`}
           aria-label={muted ? "Unmute" : "Mute"}
           onClick={toggleMute}
           title="Sound (M)"
@@ -266,13 +267,13 @@ function CheckoutButton({ api, onGesture }: { api: GameApi; onGesture: () => voi
       aria-label={`Checkout card, ${n} item${n === 1 ? "" : "s"}`}
       aria-haspopup="dialog"
       title="Checkout card (C)"
-      className="touch-hit relative grid size-7 min-[400px]:size-8 shrink-0 touch:size-10 touch:max-[359px]:size-9 place-items-center rounded-lg border border-line/70 hover:border-[#c6a15a] md:size-11"
+      className="touch-hit relative grid size-7 min-[400px]:size-8 shrink-0 touch:size-10 touch:max-[359px]:size-9 b-btn place-items-center rounded-lg border border-line/70 hover:border-brass md:size-11"
       onClick={() => {
         onGesture();
         api.openCheckout();
       }}
     >
-      <IdCard className="size-4 text-[#f3e2c4]" aria-hidden="true" />
+      <IdCard className="size-4 text-parchment" aria-hidden="true" />
       {n ? (
         <span className="absolute -top-1 -right-1 grid h-4 min-w-4 place-items-center rounded-full bg-gold px-1 text-[0.8125rem] leading-none font-bold text-ink" aria-hidden="true">
           {n}
@@ -366,17 +367,18 @@ export function BuildFooter({
     <footer
       ref={bar}
       data-board-controls
+      data-brass
       className={
         column
-          ? `flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto border-r border-line px-3 ${backRoom ? "pb-3" : "py-3"}`
-          : "flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-4 sm:py-3"
+          ? `b-rail flex min-h-0 flex-1 flex-col gap-2 overflow-x-hidden overflow-y-auto border-r border-line px-3 ${backRoom ? "pb-3" : "py-3"}`
+          : "b-flat flex shrink-0 flex-col gap-2 border-t border-line px-3 py-2.5 sm:px-4 sm:py-3"
       }
     >
       {/* Side column: Start wave (and the Back room) stay pinned at the top while the column scrolls. The column's top
           padding is in here: a sticky box stops short of its scroller's padding, so padding there pushed it onto the tabs. */}
       <div className={column && backRoom ? "sticky top-0 z-10 flex shrink-0 items-stretch gap-2 bg-ink pt-3 phoneland:-order-2" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
       {phase === "combat" ? (
-        <div className={`flex min-h-12 shrink-0 flex-col justify-center ${backRoom ? "min-w-0 flex-1" : ""}`}>
+        <div className={`flex min-h-12 shrink-0 flex-col justify-center ${column ? `${BRASS.panel} px-3 py-2` : ""} ${backRoom ? "min-w-0 flex-1" : ""}`}>
           <div className={`flex items-baseline justify-between gap-3 ${column ? "flex-wrap gap-y-0.5" : ""}`}>
             {/* The wave count stays on one line; on a phone the wave's name gives way first. */}
             <p className="shrink-0 font-display text-lg leading-none font-semibold whitespace-nowrap">
@@ -388,7 +390,7 @@ export function BuildFooter({
           </div>
           <div className="mt-2 h-1 overflow-hidden rounded-full bg-panel-2">
             <div
-              className="h-full bg-[#c6a15a]"
+              className="b-fill h-full bg-brass"
               style={{ width: `${hud.waveSize ? Math.min(100, ((hud.waveSize - hud.left) / hud.waveSize) * 100) : 0}%` }}
             />
           </div>
@@ -398,7 +400,7 @@ export function BuildFooter({
           type="button"
           aria-disabled={held}
           title="Space: start the wave (works any time between waves)"
-          className={`min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink ${held ? "opacity-45" : ""}`}
+          className={`${BRASS.buttonGold} min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink ${held ? "opacity-45" : ""}`}
           onClick={() => {
             gesture();
             if (!held) tone(320, 0.08, "triangle", 0.04);
@@ -423,7 +425,7 @@ export function BuildFooter({
                 role="tab"
                 aria-selected={on}
                 title={`${g.name} (${g.key.toUpperCase()})`}
-                className={`h-7 touch:h-11 touch:min-w-11 shrink-0 rounded-md px-1.5 text-[0.8125rem] font-semibold min-[400px]:px-2 sm:px-2.5 ${on ? "bg-[#3a242c] text-gold ring-1 ring-[#c6a15a]" : "text-muted"}`}
+                className={`h-7 touch:h-11 touch:min-w-11 shrink-0 rounded-md px-1.5 text-[0.8125rem] font-semibold min-[400px]:px-2 sm:px-2.5 ${on ? BRASS.tabOn : BRASS.tab}`}
                 onClick={() => {
                   gesture();
                   api.dismissSelection();
@@ -431,7 +433,7 @@ export function BuildFooter({
                 }}
               >
                 {g.name}
-                <span data-keycap className="ml-1 hidden opacity-60 sm:inline">{g.key.toUpperCase()}</span>
+                <span data-keycap className="ml-1 hidden opacity-75 sm:inline">{g.key.toUpperCase()}</span>
               </button>
             );
           })}
@@ -440,7 +442,7 @@ export function BuildFooter({
       </div>
       {/* Touch: a waiting Dig find shows in the build bar, not only inside the Dig's own panel (a 6 px "!" on a phone). */}
       {!selected && phase === "prep" && hud.digFinds > 0 && api.world.towers.some((t) => t.kind === "dig") ? (
-        <div className="hidden shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-[#e6c36a]/60 bg-[#e6c36a]/10 px-2 py-1 touch:flex phoneland:-order-1">
+        <div className="hidden shrink-0 flex-wrap items-center gap-x-2 gap-y-1 rounded-lg border border-gold/60 bg-gold/10 px-2 py-1 touch:flex phoneland:-order-1">
           <span className="text-[0.8125rem] font-semibold text-gold">Dig find ready{hud.digFinds > 1 ? ` (${hud.digFinds})` : ""}:</span>
           <DigButtons api={api} onGesture={gesture} side={column} />
         </div>
@@ -455,36 +457,29 @@ export function BuildFooter({
       ) : (
         <div className={column ? "flex shrink-0 flex-col gap-1.5" : `grid h-[5.5rem] ${tabKinds(groupOf(hud.build), hud.map).length > 5 || (groupOf(hud.build).id === "keeper" && tabKinds(groupOf(hud.build), hud.map).length >= 4) ? "grid-cols-6" : "grid-cols-5"} gap-2 max-[359px]:gap-1`}>
           {tabKinds(groupOf(hud.build), hud.map).map((id, slot) => {
-            const { on, locked, dim, read, title, label, pick } = cardState(api, id, slot, gesture);
+            const card = cardState(api, id, slot, gesture);
             return (
-              <button
+              <TowerCard
                 key={id}
-                type="button"
-                aria-pressed={on}
-                title={title}
-                className={`relative min-w-0 rounded-lg border ${column ? "flex items-center gap-2.5 px-2 py-1.5 text-left" : "h-full px-1 py-1.5 text-center max-[359px]:px-0.5"} ${on ? "border-[#c6a15a] bg-[#3a242c]" : "border-line/70 bg-panel"} ${dim ? "opacity-55" : ""}`}
-                onClick={pick}
-              >
-                <span data-keycap className={`absolute text-[0.6875rem] text-muted ${column ? "top-0.5 right-1.5" : "top-1 left-1.5 hidden sm:block"}`}>{slot + 1}</span>
-                <span className={`relative block ${column ? "size-10 shrink-0" : ""}`}>
-                  <TowerIcon kind={id} className={`mx-auto block ${column ? "h-10 w-10" : "h-7 w-full"} ${locked ? "grayscale" : ""}`} />
-                  {locked ? <Lock className="absolute top-1/2 left-1/2 size-4 -translate-x-1/2 -translate-y-1/2 text-gold" aria-hidden="true" /> : null}
-                </span>
-                <span className={column ? "block min-w-0 flex-1" : "contents"}>
-                <span className={`block truncate leading-tight font-semibold ${column ? "text-sm" : "mt-0.5 text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}>{column ? TOWERS[id].name : SHORT_NAME[id]}</span>
-                <span className={`block truncate leading-tight text-parchment ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs max-[359px]:tracking-tight"}`}><CardStat kind={id} read={read} /></span>
-                <span className={`block truncate leading-tight text-muted ${column ? "text-[0.8125rem]" : "text-[0.8125rem] max-[359px]:text-xs"}`}>
-                  {label}
-                  <span className="hidden sm:inline"> · {TOWERS[id].role}</span>
-                </span>
-                </span>
-              </button>
+                shape={column ? "row" : "tile"}
+                kind={id}
+                name={column ? TOWERS[id].name : SHORT_NAME[id]}
+                stat={<CardStat kind={id} read={card.read} />}
+                role={TOWERS[id].role}
+                price={card.label}
+                on={card.on}
+                dim={card.dim}
+                locked={card.locked}
+                title={card.title}
+                slot={slot}
+                onClick={card.pick}
+              />
             );
           })}
           {/* The keeper box takes the rest of the row: four keeper towers (Vaelithra, Quackarot) share six columns with it. */}
           {groupOf(hud.build).id === "keeper" ? (
             <div
-              className={`${column ? "" : ["col-span-4", "col-span-3", "col-span-2", "col-span-2"][Math.min(4, Math.max(1, tabKinds(groupOf(hud.build), hud.map).length)) - 1]} flex min-w-0 flex-col justify-center rounded-lg border border-line/50 px-3 py-1.5`}
+              className={`${column ? "" : ["col-span-4", "col-span-3", "col-span-2", "col-span-2"][Math.min(4, Math.max(1, tabKinds(groupOf(hud.build), hud.map).length)) - 1]} ${BRASS.panel} flex min-w-0 flex-col justify-center px-3 py-1.5`}
             >
               <p className="truncate font-display text-sm font-semibold text-gold">{TOWERS[hud.build].name}</p>
               <BuildLine api={api} kind={hud.build} />
@@ -502,8 +497,24 @@ export function BuildFooter({
         </div>
       )}
       {/* Short touch screens (an iPhone SE): one line of log, so the board keeps its height. */}
-      <p className={column ? "mt-auto shrink-0 text-[0.8125rem] text-muted" : "line-clamp-2 h-8 text-[0.8125rem] text-muted [@media(pointer:coarse)_and_(max-height:700px)]:line-clamp-1 [@media(pointer:coarse)_and_(max-height:700px)]:h-4"}>{hud.log}</p>
+      <p className={column ? `${BRASS.note} mt-auto shrink-0 text-[0.8125rem] text-muted` : "line-clamp-2 h-8 text-[0.8125rem] text-muted [@media(pointer:coarse)_and_(max-height:700px)]:line-clamp-1 [@media(pointer:coarse)_and_(max-height:700px)]:h-4"}>{hud.log}</p>
     </footer>
+  );
+}
+
+/** The wide layout, at the foot of the right column while the back room is shut: the chosen tower, large. */
+export function ChosenTower({ api }: { api: GameApi }) {
+  const kind = api.world.hud.build;
+  const read = api.previewStats(kind);
+  return (
+    <section data-brass data-chosen-tower aria-label="Chosen tower" className={`${BRASS.panel} mt-auto shrink-0 overflow-hidden [@media(max-height:760px)]:hidden`}>
+      <TowerArt key={kind} kind={kind} lit className="h-36 px-6 py-3" />
+      <div className="px-3.5 pt-2 pb-3">
+        <p className="font-display text-lg leading-tight font-semibold text-gold">{TOWERS[kind].name}</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug">{describeStats(kind, read)}</p>
+        <p className="mt-1 text-[0.8125rem] leading-snug text-muted">{TOWERS[kind].blurb}</p>
+      </div>
+    </section>
   );
 }
 
@@ -757,7 +768,7 @@ function AimMenu({ api, towerId, onGesture, compact = false }: { api: GameApi; t
         aria-haspopup="listbox"
         aria-expanded={open}
         title={`What it aims at among the fruit in reach. ${TARGET_HINT[aim.mode]} (A cycles it.)`}
-        className={`touch-hit flex w-full items-center gap-1.5 rounded-md border border-[#c6a15a]/70 bg-[#1a1014] text-left hover:border-[#c6a15a] ${compact ? "h-7 touch:h-9 px-2 text-[0.8125rem]" : "h-8 touch:h-9 px-2.5 text-sm"}`}
+        className={`touch-hit flex w-full items-center gap-1.5 rounded-md border border-brass/70 bg-deep text-left hover:border-brass ${compact ? "h-7 touch:h-9 px-2 text-[0.8125rem]" : "h-8 touch:h-9 px-2.5 text-sm"}`}
         onClick={() => {
           onGesture();
           setOpen((o) => !o);
@@ -772,7 +783,7 @@ function AimMenu({ api, towerId, onGesture, compact = false }: { api: GameApi; t
         <ul
           role="listbox"
           aria-label="What it aims at"
-          className="absolute bottom-full left-0 z-30 mb-1.5 w-[17rem] overflow-hidden rounded-lg border border-[#c6a15a]/70 bg-[#1a1014] py-1 shadow-2xl"
+          className="absolute bottom-full left-0 z-30 mb-1.5 w-[17rem] overflow-hidden rounded-lg border border-brass/70 bg-deep py-1 shadow-2xl"
         >
           <li className="px-3 pt-1 pb-1.5 text-[0.6875rem] tracking-[0.16em] text-gold uppercase">Aims at · A cycles</li>
           {aim.modes.map((mode) => {
@@ -781,7 +792,7 @@ function AimMenu({ api, towerId, onGesture, compact = false }: { api: GameApi; t
               <li key={mode} role="option" aria-selected={on}>
                 <button
                   type="button"
-                  className={`flex w-full items-start gap-2 px-3 py-1.5 touch:py-2.5 text-left hover:bg-[#3a242c] ${on ? "bg-[#2c1b21]" : ""}`}
+                  className={`flex w-full items-start gap-2 px-3 py-1.5 touch:py-2.5 text-left hover:bg-chosen ${on ? "bg-chosen" : ""}`}
                   onClick={() => {
                     onGesture();
                     api.setTarget(mode);
@@ -922,7 +933,7 @@ export function DigButtons({ api, onGesture, row = false, side = false, inPanel 
           type="button"
           title={f.title}
           disabled={f.off}
-          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-[#e6c36a] bg-[#e6c36a]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""} ${side ? "phoneland:flex-auto phoneland:px-0.5" : ""}`}
+          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-gold bg-gold/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""} ${side ? "phoneland:flex-auto phoneland:px-0.5" : ""}`}
           onClick={() => {
             onGesture();
             tone(320, 0.08, "triangle", 0.04);
@@ -976,7 +987,7 @@ export function TowerButtons({
                   type="button"
                   aria-pressed={on}
                   title={mode === "auto" ? "Goes off on its own when fruit crowd in or near the door" : "Goes off only when you press Engage"}
-                  className={`h-9 cursor-pointer rounded-lg border px-2 text-[0.8125rem] ${on ? "border-[#c6a15a] bg-[#c6a15a]/25 text-parchment" : "border-line text-muted hover:border-[#c6a15a]"}`}
+                  className={`h-9 cursor-pointer rounded-lg border px-2 text-[0.8125rem] ${on ? "border-brass bg-brass/25 text-parchment" : "border-line text-muted hover:border-brass"}`}
                   onClick={() => {
                     onGesture();
                     api.setTrigger(mode);
@@ -990,7 +1001,7 @@ export function TowerButtons({
               type="button"
               title="Set it off now: every fruit in the ring is thrown back"
               disabled={api.world.hud.phase !== "combat"}
-              className="h-9 cursor-pointer rounded-lg bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-2 text-[0.8125rem] font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="b-gold h-9 cursor-pointer rounded-lg bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-2 text-[0.8125rem] font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
               onClick={() => {
                 onGesture();
                 api.engage();
@@ -1005,7 +1016,7 @@ export function TowerButtons({
             type="button"
             title="Watch the other straight beside this tile (between waves)"
             disabled={api.world.hud.phase !== "prep"}
-            className="h-9 rounded-lg border border-[#c6a15a] px-2 text-[0.8125rem] disabled:cursor-not-allowed disabled:opacity-40"
+            className="h-9 rounded-lg border border-brass px-2 text-[0.8125rem] disabled:cursor-not-allowed disabled:opacity-40"
             onClick={() => {
               onGesture();
               api.otherStraight();
@@ -1039,7 +1050,7 @@ export function TowerButtons({
           <button
             type="button"
             title="Back room (B): upgrades for every tower of this kind"
-            className="touch-hit h-9 rounded-lg border border-[#c6a15a] px-3 text-sm"
+            className="b-btn b-btn-gilt touch-hit h-9 rounded-lg border border-brass px-3 text-sm"
             onClick={() => {
               onGesture();
               tone(200, 0.06, "triangle", 0.03);
@@ -1091,7 +1102,7 @@ function TowerInspector({
   const sideFinds = sideDig && hud.digFinds > 0;
   return (
     <div
-      className={`relative rounded-lg border border-[#c6a15a]/60 bg-[#241418] ${column ? `flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3 ${sideFinds ? "phoneland:-order-1" : ""}` : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
+      className={`relative rounded-lg border border-brass/60 bg-deep ${column ? `flex shrink-0 flex-col gap-2 py-2.5 pr-9 pl-3 ${sideFinds ? "phoneland:-order-1" : ""}` : "flex h-[5.5rem] items-center gap-3 py-1.5 pr-9 pl-3"} ${finds ? "touch:max-sm:flex-wrap touch:max-sm:content-center touch:max-sm:gap-x-2 touch:max-sm:gap-y-1 touch:max-sm:py-0" : ""}`}
     >
       <div className={column ? `flex items-center gap-3 ${sideFinds ? "phoneland:-order-2" : ""}` : "contents"}>
       <TowerIcon kind={tower.kind} className={`h-12 w-12 shrink-0 ${finds ? "touch:max-sm:hidden" : ""} ${sideDig ? "phoneland:hidden" : ""}`} />
@@ -1169,8 +1180,8 @@ export function ObjectionButton({ api, onGesture }: { api: GameApi; onGesture: (
       aria-label={ready ? `Objection! (O), ${hud.objections} left this wave` : `Objection! ${why}`}
       aria-disabled={!ready}
       title={ready ? `Objection! Throw back what's at the door (O). ${hud.objections} left this wave.` : why}
-      className={`touch-hit relative grid h-7 min-[400px]:h-8 touch:h-10 touch:max-[359px]:h-9 md:h-11 place-items-center rounded-lg border px-2 max-[399px]:px-1.5 text-[0.8125rem] font-semibold ${
-        ready ? "border-[#e6c36a] bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-ink" : "border-line/70 text-muted opacity-50"
+      className={`${ready ? "b-gold" : "b-btn"} touch-hit relative grid h-7 min-[400px]:h-8 touch:h-10 touch:max-[359px]:h-9 md:h-11 place-items-center rounded-lg border px-2 max-[399px]:px-1.5 text-[0.8125rem] font-semibold ${
+        ready ? "border-gold bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-ink" : "border-line/70 text-muted opacity-50"
       }`}
       onClick={() => {
         onGesture();

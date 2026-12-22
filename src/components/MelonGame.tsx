@@ -13,7 +13,8 @@ import { TipFit, TipOpen, Tips } from "@/components/TutorialHint";
 
 import { MynxiTutor } from "@/components/MynxiTutor";
 import { canInstall, isDesktopApp, onInstallChange, promptInstall } from "@/lib/install";
-import { BuildFooter, GameHeader } from "@/components/GameHUD";
+import { BRASS, brassLook } from "@/components/brass";
+import { BuildFooter, ChosenTower, GameHeader } from "@/components/GameHUD";
 import { CardOverlay } from "@/components/CardPicker";
 import { BackRoomTab } from "@/components/Shop";
 import { PauseMenu } from "@/components/PauseMenu";
@@ -557,7 +558,7 @@ export function MelonGame() {
   const tipDock = (where: string, fit: "full" | "line" | "button") => (
     <TipOpen.Provider value={setTipOpen}>
     <TipFit.Provider value={fit}>
-      <div data-tip-dock={where} className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
+      <div data-tip-dock={where} data-brass className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
         <Tips api={api} tutorial={!hud.tutorial && !hud.guide} />
       </div>
     </TipFit.Provider>
@@ -590,7 +591,8 @@ export function MelonGame() {
             type="button"
             aria-label={zoomed ? "Show the whole board" : "Zoom the board in"}
             aria-pressed={zoomed}
-            className="grid size-7 touch:size-11 shrink-0 place-items-center rounded-lg border border-line/70 text-parchment"
+            data-brass
+            className={`${zoomed ? BRASS.buttonOn : BRASS.button} grid size-7 touch:size-11 shrink-0 place-items-center rounded-lg border border-line/70 text-parchment`}
             onClick={toggleZoom}
           >
             {zoomed ? <ZoomOut className="size-5" aria-hidden="true" /> : <ZoomIn className="size-5" aria-hidden="true" />}
@@ -598,7 +600,7 @@ export function MelonGame() {
   ) : null;
 
   return (
-    <main data-phone={phone ?? undefined} className="relative flex h-dvh flex-col bg-ink text-parchment">
+    <main data-phone={phone ?? undefined} {...(inRun && phase !== "poster" ? brassLook(api.world) : {})} className="relative flex h-dvh flex-col bg-ink text-parchment">
       {phone ? null : (
       <GameHeader
         api={api}
@@ -615,7 +617,7 @@ export function MelonGame() {
       <div ref={bodyRef} className="flex min-h-0 flex-1 flex-col">
       <div className="flex min-h-0 flex-1">
       {phone === "landscape" ? <PhoneLeftRail {...phoneHud} width={rails.left} tips={showPlace && !tipOpen ? tipDock("rail", "button") : null} /> : column ? (
-        <aside aria-label="Build" className="flex min-h-0 shrink-0 flex-col" style={{ width: layout.left }}>
+        <aside aria-label="Build" data-brass className="b-rail flex min-h-0 shrink-0 flex-col" style={{ width: layout.left }}>
           {/* Short landscape screens: Mynxi's box heads the build column, so the board keeps all its height. */}
           {side && tutorOn ? <div key={hud.guide ?? "tips"} className="max-h-[55%] shrink-0 overflow-y-auto pt-2"><MynxiTutor api={api} onGesture={gesture} small /></div> : null}
           {/* Side layout: the tips also head the build column (capped, scrolling), never the board column.
@@ -686,9 +688,10 @@ export function MelonGame() {
       </div>
       {phone === "landscape" ? <PhoneRightRail {...phoneHud} width={rails.right} /> : null}
       {wide ? (
-        <aside aria-label="Back room column" className="relative flex min-h-0 shrink-0 flex-col py-3 pr-3" style={{ width: layout.right }}>
+        <aside aria-label="Back room column" className="b-rail relative flex min-h-0 shrink-0 flex-col px-3 py-3" style={{ width: layout.right }}>
           {tipDock("side", "full")}
           {!hud.menu ? <BackRoomTab api={api} onGesture={gesture} docked /> : null}
+          {hud.workshop == null ? <ChosenTower api={api} /> : null}
         </aside>
       ) : null}
       </div>

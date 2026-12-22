@@ -37,7 +37,7 @@ export function ChipPicture({ src, kind }: { src: string; kind: string }) {
   if (failed) {
     const s = STAND_IN[kind] ?? { fill: "#c4aa96", letter: "?" };
     return (
-      <span className="grid h-full w-full place-items-center rounded-full text-[0.6875rem] font-bold text-[#1a1014]" style={{ backgroundColor: s.fill }}>
+      <span className="grid h-full w-full place-items-center rounded-full text-[0.6875rem] font-bold text-deep" style={{ backgroundColor: s.fill }}>
         {s.letter}
       </span>
     );
@@ -155,7 +155,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
   const missing = unansweredIn(api, preview);
 
   return (
-    <div ref={box} data-board-controls className="relative z-20 shrink-0 border-b border-line/60 bg-ink/85 px-2 py-1 text-[0.8125rem]">
+    <div ref={box} data-board-controls data-brass className="relative z-20 shrink-0 border-b border-line/60 bg-ink/85 px-2 py-1 text-[0.8125rem]">
       <div className="flex items-center gap-2">
         <p className="shrink-0 text-[0.6875rem] leading-tight tracking-[0.14em] text-gold uppercase">
           {between ? `Next · wave ${preview.index + 1}` : "Still to come"}
@@ -181,7 +181,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
                   type="button"
                   aria-expanded={open === i}
                   title={`${describeEnemy(fruitFromGroup(g), api.world).name} ×${g.count}${g.door ? ` · ${DOOR_NAME[g.door]}` : ""}${g.exit ? ` · out by the ${EXIT_NAME[g.exit]}` : ""}${marks.length ? ` · ${marks.map((m) => m.text).join(", ")}` : ""}`}
-                  className={`touch-hit flex items-center gap-1 rounded-md border px-1 py-0.5 touch:min-h-9 ${g.boss ? "border-gold bg-[#3a242c]" : open === i ? "border-[#c6a15a] bg-[#2c1b21]" : "border-line/70 bg-panel/70"} hover:border-[#c6a15a]`}
+                  className={`touch-hit flex items-center gap-1 rounded-md border px-1 py-0.5 touch:min-h-9 ${g.boss ? "border-gold bg-chosen" : open === i ? "border-brass bg-chosen" : "border-line/70 bg-panel/70"} hover:border-brass`}
                   onClick={() => setOpen(open === i ? null : i)}
                   onPointerEnter={(e) => {
                     if (e.pointerType === "mouse") setOpen(i);
@@ -264,7 +264,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
         </div>
       ) : null}
       {open != null && chips[open] ? (
-        <div role="tooltip" className="absolute top-full left-2 z-30 mt-1 w-[17rem] max-w-[calc(100%-1rem)] rounded-lg border border-[#c6a15a]/70 bg-ink/95 px-3 py-2 text-left shadow-xl">
+        <div role="tooltip" className="absolute top-full left-2 z-30 mt-1 w-[17rem] max-w-[calc(100%-1rem)] rounded-lg border border-brass/70 bg-ink/95 px-3 py-2 text-left shadow-xl">
           <EnemyCardBody info={describeEnemy(fruitFromGroup(chips[open]), api.world)} preview />
           <p className="mt-1.5 text-[0.8125rem] text-muted">
             ×{chips[open].count} {between ? "next wave" : "still to come"}

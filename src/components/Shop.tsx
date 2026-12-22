@@ -93,7 +93,8 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
         data-board-controls
         data-backroom-button
         title={keyHint ? "Back room (B): upgrade every tower of a kind" : "Back room: upgrade every tower of a kind"}
-        className="relative flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-[#c6a15a] bg-[#2c1a20] px-3 text-sm leading-tight font-semibold text-gold"
+        data-brass
+        className="b-btn b-btn-gilt relative flex shrink-0 flex-col items-center justify-center gap-0.5 rounded-lg border border-brass bg-[#2c1a20] px-3 text-sm leading-tight font-semibold text-gold"
         onClick={() => {
           onGesture();
           tone(200, 0.06, "triangle", 0.03);
@@ -114,7 +115,8 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
         type="button"
         data-board-controls
         title="Back room (B): upgrade every tower of a kind"
-        className="flex w-full items-center gap-2.5 rounded-xl border border-[#c6a15a] bg-[#2c1a20]/95 px-3.5 py-3.5 text-left text-gold shadow-[0_0_14px_rgba(198,161,90,0.3)] hover:bg-[#3a242c]"
+        data-brass
+        className="b-btn b-btn-gilt flex w-full items-center gap-2.5 rounded-xl border border-[#c6a15a] bg-[#2c1a20]/95 px-3.5 py-3.5 text-left text-gold shadow-[0_0_14px_rgba(198,161,90,0.3)] hover:bg-[#3a242c]"
         onClick={() => {
           onGesture();
           tone(200, 0.06, "triangle", 0.03);
@@ -136,7 +138,8 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
         type="button"
         data-board-controls
         title="Back room (B): upgrade every tower of a kind"
-        className="absolute top-1/2 right-0 z-10 flex max-h-[calc(100%-0.5rem)] -translate-y-1/2 flex-col items-center gap-2.5 overflow-hidden rounded-l-xl border border-r-0 border-[#c6a15a] bg-[#2c1a20]/95 px-3 py-6 text-gold shadow-[0_0_14px_rgba(198,161,90,0.35)] hover:bg-[#3a242c] sm:right-3"
+        data-brass
+        className="b-btn b-btn-gilt b-side absolute top-1/2 right-0 z-10 flex max-h-[calc(100%-0.5rem)] -translate-y-1/2 flex-col items-center gap-2.5 overflow-hidden rounded-l-xl border border-r-0 border-[#c6a15a] bg-[#2c1a20]/95 px-3 py-6 text-gold shadow-[0_0_14px_rgba(198,161,90,0.35)] hover:bg-[#3a242c] sm:right-3"
         onClick={() => {
           onGesture();
           tone(200, 0.06, "triangle", 0.03);

@@ -21,8 +21,8 @@ import {
   type UpgradeId,
   type World,
 } from "@/game/engine";
-import { useRef } from "react";
-import { BookOpen, RotateCw, Droplet, Droplets, Flame, FlaskConical, FlaskRound, Lamp, Package, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
+import { useRef, type CSSProperties, type ReactNode } from "react";
+import { RotateCw, Droplet, Flame, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
 import { victoryAction } from "@/game/keys";
 import { loseLine, winLine } from "@/game/keeperVoice";
 import { tone } from "@/game/audio";
@@ -30,7 +30,11 @@ import { Dialog } from "@/components/Dialog";
 import { NewUnlocks } from "@/components/Bookmarks";
 import { NightRewards } from "@/components/GrandCatalogue";
 import { XpSummary } from "@/components/KeeperLevels";
+import { BRASS } from "@/components/brass";
+import { KEEPERS } from "@/components/keeperCards";
+import { stampPick } from "@/components/pickStamp";
 import { TowerIcon } from "@/components/TowerIcon";
+import { asset } from "@/lib/asset";
 import type { GameApi } from "@/components/ui";
 
 /**
@@ -52,6 +56,10 @@ export function CardOverlay({
   // An Acquisitions draft with more than three cards (two towers, two upgrades, maybe the Doctor's pick):
   // on a short screen the cards drop their pictures and sit two to a row where there's width, so all fit.
   const dense = hudPhase === "upgrade" && hud.night === "draft" && hud.draftOffer.length + hud.offer.length > 3;
+  const upgrade = hudPhase === "upgrade";
+  const count = hud.draftOffer.length + hud.offer.length;
+  // Up to four cards stand in one row where there's width; five make two rows of three.
+  const cols = count > 4 ? 3 : Math.max(1, count);
   // A double click takes one card, not the one that moves under the pointer after it.
   const lastPick = useRef(0);
   const again = () => {
@@ -62,12 +70,16 @@ export function CardOverlay({
   };
   return (
     // While the pause menu sits on top, the card underneath is inert: one modal dialog at a time.
-    <div className={`absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2 ${dense ? "tiny:p-2" : ""}`} inert={hud.menu != null || hud.checkout}>
-      <Dialog key={hudPhase + half} labelledBy="card-title" className={`max-h-full w-full max-w-md overflow-auto rounded-xl border border-line bg-panel p-5 outline-none phoneland:max-w-3xl phoneland:p-3 ${dense ? "short:p-4 sm:short:max-w-3xl tiny:p-3" : ""}`}>
-        {hudPhase === "upgrade" ? (
-          <>
+    <div data-brass={upgrade ? "" : undefined} className={`absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2 ${dense ? "tiny:p-2" : ""}`} inert={hud.menu != null || hud.checkout}>
+      <Dialog
+        key={hudPhase + half}
+        labelledBy="card-title"
+        className={upgrade ? "b-shelf max-h-full w-full max-w-md overflow-auto p-4 outline-none sm:p-5 phoneland:p-2.5" : "max-h-full w-full max-w-md overflow-auto rounded-xl border border-line bg-panel p-5 outline-none phoneland:max-w-3xl phoneland:p-3"}
+      >
+        {upgrade ? (
+          <div data-brass style={{ "--cols": cols } as CSSProperties}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
-              <h2 id="card-title" className={`font-display text-2xl font-semibold phoneland:text-xl ${dense ? "tiny:text-lg" : ""}`}>{hud.night === "draft" ? "Acquisitions" : "Between the waves"}</h2>
+              <h2 id="card-title" className={`font-display text-xl font-semibold text-gold sm:text-3xl phoneland:text-xl ${dense ? "tiny:text-lg" : ""}`}>{hud.night === "draft" ? "Acquisitions" : "Between the waves"}</h2>
               {/* Acquisitions: new tower cards, free at first, then for a rising price (R). */}
               {hud.night === "draft" && hud.draftOffer.length ? (
                 <RerollButton api={api} onGesture={onGesture} />
@@ -75,7 +87,7 @@ export function CardOverlay({
               {/* Check what's already checked out before choosing (C). */}
               <button
                 type="button"
-                className="shrink-0 text-sm text-gold underline decoration-gold/50 underline-offset-2 hover:decoration-gold touch:-my-3 touch:min-h-11 touch:px-2"
+                className={`${BRASS.button} shrink-0 px-3 py-1 text-sm touch:min-h-11 phoneland:-my-1`}
                 title="Your checkout card (C)"
                 onClick={() => {
                   onGesture();
@@ -85,7 +97,7 @@ export function CardOverlay({
                 Your card
               </button>
             </div>
-            <p className={`mt-1 text-sm text-muted ${dense ? "tiny:text-xs" : ""}`}>
+            <p className={`mt-1 text-sm text-muted phoneland:mt-0 phoneland:text-xs ${dense ? "tiny:text-xs" : ""}`}>
               {hud.offer.some((u) => UNHINGED.includes(u.id as UpgradeId))
                 ? "Prompt Drop: an extra pick. One card is unhinged. Read the fine print."
                 : hud.night === "draft"
@@ -108,88 +120,72 @@ export function CardOverlay({
                     ? "The last pick opened this shelf. It lasts the rest of the run."
                     : `${KEEPER_NAMES[hud.hero ?? "mynxi"].short} picks first. It lasts the rest of the run.`}
             </p>
-            {/* A phone on its side: the choices side by side, so none is cut off below the fold. */}
-            <div className={`mt-4 flex flex-col gap-2 phoneland:mt-2 phoneland:grid ${dense ? "short:mt-3 sm:short:grid sm:short:grid-cols-2 phoneland:grid-cols-2 tiny:mt-2 tiny:gap-1.5" : "phoneland:grid-cols-3"}`}>
+            <div className="b-offer mt-4 phoneland:mt-2" data-many={count > 3 ? "" : undefined}>
               {/* Acquisitions: tower cards first. Taking one adds it to the lineup for the rest of the run. */}
               {hud.draftOffer.map((kind, i) => (
-                <button
+                <PickCard
                   key={kind}
-                  type="button"
-                  className={`relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border border-[#6fa8c6] bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 ${dense ? "short:min-h-0 short:py-2 tiny:py-1.5" : ""} outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a]`}
+                  id={kind}
+                  index={i}
+                  art={<TowerIcon kind={kind} />}
+                  name={TOWERS[kind].name}
+                  tag={<span className="b-pick-tag border border-[#6fa8c6] text-[#a5d4ea]">New tower</span>}
+                  scope={`${TOWERS[kind].role} · ${TYPE_INFO[TOWER_TYPE[kind]].name} · ${TOWERS[kind].cost === 0 ? "Free" : `${TOWERS[kind].cost} seeds`}`}
+                  blurb={TOWERS[kind].blurb}
+                  dense={dense}
                   onClick={() => {
                     if (again()) return;
                     onGesture();
                     tone(420, 0.09, "triangle", 0.04);
-                    api.draftTower(kind);
+                    stampPick(i, () => api.draftTower(kind));
                   }}
-                >
-                  <span className={`shrink-0 phoneland:hidden ${dense ? "short:hidden" : ""}`}>
-                    <TowerIcon kind={kind} className="size-10" />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                      <span className="font-semibold">{TOWERS[kind].name}</span>
-                      <span className="text-xs font-semibold text-[#8fc3dd]">New tower</span>
-                      <span className="rounded-full border border-line/70 px-1.5 text-[0.6875rem] leading-4 text-muted">
-                        {TOWERS[kind].role} · {TYPE_INFO[TOWER_TYPE[kind]].name} · {TOWERS[kind].cost === 0 ? "Free" : `${TOWERS[kind].cost} seeds`}
-                      </span>
-                    </span>
-                    <span className={`mt-1 block text-sm text-muted ${dense ? "short:mt-0.5 short:leading-snug tiny:text-xs" : ""}`}>{TOWERS[kind].blurb}</span>
-                  </span>
-                  <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
-                    {i + 1}
-                  </kbd>
-                </button>
+                />
               ))}
               {hud.offer.map((u, i) => {
                 const id = u.id as UpgradeId;
                 const own = isKeeperUpgrade(hud.hero, id);
+                const index = i + hud.draftOffer.length;
                 return (
-                  <button
+                  <PickCard
                     key={u.id}
-                    type="button"
-                    className={`relative flex min-h-[4.5rem] items-center gap-3 rounded-xl border bg-panel-2 py-3 pr-9 pl-3 text-left phoneland:items-start phoneland:py-2 phoneland:pr-3 ${dense ? "short:min-h-0 short:py-2 tiny:py-1.5" : ""} outline-none hover:border-[#c6a15a] focus-visible:border-[#c6a15a] focus-visible:ring-1 focus-visible:ring-[#c6a15a] ${own ? "border-[#c6a15a]" : "border-line"}`}
+                    id={id}
+                    index={index}
+                    own={own}
+                    art={
+                      <>
+                        <UpgradeMark id={id} />
+                        {own ? <img src={KEEPERS.find((k) => k.id === hud.hero)?.portrait} alt="" className="b-pick-face" /> : null}
+                      </>
+                    }
+                    name={u.name}
+                    tag={own ? <span className="b-pick-tag">{KEEPER_NAMES[hud.hero ?? "mynxi"].short}'s own</span> : null}
+                    scope={UPGRADE_SCOPE[id]}
+                    blurb={u.blurb}
+                    dense={dense}
                     onClick={() => {
                       if (hud.night === "draft" && again()) return;
                       onGesture();
                       tone(360, 0.09, "triangle", 0.04);
-                      api.pickUpgrade(id);
+                      stampPick(index, () => api.pickUpgrade(id));
                     }}
                   >
-                    <span className={`shrink-0 phoneland:hidden ${dense ? "short:hidden" : ""}`}>
-                      <UpgradeMark id={id} />
-                    </span>
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-baseline gap-x-2 gap-y-0.5">
-                        <span className="font-semibold">{u.name}</span>
-                        {own ? (
-                          <span className="text-xs font-semibold text-gold">{KEEPER_NAMES[hud.hero ?? "mynxi"].short}'s</span>
-                        ) : null}
-                        <span className="rounded-full border border-line/70 px-1.5 text-[0.6875rem] leading-4 text-muted">{UPGRADE_SCOPE[id]}</span>
-                      </span>
-                      <span className={`mt-1 block text-sm text-muted ${dense ? "short:mt-0.5 short:leading-snug tiny:text-xs" : ""}`}>{u.blurb}</span>
-                    </span>
-                    {/* The hotkey: a keycap in the corner, so it doesn't read as a step number. */}
-                    <kbd data-keycap className="absolute top-2 right-2 hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink/40 px-1 text-center font-sans text-[0.625rem] leading-4 text-muted sm:block">
-                      {i + 1 + hud.draftOffer.length}
-                    </kbd>
-                    {/* Dr. Samodovol's extra book: a real upgrade from further along the shelves, marked as his. */}
                     {/* The Legal Elf's Prompt Drop: a joke with teeth. */}
                     {UNHINGED.includes(id) ? (
-                      <span className="pointer-events-none absolute bottom-1.5 right-2.5 rounded-sm border border-[#e86a8a]/70 bg-ink/50 px-1 font-display text-[0.625rem] text-[#f29ab0] italic">
+                      <span className="pointer-events-none absolute right-2.5 bottom-1.5 rounded-sm border border-[#e86a8a]/70 bg-ink px-1 font-display text-[0.75rem] text-[#f29ab0] italic">
                         unhinged
                       </span>
                     ) : null}
+                    {/* Dr. Samodovol's extra book: a real upgrade from further along the shelves, marked as his. */}
                     {hud.pickCards.includes(id) ? (
-                      <span className="pointer-events-none absolute bottom-1.5 right-2.5 rounded-sm border border-gold/60 bg-ink/50 px-1 font-display text-[0.625rem] text-gold italic">
+                      <span className="pointer-events-none absolute right-2.5 bottom-1.5 rounded-sm border border-gold/60 bg-ink px-1 font-display text-[0.75rem] text-gold italic">
                         Doctor's pick
                       </span>
                     ) : null}
-                  </button>
+                  </PickCard>
                 );
               })}
             </div>
-          </>
+          </div>
         ) : null}
 
         {hudPhase === "consequence" ? (
@@ -334,22 +330,73 @@ function EndCard({
   );
 }
 
-/** A drawn mark for upgrades that aren't one tower's: same 40px slot as the tower icon. */
-const UPGRADE_GLYPH: Partial<Record<UpgradeId, LucideIcon>> = {
-  juicy: Droplets,
-  rapid: Flame,
-  seeds: Package,
-  sticky: Droplet,
-  electric: Zap,
-  fines: BookOpen,
-  caliber: Weight,
-  lamp: Lamp,
-  splatter: Sparkles,
-  vial: FlaskRound,
-  distill: FlaskConical,
+/** One choice on the picker: its picture under a lamp, its name, what it's for and what it does. */
+function PickCard({
+  id,
+  index,
+  art,
+  name,
+  tag,
+  scope,
+  blurb,
+  own = false,
+  dense,
+  onClick,
+  children,
+}: {
+  id: string;
+  index: number;
+  art: ReactNode;
+  name: string;
+  tag?: ReactNode;
+  scope: string;
+  blurb: string;
+  /** The playing keeper's own card. */
+  own?: boolean;
+  dense: boolean;
+  onClick: () => void;
+  /** A tag in the bottom corner. */
+  children?: ReactNode;
+}) {
+  return (
+    <button type="button" data-pick={index} data-card={id} data-own={own ? "" : undefined} className="b-pick outline-none" onClick={onClick}>
+      <span className="b-pick-art">{art}</span>
+      <span className="min-w-0 flex-1">
+        <span className="block pr-5 font-display text-lg leading-tight font-semibold sm:pr-0 phoneland:text-base">{name}</span>
+        <span className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
+          {tag}
+          <span className="text-[0.8125rem] leading-snug font-semibold text-gold phoneland:text-xs">{scope}</span>
+        </span>
+        <span className={`mt-1 block text-sm leading-snug phoneland:text-[0.8125rem] ${dense ? "tiny:text-xs" : ""}`}>{blurb}</span>
+      </span>
+      {/* The hotkey: a keycap in the corner, so it doesn't read as a step number. */}
+      <kbd data-keycap className="b-pick-key hidden min-w-[1.25rem] rounded-[4px] border border-b-2 border-line bg-ink px-1 text-center font-sans text-[0.6875rem] leading-4 text-muted sm:block">
+        {index + 1}
+      </kbd>
+      {children}
+    </button>
+  );
+}
+
+/** Paintings for upgrades that aren't one tower's; the rest have a drawn mark. */
+const UPGRADE_PAINTED: Partial<Record<UpgradeId, string>> = {
+  fines: asset("sprites/cat-header.webp"),
+  lamp: asset("sprites/lamp.webp"),
+  juicy: asset("sprites/melon.webp"),
+  seeds: asset("sprites/shot-seed.webp"),
+  vial: asset("sprites/sig-flask.webp"),
+  distill: asset("sprites/sig-cauldron.webp"),
 };
 
-/** Every upgrade row's 40px mark: its tower's picture when it belongs to one, otherwise a drawn mark. */
+/** A drawn mark for upgrades that aren't one tower's and have no painting yet. */
+const UPGRADE_GLYPH: Partial<Record<UpgradeId, LucideIcon>> = {
+  rapid: Flame,
+  sticky: Droplet,
+  electric: Zap,
+  caliber: Weight,
+  splatter: Sparkles,
+};
+
 /** Is this the night's last shelf (no other shelf before its last wave)? Endless never has one. */
 /**
  * Acquisitions: new tower cards. The first DRAFT.freeRerolls a run are free, then each costs more
@@ -365,7 +412,7 @@ function RerollButton({ api, onGesture }: { api: GameApi; onGesture: () => void 
       type="button"
       aria-disabled={short}
       title={short ? `New tower cards cost ${price} seeds (R)` : price ? `New tower cards for ${price} seeds; the next ones cost more (R)` : `New tower cards, free: ${free} free left tonight (R)`}
-      className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#6fa8c6]/70 px-2 py-0.5 text-sm text-[#8fc3dd] hover:border-[#c6a15a] touch:min-h-9 ${short ? "opacity-50" : ""}`}
+      className={`ml-auto inline-flex shrink-0 items-center gap-1 rounded-lg border border-[#6fa8c6]/70 px-2 py-0.5 text-sm text-[#a5d4ea] hover:border-brass touch:min-h-11 ${short ? "opacity-50" : ""}`}
       onClick={() => {
         onGesture();
         if (short) return;
@@ -388,15 +435,18 @@ function lastShelf(hud: Hud) {
   return true;
 }
 
+/** An upgrade's picture: its tower's when it belongs to one, else its own painting, else a drawn mark. */
 function UpgradeMark({ id }: { id: UpgradeId }) {
   const kind = isTowerPick(id)
     ? pickParts(id).kind
     : UPGRADE_KIND[id] ?? (Object.keys(CANNON_UPGRADES) as TowerKind[]).find((k) => CANNON_UPGRADES[k] === id);
-  if (kind) return <TowerIcon kind={kind} className="size-10 shrink-0" />;
+  if (kind) return <TowerIcon kind={kind} />;
+  const painted = UPGRADE_PAINTED[id];
+  if (painted) return <img src={painted} alt="" />;
   const Glyph = UPGRADE_GLYPH[id] ?? Sparkles;
   return (
-    <span className="grid size-10 shrink-0 place-items-center rounded-lg border border-line/70 bg-ink/40 text-gold" aria-hidden="true">
-      <Glyph className="size-5" strokeWidth={1.75} />
+    <span className="b-pick-glyph" aria-hidden="true">
+      <Glyph strokeWidth={1.5} />
     </span>
   );
 }

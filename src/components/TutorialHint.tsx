@@ -33,7 +33,7 @@ export function TipCard({
   const line = fit === "line" && !more;
   if (fit === "button")
     return (
-      <button type="button" data-tip className="w-full shrink-0 rounded-lg border bg-ink px-1.5 text-left font-display text-xs leading-tight font-semibold" style={{ borderColor: `${border}b3`, color }} onClick={() => setOpen(true)}>
+      <button type="button" data-tip className="b-tip w-full shrink-0 rounded-lg border bg-ink px-1.5 text-left font-display text-xs leading-tight font-semibold" style={{ borderColor: `${border}b3`, color }} onClick={() => setOpen(true)}>
         <span className="line-clamp-3">{title}</span>
       </button>
     );
@@ -41,7 +41,7 @@ export function TipCard({
     <div
       role="status"
       data-tip
-      className="flex w-full items-start gap-2 rounded-lg border bg-ink/95 px-3 py-1.5 shadow-lg"
+      className="b-tip flex w-full items-start gap-2 rounded-lg border bg-ink/95 px-3 py-1.5 shadow-lg"
       style={{ borderColor: `${border}b3` }}
     >
       <p className={`min-w-0 flex-1 text-sm leading-snug text-parchment ${line ? "truncate" : ""}`}>
