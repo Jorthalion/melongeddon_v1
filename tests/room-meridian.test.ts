@@ -90,10 +90,10 @@ test("Meridian's runner is violet unless the player has their own carpet colour"
   w.hud.cosmetics = { ...w.hud.cosmetics, carpet: "crimson" };
   assert.equal(runnerLook(w, VIOLET_RUNNER), VIOLET_RUNNER);
   const seen = new Set<string>();
-  for (const carpet of ["blue", "green", "black"] as const) {
+  for (const carpet of ["red", "blue", "green", "black"] as const) {
     w.hud.cosmetics = { ...w.hud.cosmetics, carpet };
     seen.add(runnerLook(w, VIOLET_RUNNER).field);
   }
-  assert.equal(seen.size, 3);
+  assert.equal(seen.size, 4);
   assert.ok(!seen.has(VIOLET_RUNNER.field));
 });

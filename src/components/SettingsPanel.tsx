@@ -131,7 +131,8 @@ export function SettingsPanel({
   );
 }
 
-const CARPET_SWATCH: Record<CarpetColour, string> = { crimson: "#8d2a32", blue: "#2f4fa8", green: "#1f7a4a", black: "#26262c" };
+const CARPET_SWATCH: Record<CarpetColour, string> = { crimson: "conic-gradient(#8d2a32, #7a4fd0, #1f7f86, #b88a1e, #8d2a32)", red: "#8d2a32", blue: "#2f4fa8", green: "#1f7a4a", black: "#26262c" };
+const CARPET_NAME: Record<CarpetColour, string> = { crimson: "Room", red: "Crimson", blue: "Blue", green: "Green", black: "Black" };
 const FRAME_NAME: Record<CardFrame, string> = { plain: "Plain", gold: "Gold", ink: "Ink", archivist: "Archivist" };
 
 /** Grand Catalogue cosmetics: only once The Bindery or The Restricted Section is restored. Never changes play. */
@@ -155,21 +156,21 @@ function Appearance({ api, onGesture, label }: { api: GameApi; onGesture: () => 
       {open.includes("carpets") ? (
         <div>
           <p className={label}>Carpet</p>
-          <div className="grid grid-cols-4 overflow-hidden rounded-[5px] border border-[#e2c78a]/85" role="radiogroup" aria-label="Carpet colour">
+          <div className="grid grid-cols-5 overflow-hidden rounded-[5px] border border-[#e2c78a]/85" role="radiogroup" aria-label="Carpet colour">
             {CARPET_COLOURS.map((c) => (
               <button
                 key={c}
                 type="button"
                 role="radio"
                 aria-checked={hud.cosmetics.carpet === c}
-                className={seg(hud.cosmetics.carpet === c)}
+                className={`${seg(hud.cosmetics.carpet === c)} flex min-h-11 flex-col items-center justify-center gap-0.5`}
                 onClick={() => {
                   onGesture();
                   api.setCosmetics({ carpet: c });
                 }}
               >
-                <span className="mr-1 inline-block size-2.5 rounded-full align-middle" style={{ backgroundColor: CARPET_SWATCH[c] }} aria-hidden="true" />
-                {c === "crimson" ? "Room" : c[0].toUpperCase() + c.slice(1)}
+                <span className="size-2.5 rounded-full" style={{ background: CARPET_SWATCH[c] }} aria-hidden="true" />
+                <span className="text-xs">{CARPET_NAME[c]}</span>
               </button>
             ))}
           </div>
