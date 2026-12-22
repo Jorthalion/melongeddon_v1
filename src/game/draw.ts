@@ -3191,6 +3191,8 @@ function drawShelves(
     if (underBell(c, r)) continue;
     // The Rotunda's desk stands on its own cell: drawn by drawDoors, not as a shelf.
     if (board.desk && c === board.desk[0] && r === board.desk[1]) continue;
+    // The Flooded Basement's pipe and gauge have their cells to themselves: drawn by drawBasement, not on a bookcase.
+    if ([board.pipe, board.gauge].some((p) => p && c === p[0] && r === p[1])) continue;
     // Meridian Nexus: desks, filing cabinets, vats and partition walls, by code.
     if (drawMeridianShelf(ctx, world, c, r)) continue;
     const x = c * CELL + CELL / 2;
