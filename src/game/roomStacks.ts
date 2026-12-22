@@ -1,0 +1,469 @@
+/**
+ * The Stacks as a room (drawRoom.ts): the library's oldest and grandest hall at midnight. Towering walnut
+ * bookcases line the walls under a carved cornice, rolling ladders hang from a brass rail, carved piers and corner
+ * columns hold the room up, and brass lamps leave warm pools on a quiet parquet. The visitors come in through a
+ * curtained doorway on the left along an embroidered runner, and leave by the door on the right.
+ *
+ * The middle of the board is kept plain (parquet, no clutter) so the towers and the fruit read first; the detail
+ * is round the edges. Every piece comes from the library kit (roomLibrary.ts) so the other grand rooms can reuse
+ * it; each named slot draws its painting once the file is listed in DELIVERED, and the kit's code until then.
+ */
+import { CELL, type World } from "./engine";
+import { addArt, fitImage, ready, registerScene, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
+import { contactShadow, loosePage, lyingBook } from "./roomProps.ts";
+import {
+  BRASS,
+  balustrade,
+  bookCart,
+  bookcaseBay,
+  brassLamp,
+  cardCatalogue,
+  carvedPillar,
+  cornice,
+  doorway,
+  drawRunner,
+  embroideredRunnerMaterial,
+  freestandingCase,
+  globe,
+  leatherChair,
+  lectern,
+  librarianDesk,
+  libraryLadder,
+  parquetMaterial,
+  pierTop,
+  pilaster,
+  readingBook,
+  readingTable,
+  sconce,
+  sideShelves,
+  tableStack,
+  teacup,
+  wingback,
+  type Dir,
+} from "./roomLibrary.ts";
+
+const C = CELL;
+
+/**
+ * Painted files that exist in public/sprites/stacks/ (name without .webp). None yet: the whole room is the kit's
+ * code. Add a name when its file lands (the slots are listed in the notes' Stacks manifest).
+ */
+const DELIVERED: string[] = [];
+addArt(Object.fromEntries(DELIVERED.map((n) => [`stk:${n}`, `sprites/stacks/${n}.webp`])));
+const slot = (art: Art, name: string) => (ready(art[`stk:${name}`]) ? art[`stk:${name}`] : undefined);
+
+/** The walls round the board: the bookcase wall we face at the back, side walls lined with shelves, a balustrade. */
+const FRAME: Frame = { l: 22, t: 60, r: 22, b: 16 };
+
+/** The back wall's bays: pilasters every PITCH px, from the inside of one corner column to the other. */
+const WALL_X0 = -6;
+const WALL_X1 = 16 * C + 6;
+const BAYS = 14;
+const PITCH = (WALL_X1 - WALL_X0) / BAYS;
+const PIL = 9;
+/** Pilasters carrying a sconce, by index. */
+const SCONCES = [2, 5, 9, 12];
+const sconceX = (i: number) => WALL_X0 + i * PITCH + PIL / 2;
+/** The two rolling ladders: where each hangs on the rail, and how far its foot is pulled out. */
+const LADDERS = [
+  { x: 3.25 * C, pull: 2, seed: 3 },
+  { x: 11.55 * C, pull: 9, seed: 8 },
+];
+/** The entrance (left wall) and the way out (right wall), as tile rows. */
+const ENTRY_ROW = 5;
+const EXIT_ROW = 7;
+
+function lightsFor(world: World): RoomLight[] {
+  const W = world.w;
+  return [
+    // Sconces on the bookcase wall.
+    ...SCONCES.map((i) => ({ x: sconceX(i), y: 4, r: 120, color: "255,190,112", a: 0.3, flicker: 0.12 })),
+    // The reading lamp on the table by the entrance, the catalogue's lamp, the librarian's lamp, the far table's lamp.
+    { x: 0.42 * C, y: 2.3 * C, r: 160, color: "255,192,112", a: 0.42, flicker: 0.15 },
+    { x: 9.5 * C, y: 0.25 * C, r: 150, color: "255,196,120", a: 0.36, flicker: 0.12 },
+    { x: 14.6 * C, y: 1.35 * C, r: 160, color: "255,192,112", a: 0.42, flicker: 0.15 },
+    { x: 8.4 * C, y: 8.2 * C, r: 160, color: "255,188,108", a: 0.42, flicker: 0.15 },
+    // Light through the doorways: the lit corridor beyond the entrance, dimmer past the way out.
+    { x: -10, y: (ENTRY_ROW + 0.5) * C, r: 125, color: "255,184,100", a: 0.36, flicker: 0 },
+    { x: W + 10, y: (EXIT_ROW + 0.5) * C, r: 95, color: "255,176,96", a: 0.18, flicker: 0 },
+  ];
+}
+
+/** Which way shadows fall at (x, y): away from the nearest lamp. */
+function shadowDir(world: World, x: number, y: number): Dir {
+  let best: Dir = { x: 0.3, y: 1 };
+  let near = Infinity;
+  for (const l of lightsFor(world)) {
+    const d = Math.hypot(x - l.x, y - l.y);
+    if (d < near && d > 1) {
+      near = d;
+      best = { x: (x - l.x) / d, y: (y - l.y) / d };
+    }
+  }
+  return best;
+}
+
+// --- 1. Floor ---
+
+function floor(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const { world, art } = p;
+  const W = world.w;
+  const H = world.h;
+  ctx.fillStyle = "#140b07";
+  ctx.fillRect(-FRAME.l, -FRAME.t, W + FRAME.l + FRAME.r, H + FRAME.t + FRAME.b);
+  const painted = slot(art, "parquet");
+  const tile = painted ?? parquetMaterial("stk:parquet");
+  const pat = tile ? ctx.createPattern(tile, "repeat") : null;
+  if (pat && tile) {
+    const k = 192 / (tile instanceof HTMLImageElement ? tile.naturalWidth : tile.width);
+    pat.setTransform(new DOMMatrix().scale(k));
+    ctx.fillStyle = pat;
+    ctx.fillRect(0, 0, W, H);
+  }
+  // An inlaid border round the room: a band of lighter walnut between two fine brass lines.
+  ctx.strokeStyle = "rgba(106,65,40,0.55)";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(9, 9, W - 18, H - 18);
+  ctx.strokeStyle = "rgba(168,128,60,0.32)";
+  ctx.lineWidth = 0.8;
+  ctx.strokeRect(5.5, 5.5, W - 11, H - 11);
+  ctx.strokeRect(12.5, 12.5, W - 25, H - 25);
+  // Old polish, worn duller where people walk along the walls.
+  ctx.fillStyle = "rgba(10,6,4,0.3)";
+  ctx.fillRect(0, 0, W, H);
+  floorDetails(ctx, art);
+}
+
+/** Small signs someone was just here, all round the edges: a dropped book, loose call slips, a pencil. */
+function floorDetails(ctx: CanvasRenderingContext2D, art: Art) {
+  lyingBook(ctx, art, 14.35 * C, 5.62 * C, 0.55, 5, 18, 0, true);
+  loosePage(ctx, 15.35 * C, 2.25 * C, 0.4, 8);
+  loosePage(ctx, 0.62 * C, 3.42 * C, 0.9, 7);
+  // A pencil by the far table.
+  ctx.save();
+  ctx.translate(10.42 * C, 8.62 * C);
+  ctx.rotate(-0.4);
+  ctx.globalAlpha = 0.8;
+  ctx.fillStyle = "#b08a3a";
+  ctx.fillRect(-6, -0.7, 11, 1.4);
+  ctx.fillStyle = "#e2d2b0";
+  ctx.fillRect(5, -0.7, 1.6, 1.4);
+  ctx.restore();
+}
+
+// --- The runner ---
+
+function runner(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean {
+  const material = slot(p.art, "runner") ?? embroideredRunnerMaterial("stk:runner");
+  return drawRunner(ctx, p.world, FRAME, material, slot(p.art, "runner-corner") ?? null);
+}
+
+/** Barely worn: the pile a touch flatter down the middle, a few faint scuffs. It is the best-kept room. */
+function carpet(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number, number]>) {
+  void p;
+  let i = 0;
+  for (const [c, r] of cells) {
+    i++;
+    if (i % 3) continue;
+    ctx.fillStyle = "rgba(255,200,190,0.03)";
+    ctx.beginPath();
+    ctx.ellipse(c * C + C / 2, r * C + C / 2, 12, 7, (c + r) % 2 ? 0 : Math.PI / 2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
+// --- 3. Architecture ---
+
+function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const { world, art } = p;
+  const W = world.w;
+  const H = world.h;
+  const { l, t, r, b } = FRAME;
+  // The walls' shadows on the floor.
+  const shadow = (x0: number, y0: number, x1: number, y1: number, rx: number, ry: number, rw: number, rh: number, a: number) => {
+    const g = ctx.createLinearGradient(x0, y0, x1, y1);
+    g.addColorStop(0, `rgba(4,2,1,${a})`);
+    g.addColorStop(1, "rgba(4,2,1,0)");
+    ctx.fillStyle = g;
+    ctx.fillRect(rx, ry, rw, rh);
+  };
+  shadow(0, 0, 0, 30, 0, 0, W, 30, 0.55);
+  shadow(0, 0, 22, 0, 0, 0, 22, H, 0.45);
+  shadow(W, 0, W - 22, 0, W - 22, 0, 22, H, 0.45);
+  shadow(0, H, 0, H - 14, 0, H - 14, W, 14, 0.35);
+
+  backWall(ctx, art, W, t);
+
+  // Side walls lined with shelves, broken by the entrance (left) and the way out (right).
+  const eTop = ENTRY_ROW * C - 3;
+  const eBot = (ENTRY_ROW + 1) * C + 3;
+  const xTop = EXIT_ROW * C - 3;
+  const xBot = (EXIT_ROW + 1) * C + 3;
+  sideShelves(ctx, -l, l, 0, eTop - 7, 0, 41);
+  sideShelves(ctx, -l, l, eBot + 7, H, 0, 43);
+  sideShelves(ctx, W, r, 0, xTop - 7, W, 47);
+  sideShelves(ctx, W, r, xBot + 7, H, W, 53);
+  const entry = slot(art, "entrance");
+  if (entry) fitImage(ctx, entry, -l / 2, (eTop + eBot) / 2, l + 10, eBot - eTop + 18);
+  else doorway(ctx, -1, 0, l, eTop, eBot, 1);
+  const exit = slot(art, "exit");
+  if (exit) fitImage(ctx, exit, W + r / 2, (xTop + xBot) / 2, r + 10, xBot - xTop + 18);
+  else doorway(ctx, 1, W, r, xTop, xBot, 0.6);
+  // Piers stepping out of the side walls.
+  for (const [x, y, s] of [
+    [-l / 2, 2.5 * C, 3],
+    [-l / 2, 8.4 * C, 5],
+    [W + r / 2, 3.6 * C, 7],
+    [W + r / 2, 9.3 * C, 9],
+  ] as const)
+    pierTop(ctx, x, y, 18, s);
+
+  // The balustrade along the front, and the columns at the four corners.
+  const front = slot(art, "balustrade");
+  if (front) {
+    const pat = ctx.createPattern(front, "repeat");
+    if (pat) {
+      pat.setTransform(new DOMMatrix().translate(0, H).scale(b / front.naturalHeight));
+      ctx.fillStyle = pat;
+      ctx.fillRect(-l, H, W + l + r, b);
+    }
+  } else balustrade(ctx, -l, W + r, H + 2, b - 2, 61);
+  const pillar = slot(art, "pillar");
+  for (const [x, s] of [
+    [-l, 71],
+    [W + r - 16, 73],
+  ] as const) {
+    if (pillar) fitImage(ctx, pillar, x + 8, -t / 2 + 2, 22, t + 8);
+    else carvedPillar(ctx, x, -t, 16, t + 6, s);
+  }
+  for (const x of [-l / 2, W + r / 2]) pierTop(ctx, x, H + b / 2, 16, Math.round(x));
+}
+
+/**
+ * The back wall: bays of tall bookcases between carved pilasters, a cornice with the ladder rail, brass sconces,
+ * and the two rolling ladders.
+ */
+function backWall(ctx: CanvasRenderingContext2D, art: Art, W: number, t: number) {
+  const top = -t;
+  ctx.fillStyle = "#0e0704";
+  ctx.fillRect(WALL_X0 - 16, top, W + 44, t);
+  const cH = 9;
+  const bayTop = top + cH + 4;
+  const bayH = -2 - bayTop;
+  const painted = slot(art, "wall-bay");
+  for (let i = 0; i < BAYS; i++) {
+    const x = WALL_X0 + i * PITCH + PIL;
+    const w = PITCH - PIL;
+    if (painted) fitImage(ctx, painted, x + w / 2, bayTop + bayH / 2, w + 1, bayH);
+    else bookcaseBay(ctx, x, bayTop, w, bayH, 100 + i * 17, 3);
+  }
+  const pil = slot(art, "pilaster");
+  for (let i = 0; i <= BAYS; i++) {
+    const x = WALL_X0 + i * PITCH;
+    if (pil) fitImage(ctx, pil, x + PIL / 2, bayTop + bayH / 2, PIL + 3, bayH + 2);
+    else pilaster(ctx, x, bayTop - 1, PIL, bayH + 1, 200 + i);
+  }
+  cornice(ctx, WALL_X0 - 4, WALL_X1 + 4, top, cH);
+  for (const i of SCONCES) {
+    const s = slot(art, "sconce");
+    if (s) fitImage(ctx, s, sconceX(i), bayTop + 14, 12, 18);
+    else sconce(ctx, sconceX(i), bayTop + 20);
+  }
+  // A skirting along the foot of the wall, lit along its top edge.
+  ctx.fillStyle = "#1a0e08";
+  ctx.fillRect(WALL_X0 - 16, -3, W + 44, 3);
+  ctx.fillStyle = "rgba(168,128,60,0.5)";
+  ctx.fillRect(WALL_X0 - 16, -3, W + 44, 0.8);
+  const ladder = slot(art, "ladder");
+  for (const L of LADDERS) {
+    if (ladder) fitImage(ctx, ladder, L.x + L.pull * 0.1, (top + cH + 2 + 6) / 2, 22, t + 8);
+    else libraryLadder(ctx, L.x, top + cH + 3, 6 + L.pull * 0.3, L.pull, L.seed);
+  }
+}
+
+// --- 4. Furniture on the blocked tiles ---
+
+function props(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number, number]>) {
+  const { world, art } = p;
+  const has = new Set(cells.map(([c, r]) => `${c},${r}`));
+  const done = new Set<string>();
+  const take = (...keys: string[]) => {
+    if (!keys.every((k) => has.has(k) && !done.has(k))) return false;
+    keys.forEach((k) => done.add(k));
+    return true;
+  };
+  const dir = (x: number, y: number) => shadowDir(world, x, y);
+  /** A painted piece if it's in, fitted to its footprint (tiles c0..c1 on row r); else false. */
+  const own = (name: string, c0: number, r: number, wide: number, tall = 1.15) => {
+    const img = slot(art, name);
+    if (!img) return false;
+    contactShadow(ctx, (c0 + wide / 2) * C, (r + 0.92) * C, wide * C * 0.5, 6, 0.5);
+    fitImage(ctx, img, (c0 + wide / 2) * C, (r + 0.5) * C - (tall - 1) * C * 0.5, wide * C, tall * C);
+    return true;
+  };
+  // Every blocked tile reads as taken: a dark footprint under whatever stands there.
+  for (const [c, r] of cells) {
+    ctx.fillStyle = "rgba(0,0,0,0.22)";
+    ctx.fillRect(c * C + 3, r * C + 6, C - 6, C - 8);
+  }
+  const order = [...cells].sort((a, b) => a[1] - b[1] || a[0] - b[0]);
+  for (const [c, r] of order) {
+    const key = `${c},${r}`;
+    if (done.has(key)) continue;
+    const x = c * C;
+    const y = r * C;
+    if (key === "8,0" && take("8,0", "9,0", "10,0")) {
+      if (!own("catalogue", 8, 0, 3)) {
+        cardCatalogue(ctx, x + 3, y, 3 * C - 6, 81, dir(x + 1.5 * C, y + C), [3, 14]);
+        brassLamp(ctx, 9.5 * C, y + 2, 1.15);
+      }
+      continue;
+    }
+    if (key === "1,1" && take("1,1", "2,1")) {
+      if (!own("bookcase-double", 1, 1, 2)) freestandingCase(ctx, x + 2, y, 2 * C - 4, 11, dir(x + C, y + C), 1);
+      continue;
+    }
+    if (key === "0,2" && take("0,2", "1,2")) {
+      if (!own("reading-table", 0, 2, 2, 1)) {
+        leatherChair(ctx, x + 62, y + 11, 0.06, 1, 17);
+        readingTable(ctx, x + 4, y + 10, 2 * C - 8, 30, 21, dir(x + C, y + C));
+        brassLamp(ctx, 0.42 * C, y + 24, 1.3);
+        readingBook(ctx, x + 50, y + 23, 0.12, 17);
+        tableStack(ctx, x + 78, y + 30, 7, 3);
+      }
+      continue;
+    }
+    if (key === "13,1" && take("13,1", "14,1")) {
+      if (!own("desk", 13, 1, 2, 1.2)) {
+        librarianDesk(ctx, x + 2, y, 2 * C - 4, 31, dir(x + C, y + C));
+        brassLamp(ctx, 14.6 * C, y + 26, 1.25);
+        readingBook(ctx, x + 36, y + 30, -0.1, 13, "#23304a");
+        tableStack(ctx, x + 14, y + 34, 13, 4);
+        loosePage(ctx, x + 58, y + 34, 0.3, 7);
+        // Inkwell and pen.
+        ctx.fillStyle = "#121018";
+        ctx.beginPath();
+        ctx.arc(x + 76, y + 31, 2.4, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.strokeStyle = BRASS.light;
+        ctx.lineWidth = 0.8;
+        ctx.beginPath();
+        ctx.moveTo(x + 76, y + 31);
+        ctx.lineTo(x + 81, y + 25);
+        ctx.stroke();
+      }
+      continue;
+    }
+    if (key === "1,8" && take("1,8", "2,8")) {
+      if (!own("bookcase-low", 1, 8, 2)) freestandingCase(ctx, x + 2, y, 2 * C - 4, 23, dir(x + C, y + C), 2, true);
+      continue;
+    }
+    if (key === "8,8" && take("8,8", "9,8")) {
+      if (!own("reading-table", 8, 8, 2, 1)) {
+        leatherChair(ctx, x + 70, y + 4, -0.42, 2, 17);
+        readingTable(ctx, x + 4, y + 10, 2 * C - 8, 30, 27, dir(x + C, y + C));
+        brassLamp(ctx, 8.4 * C, y + 24, 1.3);
+        readingBook(ctx, x + 46, y + 23, -0.18, 17, "#3d1a2c");
+        teacup(ctx, x + 74, y + 26);
+      }
+      continue;
+    }
+    done.add(key);
+    const cx = x + C / 2;
+    const cy = y + C / 2;
+    switch (key) {
+      case "3,1":
+        if (!own("globe", 3, 1, 1)) globe(ctx, cx, cy, dir(cx, cy), 17);
+        break;
+      case "13,4":
+        if (!own("lectern", 13, 4, 1)) lectern(ctx, cx, cy, dir(cx, cy));
+        break;
+      case "14,4":
+        if (!own("cart", 14, 4, 1)) bookCart(ctx, cx - 2, cy, 37, dir(cx, cy));
+        break;
+      case "3,8":
+        if (!own("bookcase-single", 3, 8, 1)) freestandingCase(ctx, x + 3, y, C - 6, 29, dir(cx, cy), 1);
+        break;
+      case "4,8":
+        if (!own("armchair", 4, 8, 1)) wingback(ctx, cx, cy, -0.22, dir(cx, cy));
+        break;
+      default:
+        // Another layout of the room: a short bookcase, each one different.
+        freestandingCase(ctx, x + 3, y, C - 6, c * 13 + r * 7, dir(cx, cy), (c + r) % 3);
+    }
+  }
+}
+
+// --- 5. Shade ---
+
+function shade(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const { w: W, h: H } = p.world;
+  // A soft vignette: the corners fall away, the floor in the middle stays even.
+  const v = ctx.createRadialGradient(W * 0.5, H * 0.5, W * 0.34, W * 0.5, H * 0.5, W * 0.78);
+  v.addColorStop(0, "rgba(6,3,2,0)");
+  v.addColorStop(1, "rgba(6,3,2,0.42)");
+  ctx.fillStyle = v;
+  ctx.fillRect(-FRAME.l, -FRAME.t, W + FRAME.l + FRAME.r, H + FRAME.t + FRAME.b);
+  // The top of the wall goes up into the dark.
+  const g = ctx.createLinearGradient(0, -FRAME.t, 0, -FRAME.t + 26);
+  g.addColorStop(0, "rgba(4,2,1,0.6)");
+  g.addColorStop(1, "rgba(4,2,1,0)");
+  ctx.fillStyle = g;
+  ctx.fillRect(-FRAME.l, -FRAME.t, W + FRAME.l + FRAME.r, 26);
+}
+
+// --- 8. Particles: dust turning in the lamplight and the doorway's light, steam off the tea. ---
+
+let emitterSet: Emitter[] | null = null;
+function emitters(world: World): Emitter[] {
+  if (emitterSet) return emitterSet;
+  const lamps: Emitter[] = lightsFor(world)
+    .filter((l) => l.flicker > 0 && l.y > 20)
+    .map((l) => ({
+      count: 6,
+      life: 8,
+      color: "255,222,170",
+      a: 0.42,
+      size: 1.3,
+      sway: 5,
+      spawn: (rand) => {
+        const ang = rand() * Math.PI * 2;
+        const d = Math.sqrt(rand()) * l.r * 0.4;
+        return { x: l.x + Math.cos(ang) * d, y: l.y + Math.sin(ang) * d * 0.6 + 12, vx: (rand() - 0.5) * 2, vy: -3 - rand() * 3 };
+      },
+    }));
+  const door: Emitter = {
+    count: 8,
+    life: 9,
+    color: "255,214,160",
+    a: 0.36,
+    size: 1.2,
+    sway: 4,
+    spawn: (rand) => ({ x: rand() * 2.2 * C, y: (ENTRY_ROW - 0.3 + rand() * 1.6) * C, vx: 2 + rand() * 2, vy: (rand() - 0.5) * 2 }),
+  };
+  const tea: Emitter = {
+    count: 3,
+    life: 2.4,
+    color: "236,232,226",
+    a: 0.13,
+    size: 3,
+    sway: 2,
+    blend: "source-over",
+    spawn: (rand) => ({ x: 9.54 * C + (rand() - 0.5) * 2, y: 8.48 * C, vx: (rand() - 0.5) * 2, vy: -9 - rand() * 4 }),
+  };
+  emitterSet = [...lamps, door, tea];
+  return emitterSet;
+}
+
+registerScene("stacks", {
+  frame: FRAME,
+  floor,
+  runner,
+  carpet,
+  architecture,
+  props,
+  shade,
+  lights: lightsFor,
+  emitters,
+  grounding: { shadow: 0.45, light: 0.4 },
+});

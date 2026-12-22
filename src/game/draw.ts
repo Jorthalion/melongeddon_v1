@@ -24,6 +24,7 @@ import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
 import { drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
+import "./roomStacks.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
