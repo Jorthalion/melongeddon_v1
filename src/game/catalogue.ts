@@ -266,7 +266,8 @@ export function nightFragments(n: { night: NightId; difficulty: Difficulty; won:
 
 // ── Cosmetics ──────────────────────────────────────────────────────────────────
 
-export type CarpetColour = "crimson" | "blue" | "green" | "black";
+/** "crimson" is the room's own carpet (its name in old saves, kept so they still load); "red" is crimson chosen on purpose. */
+export type CarpetColour = "crimson" | "red" | "blue" | "green" | "black";
 export type CardFrame = "plain" | "gold" | "ink" | "archivist";
 export interface Cosmetics {
   carpet: CarpetColour;
@@ -274,9 +275,9 @@ export interface Cosmetics {
   gilded: boolean;
 }
 export const DEFAULT_COSMETICS: Cosmetics = { carpet: "crimson", frame: "plain", gilded: false };
-export const CARPET_COLOURS: CarpetColour[] = ["crimson", "blue", "green", "black"];
+export const CARPET_COLOURS: CarpetColour[] = ["crimson", "red", "blue", "green", "black"];
 /** The dye for each carpet colour (crimson = the room's own look). */
-export const CARPET_DYE: Record<CarpetColour, string | null> = { crimson: null, blue: "#2f4fa8", green: "#1f7a4a", black: "#3a3a44" };
+export const CARPET_DYE: Record<CarpetColour, string | null> = { crimson: null, red: "#8d2a32", blue: "#2f4fa8", green: "#1f7a4a", black: "#3a3a44" };
 export const CARD_FRAMES: CardFrame[] = ["plain", "gold", "ink", "archivist"];
 
 /** Keep only choices the restored rooms allow. */
