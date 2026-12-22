@@ -196,12 +196,49 @@ function cacheKey(world: World, art: Art) {
   return [world.hud.map, world.reduced ? "still" : "moving", lowMode() ? "low" : "high", stage, world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded, world.hud.cosmetics?.carpet ?? ""].join("|");
 }
 
-/** The board's on-screen scale, rounded up to a step so the cache is sharp without being repainted on every resize. */
+/** Set by MelonGame: whether the phone layout is up. Phones are short of graphics memory; desktops keep their old drawing to the pixel. */
+let phoneBoard = false;
+export function setPhoneBoard(on: boolean) {
+  phoneBoard = on;
+}
+export const onPhoneBoard = () => phoneBoard;
+
+/**
+ * The board's on-screen scale. Rounded up to a step, so the cache is sharp without being repainted on every resize;
+ * on a phone, the scale itself, so the layers hold no pixels nobody sees (layerScale spares it the repaints).
+ */
 function scaleOf(ctx: CanvasRenderingContext2D) {
   const m = ctx.getTransform();
   const s = Math.hypot(m.a, m.b) || 1;
   // Low mode keeps the cache small: two canvases at 3× of a phone's board are most of its memory.
-  return Math.min(lowMode() ? 1.5 : 3, Math.max(1, Math.ceil(s * 2) / 2));
+  const cap = lowMode() ? 1.5 : 3;
+  return phoneBoard ? Math.min(cap, Math.max(0.5, Math.round(s * 100) / 100)) : Math.min(cap, Math.max(1, Math.ceil(s * 2) / 2));
+}
+
+/** On a phone: the scale each board's layers are painted at, and the one the screen has been asking for since when. */
+const scales = new WeakMap<World, { scale: number; want: number; since: number }>();
+/** How long a new size must hold (seconds): a pinch stretches the old layers meanwhile. */
+const SETTLE = 0.2;
+/** Layers up to this many times too big are kept: zooming out again, or turning the phone back, repaints nothing. */
+const KEEP = 2.2;
+function layerScale(ctx: CanvasRenderingContext2D, world: World): number {
+  const want = scaleOf(ctx);
+  if (!phoneBoard) return want;
+  const s = scales.get(world);
+  if (!s) {
+    scales.set(world, { scale: want, want, since: 0 });
+    return want;
+  }
+  if (s.scale >= want && s.scale <= want * KEEP) {
+    s.want = s.scale;
+    return s.scale;
+  }
+  if (s.want !== want) {
+    s.want = want;
+    s.since = now();
+  }
+  if (now() - s.since >= SETTLE) s.scale = want;
+  return s.scale;
 }
 
 // --- Quality: a low-performance mode for weak phones. ---
@@ -278,7 +315,7 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, art: Art): Cache | null {
   if (typeof document === "undefined") return null;
   const key = cacheKey(world, art);
-  const scale = scaleOf(ctx);
+  const scale = layerScale(ctx, world);
   const had = caches.get(world);
   if (had && had.key === key && had.scale === scale) return had;
   const p = paintFor(world, art);
@@ -482,7 +519,7 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
   const ext = { t: step(spare.t), b: step(spare.b) };
   if (!ext.t && !ext.b) return;
   const art = withKit(sprites);
-  let scale = Math.min(lowMode() ? 1 : 2, scaleOf(ctx));
+  let scale = Math.min(lowMode() ? 1 : 2, layerScale(ctx, world));
   const key = cacheKey(world, art);
   const f = roomFrame(world);
   const x0 = -f.l;

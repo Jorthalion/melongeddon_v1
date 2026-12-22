@@ -6,7 +6,7 @@ import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from 
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawRoomBeyond, drawWorld } from "@/game/draw";
-import { roomFrame } from "@/game/drawRoom";
+import { roomFrame, setPhoneBoard } from "@/game/drawRoom";
 import { isMusicOn, isMuted, playSfx, setMusicDucked, setMusicPhase, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
 import { useHotkeys } from "@/components/hotkeys";
 import { TipFit, TipOpen, Tips } from "@/components/TutorialHint";
@@ -538,6 +538,7 @@ export function MelonGame() {
   // Phones, in a night: the room fills the screen with the controls round it (components/phone); nothing below applies.
   const phone = inRun && phase !== "poster" ? phoneMode(box.sw, box.sh, coarse) : null;
   phoneRef.current = phone;
+  setPhoneBoard(phoneMode(box.sw, box.sh, coarse) != null); // also under the poster, so the room is painted once
   const rails = phoneRails(box.sw);
   /** Mynxi's box in its low form: where her full one would squeeze the board. */
   const tutorBar = phone === "landscape" || (phone === "portrait" && box.sh < 760);

@@ -23,7 +23,7 @@ import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
 import { TOWER_ANIM, TOWER_FRAME, TOWER_SHEETS } from "./towerAnims.ts";
 import { drawMeridian, drawMeridianShelf } from "./drawMeridian.ts";
 import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "./drawBasement.ts";
-import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
+import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, onPhoneBoard, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import "./roomStacks.ts";
 import "./roomMeridian.ts";
@@ -437,6 +437,26 @@ export function drawRoomBeyond(ctx: CanvasRenderingContext2D, world: World, spar
   drawRoomExtension(ctx, world, getSprites(), spare, plain);
 }
 
+const tilePatterns = new WeakMap<HTMLImageElement, CanvasPattern>();
+/**
+ * A loaded painting as a repeating fill, made once from a canvas copy of it. Chrome sends a pattern made straight from
+ * an image down a slow path on every fill: on a phone's full-screen canvas that halved the old rooms' frame rate.
+ * Phones only: the copy is sampled a shade differently, and desktops keep their floors to the pixel.
+ */
+function tilePattern(ctx: CanvasRenderingContext2D, img: HTMLImageElement): CanvasPattern | null {
+  if (!onPhoneBoard()) return ctx.createPattern(img, "repeat");
+  let pattern = tilePatterns.get(img) ?? null;
+  if (!pattern) {
+    const c = document.createElement("canvas");
+    c.width = img.naturalWidth;
+    c.height = img.naturalHeight;
+    c.getContext("2d")!.drawImage(img, 0, 0);
+    pattern = ctx.createPattern(c, "repeat");
+    if (pattern) tilePatterns.set(img, pattern);
+  }
+  return pattern;
+}
+
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   watchWorld(world);
   const shake = world.shake;
@@ -505,7 +525,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.fillStyle = "rgba(16,12,14,0.3)";
     ctx.fillRect(0, 0, world.w, world.h);
   } else if (ready(floor)) {
-    const pattern = ctx.createPattern(floor, "repeat");
+    const pattern = tilePattern(ctx, floor);
     if (pattern) {
       ctx.fillStyle = pattern;
       ctx.fillRect(0, 0, world.w, world.h);
@@ -1807,7 +1827,7 @@ function drawBand(ctx: CanvasRenderingContext2D, world: World, art: Partial<Reco
   ctx.lineJoin = "round";
   path();
   const fabric = ready(art.carpetPath) ? art.carpetPath : ready(art.carpet) ? art.carpet : null;
-  const pattern = fabric ? ctx.createPattern(fabric, "repeat") : null;
+  const pattern = fabric ? tilePattern(ctx, fabric) : null;
   ctx.strokeStyle = "rgba(230,195,106,0.9)";
   ctx.lineWidth = CELL;
   ctx.stroke();
@@ -1856,7 +1876,7 @@ function drawCarpet(
   if (BOARDS[world.hud.map].carpet === "path") drawBand(ctx, world, art);
   else {
   if (ready(art.carpet)) {
-    const pattern = ctx.createPattern(art.carpet, "repeat");
+    const pattern = tilePattern(ctx, art.carpet);
     if (pattern) {
       ctx.fillStyle = pattern;
       for (const key of cells) {
