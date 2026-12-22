@@ -106,6 +106,8 @@ export interface RoomScene {
   ambient?(ctx: CanvasRenderingContext2D, p: RoomPaint): void;
   /** The room's particle emitters (dust in the light, steam...). */
   emitters?: (world: World) => Emitter[];
+  /** The scene draws its own way out (in props()), so draw.ts leaves its door and that door's glow off. */
+  ownExit?: boolean;
   /** Damage that builds up over the night: the stage for this moment (an integer, 0 at the start). */
   damage?: (world: World) => number;
   /** Ground the towers: a soft shadow under each, cast away from the nearest light, and lamp light on them. */

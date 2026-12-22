@@ -26,6 +26,7 @@ import { drawBasement, drawBasementFloor, drawBasementFruit, drawSoaked } from "
 import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawRoomStatic, ownsCarpet, roomScene } from "./drawRoom.ts";
 import "./roomOverflow.ts";
 import "./roomStacks.ts";
+import "./roomMeridian.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -1966,13 +1967,16 @@ function drawCarpetEnds(
     drawExits(ctx, world);
     return;
   }
-  const doorLight = ctx.createRadialGradient(end.x, end.y, 6, end.x, end.y, 78);
-  doorLight.addColorStop(0, "rgba(230,195,106,0.22)");
-  doorLight.addColorStop(1, "rgba(230,195,106,0)");
-  ctx.fillStyle = doorLight;
-  ctx.beginPath();
-  ctx.arc(end.x, end.y, 78, 0, Math.PI * 2);
-  ctx.fill();
+  const scene = roomScene(world);
+  if (!scene?.ownExit) {
+    const doorLight = ctx.createRadialGradient(end.x, end.y, 6, end.x, end.y, 78);
+    doorLight.addColorStop(0, "rgba(230,195,106,0.22)");
+    doorLight.addColorStop(1, "rgba(230,195,106,0)");
+    ctx.fillStyle = doorLight;
+    ctx.beginPath();
+    ctx.arc(end.x, end.y, 78, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const breath = 0.18 + Math.sin(world.anim * 2.2) * 0.08;
   ctx.fillStyle = `rgba(160,36,48,${breath})`;
   for (const m of mouths(world)) {
@@ -1983,7 +1987,9 @@ function drawCarpetEnds(
   // The room's own exit if it has one (Archive vault, Rare Books door, Annex hatch), else the stacks.
   const ownDoor = ROOM_ART[lookOf(world)]?.door;
   const roomDoor = ownDoor ? art[ownDoor] : undefined;
-  if (ready(roomDoor)) {
+  if (scene?.ownExit) {
+    // Already there, in the room's own layers.
+  } else if (ready(roomDoor)) {
     // Wider than the Stacks' door: keep it on the board when the carpet ends at an edge.
     const h = 70;
     const half = (h * roomDoor.naturalWidth) / roomDoor.naturalHeight / 2;
@@ -2003,7 +2009,8 @@ function drawCarpetEnds(
   if (world.hud.map === "overflow" && world.points.length >= 2) drawChute(ctx, world, end, getSprites().chuteProp);
   drawDoors(ctx, world);
   drawCompact(ctx, world);
-  drawMeridian(ctx, world);
+  // The closed wings and the way in, for a Meridian Nexus drawn without its room scene.
+  if (!scene) drawMeridian(ctx, world);
 }
 
 /**
