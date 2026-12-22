@@ -3083,6 +3083,7 @@ function drawReach(
  * How each room is lit and dyed, on top of the shared art: a colour wash over the floor ([colour, strength]),
  * the carpet's dye (its hue only, so the weave shows through), and where the room's light falls
  * (x and y as shares of the board, its reach as a share of the board's width, and its colour).
+ * The Reading Room, Sorting Room, Bell Tower and Rotunda have no wash: it dulls their painted floors.
  * The Stacks keep the original look; the Archive keeps its dark (that's its rule).
  */
 /** The room whose look a board uses: its own, or the room a test room is a version of. */
@@ -3100,21 +3101,21 @@ const ROOM_LOOK: Partial<
   // The Great Hall: cold stone and moonlight through high windows, a purple carpet of state.
   greathall: { floor: ["#5a6a8a", 0.4], carpet: "#6a2fa0", light: { x: 0.15, y: 0.0, r: 0.8, color: "170,196,255", a: 0.16 } },
   // The Reading Room: honey wood and green banker's lamps, a teal runner.
-  readingroom: { floor: ["#b08a3a", 0.3], carpet: "#1f7f86", light: { x: 0.5, y: 0.5, r: 0.6, color: "190,255,190", a: 0.1 } },
+  readingroom: { carpet: "#1f7f86", light: { x: 0.5, y: 0.5, r: 0.6, color: "190,255,190", a: 0.1 } },
   // The Sorting Room: grey concrete and strip lights, a mustard runner between the belts.
-  sorting: { floor: ["#6a7078", 0.45], carpet: "#b88a1e", light: { x: 0.5, y: 0.0, r: 0.75, color: "220,235,255", a: 0.14 } },
+  sorting: { carpet: "#b88a1e", light: { x: 0.5, y: 0.0, r: 0.75, color: "220,235,255", a: 0.14 } },
   // The Greenhouse: green glass light from above, a terracotta path.
   greenhouse: { floor: ["#4f7a3a", 0.4], carpet: "#b0552e", light: { x: 0.6, y: 0.1, r: 0.8, color: "200,255,170", a: 0.18 } },
   // The Courtyard: moonlight over the flagstones (the runner keeps the library's crimson).
   courtyard: { light: { x: 0.75, y: 0.1, r: 0.8, color: "190,205,255", a: 0.16 } },
   // The Bell Tower: cold stone, a deep red runner, moonlight through the louvres.
   // The Rotunda: warm parquet under a skylight in the middle of the room.
-  rotunda: { floor: ["#7a5636", 0.4], carpet: "#7d1c3a", light: { x: 0.55, y: 0.55, r: 0.55, color: "255,226,170", a: 0.16 } },
+  rotunda: { carpet: "#7d1c3a", light: { x: 0.55, y: 0.55, r: 0.55, color: "255,226,170", a: 0.16 } },
   // The Hall of Doors: cold marble, a plum runner, light pooled round the signpost.
   halldoors: { carpet: "#6a2346", light: { x: 0.47, y: 0.5, r: 0.5, color: "255,230,190", a: 0.14 } },
   // Meridian Nexus: cool office lino under strip lights; the runner stays crimson.
   meridian: { floor: ["#56606e", 0.5], light: { x: 0.65, y: 0.2, r: 0.8, color: "210,230,255", a: 0.12 } },
-  belltower: { floor: ["#6a6a78", 0.45], carpet: "#8a1f2a", light: { x: 0.5, y: 0.45, r: 0.5, color: "230,200,140", a: 0.14 } },
+  belltower: { carpet: "#8a1f2a", light: { x: 0.5, y: 0.45, r: 0.5, color: "230,200,140", a: 0.14 } },
 };
 
 /** The Post (pamphlet)'s straight: a faint orange wash over its tiles and an arrowhead at the corner where it goes off. */
