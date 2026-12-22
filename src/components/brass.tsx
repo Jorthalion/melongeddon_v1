@@ -153,10 +153,10 @@ export function TowerCard({
     );
   return (
     <button {...button} className={`min-h-11 min-w-0 px-0.5 py-0.5 text-center ${look}`}>
-      <TowerArt {...art} className={stat != null ? "h-8" : "h-9"} />
+      <TowerArt {...art} className="h-8 [@media(max-height:370px)]:h-7" />
       <span className="block truncate text-xs leading-tight font-semibold tracking-tight">{name}</span>
       {stat != null ? <span className="block truncate text-xs leading-tight">{stat}</span> : null}
-      <span className="flex justify-center"><Price price={price} lit={!dim} className={stat != null ? "text-xs" : "text-[0.8125rem]"} /></span>
+      <span className="flex justify-center"><Price price={price} lit={!dim} className={`leading-tight ${stat != null ? "text-xs" : "text-[0.8125rem]"}`} /></span>
     </button>
   );
 }
