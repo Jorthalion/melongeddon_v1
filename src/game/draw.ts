@@ -1,4 +1,5 @@
 import { asset } from "../lib/asset.ts";
+import { coarsePointer, lastInput } from "../lib/inputMode.ts";
 import { BOARDS, EXIT_COLOR, CANNON, FLOOR, CARPET_DYE, CELL, SIEGE, gateStrip, VERGE_NOTE, bindLeg, carpetLegs, GLOBAL_RANGE, PASSIVE, carpetInReach, reachShape, roundedSpot, roostStageFor, boardLegs, carpetInReachAll, nearestSegment, VAEL_VALUES, type TowerKind, type World } from "./engine";
 import { DRAWN_KINDS, drawBoomerangShape, drawCannon, drawGlobeShape, drawPlaneShape, drawQuillShape, drawShot, drawFootShape, drawRoost, drawGreatPlinth } from "./drawCannons.ts";
 import {
@@ -2095,12 +2096,13 @@ function drawCompact(ctx: CanvasRenderingContext2D, world: World) {
       ctx.fill();
     }
     ctx.restore();
-    // Which bay and its key; a jam says so.
+    // Which bay, and its key for anyone with a keyboard (a touch screen shows it once a key is used); a jam says so.
+    const key = !coarsePointer() || lastInput() === "key" ? ` ${i ? "]" : "["}` : "";
     ctx.save();
     ctx.font = "700 10px 'Outfit Variable', Outfit, sans-serif";
     ctx.textAlign = "center";
     ctx.fillStyle = jammed ? "#e2645a" : "#efe0bd";
-    ctx.fillText(jammed ? "JAMMED" : `Bay ${"AB"[i]} ${i ? "]" : "["}`, x, y + CELL * 0.62);
+    ctx.fillText(jammed ? "JAMMED" : `Bay ${"AB"[i]}${key}`, x, y + CELL * 0.62);
     ctx.restore();
   });
   if (hint && world.hud.phase === "prep") {
