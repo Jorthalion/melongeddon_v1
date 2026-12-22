@@ -344,6 +344,30 @@ function puddlePath(ctx: CanvasRenderingContext2D, pd: (typeof PUDDLES)[number],
   }
 }
 
+let small: HTMLCanvasElement | null = null;
+
+/**
+ * Draws something soft-edged: painted on a small canvas, then scaled up over `g` (whole canvas, its own blend mode).
+ * `px` is about a gaussian blur of that many of g's pixels. Canvas filters would do the same, but Safari, so every
+ * iPhone, hasn't got them; this looks alike everywhere. One spare canvas is reused for all of it.
+ */
+function softly(g: CanvasRenderingContext2D, px: number, paint: (ctx: CanvasRenderingContext2D) => void) {
+  // Antialiasing down and smoothing up together spread an edge by half a small pixel.
+  const k = 1 / (px * 2);
+  small ??= document.createElement("canvas");
+  small.width = Math.ceil(g.canvas.width * k) + 1;
+  small.height = Math.ceil(g.canvas.height * k) + 1;
+  const c = small.getContext("2d")!;
+  const m = g.getTransform();
+  c.setTransform(m.a * k, m.b * k, m.c * k, m.d * k, m.e * k, m.f * k);
+  paint(c);
+  g.save();
+  g.setTransform(1, 0, 0, 1, 0, 0);
+  g.imageSmoothingEnabled = true;
+  g.drawImage(small, 0, 0, small.width / k, small.height / k);
+  g.restore();
+}
+
 /**
  * One code puddle, composed once on its own canvas so its lobes read as one sheet of water. Shallow water over
  * boards, not a hole: a cool tint built up in feathered layers, so the edge fades out over the wood and the
@@ -359,9 +383,9 @@ function puddleWater(pd: (typeof PUDDLES)[number], stage: number) {
     const y = pd.r * C;
     g.scale(S, S);
     g.translate(W / 2 - x, H / 2 - y);
-    const shape = (k: number) => {
-      puddlePath(g, pd, k);
-      g.fill();
+    const shape = (k: number, c = g) => {
+      puddlePath(c, pd, k);
+      c.fill();
     };
     // Damp boards round it, feathered out.
     for (const [k, a] of [
@@ -382,72 +406,61 @@ function puddleWater(pd: (typeof PUDDLES)[number], stage: number) {
       blob(g, dx, dy, 3 + rand() * 5, 2 + rand() * 3, pd.seed * 7 + i, 0.3);
       g.fill();
     }
-    // The water: dark and clear, deepening towards the middle, its edge feathered out over the boards (a blur
-    // where the browser has canvas filters; stacked layers where it hasn't).
-    const soft = typeof (g as { filter?: unknown }).filter === "string";
-    const blur = (px: number) => {
-      if (soft) g.filter = px ? `blur(${px}px)` : "none";
-    };
-    if (soft) {
-      blur(2.2);
-      g.fillStyle = "rgba(10,20,36,0.4)";
-      shape(1);
-      blur(5);
-      g.fillStyle = "rgba(3,7,15,0.22)";
-      shape(0.62);
-    } else
-      for (let i = 0; i < 6; i++) {
-        g.fillStyle = "rgba(8,16,30,0.12)";
-        shape(1.04 - i * 0.09);
-      }
+    // The water: dark and clear, deepening towards the middle, its edge feathered out over the boards.
+    softly(g, 2.2, (c) => {
+      c.fillStyle = "rgba(10,20,36,0.4)";
+      shape(1, c);
+    });
+    softly(g, 5, (c) => {
+      c.fillStyle = "rgba(3,7,15,0.22)";
+      shape(0.62, c);
+    });
     // The sky's gloss: a cold sheen across the far half, soft-edged like the water.
     g.globalCompositeOperation = "screen";
-    const sky = g.createLinearGradient(0, y - pd.h / 2, 0, y + pd.h / 2);
-    sky.addColorStop(0, "rgba(120,150,204,0.2)");
-    sky.addColorStop(0.5, "rgba(60,80,122,0.06)");
-    sky.addColorStop(1, "rgba(40,52,80,0)");
-    g.fillStyle = sky;
-    blur(soft ? 3 : 0);
-    shape(0.9);
+    softly(g, 3, (c) => {
+      const sky = c.createLinearGradient(0, y - pd.h / 2, 0, y + pd.h / 2);
+      sky.addColorStop(0, "rgba(120,150,204,0.2)");
+      sky.addColorStop(0.5, "rgba(60,80,122,0.06)");
+      sky.addColorStop(1, "rgba(40,52,80,0)");
+      c.fillStyle = sky;
+      shape(0.9, c);
+    });
     // A bright meniscus where the far edge catches the light.
-    blur(soft ? 1 : 0);
-    g.save();
-    g.translate(0, -pd.h * 0.03);
-    g.strokeStyle = "rgba(190,210,244,0.18)";
-    g.lineWidth = 1;
-    g.beginPath();
-    g.ellipse(x, y - pd.h * 0.28, pd.w * 0.3, pd.h * 0.12, 0, Math.PI * 1.1, Math.PI * 1.9);
-    g.stroke();
-    g.restore();
-    blur(0);
+    softly(g, 1, (c) => {
+      c.translate(0, -pd.h * 0.03);
+      c.strokeStyle = "rgba(190,210,244,0.18)";
+      c.lineWidth = 1;
+      c.beginPath();
+      c.ellipse(x, y - pd.h * 0.28, pd.w * 0.3, pd.h * 0.12, 0, Math.PI * 1.1, Math.PI * 1.9);
+      c.stroke();
+    });
     g.globalCompositeOperation = "source-over";
   });
 }
 
 /**
  * A window seen in the water: its two pale panes upside down, arched at the foot, swaying, cut by dark ripples.
- * Painted sharp on its own canvas and blurred once as it's laid down (a filter on every row costs far too much).
+ * Painted small on its own canvas, so it softens as it's scaled up over the water (see softly).
  */
 function windowInWater(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, a: number) {
-  const S = 2;
+  const S = 1.25;
   const pad = 4;
   const img = texture(`ovf:window-${w}-${h.toFixed(1)}`, Math.ceil((w + pad * 2) * S), Math.ceil(h * S), (g) => {
     g.scale(S, S);
     g.translate(w / 2 + pad, 0);
-    for (let yy = 0; yy < h; yy += 0.5) {
+    for (let yy = 0; yy < h; yy += 1 / S) {
       const t = yy / h;
       const half = (w / 2) * (t < 0.6 ? 1 : Math.sqrt(Math.max(0, 1 - ((t - 0.6) / 0.4) ** 2)));
       if (half < 1.5) continue;
       const sway = Math.sin(yy * 0.55) * 1.2 * (0.4 + t);
       const gap = 0.78 + 0.22 * Math.sin(yy * 1.15 + Math.sin(yy * 0.3) * 2);
       g.fillStyle = `rgba(172,198,246,${((1 - t * 0.6) * gap).toFixed(3)})`;
-      g.fillRect(-half + sway, yy, half - 1, 0.5);
-      g.fillRect(1 + sway, yy, half - 1, 0.5);
+      g.fillRect(-half + sway, yy, half - 1, 1 / S);
+      g.fillRect(1 + sway, yy, half - 1, 1 / S);
     }
   });
   if (!img) return;
   ctx.save();
-  if (typeof (ctx as { filter?: unknown }).filter === "string") ctx.filter = "blur(0.8px)";
   ctx.globalAlpha = a;
   ctx.drawImage(img, x - w / 2 - pad, y, img.width / S, img.height / S);
   ctx.restore();
@@ -492,7 +505,6 @@ function puddleShine(pd: (typeof PUDDLES)[number], stage: number, lights: RoomLi
     const y = pd.r * C;
     g.scale(S, S);
     g.translate(W / 2 - x, H / 2 - y);
-    const soft = typeof (g as { filter?: unknown }).filter === "string";
     // The windows themselves, where a puddle lies below one; moonlight where a beam lands near it.
     for (const wx of WINDOWS) if (Math.abs(wx - x) < pd.w * 0.55) windowInWater(g, wx, y - pd.h * 0.42, 24, pd.h * 0.8, 0.5);
     for (const m of moons) {
@@ -514,11 +526,11 @@ function puddleShine(pd: (typeof PUDDLES)[number], stage: number, lights: RoomLi
       ripplyStreak(g, gx, gy - 8, 9, Math.min(pd.h * 0.85, 34), l.color, Math.min(1, 1.3 * k));
     }
     g.globalCompositeOperation = "destination-in";
-    if (soft) g.filter = `blur(${Math.min(12, pd.h * 0.2)}px)`;
-    g.fillStyle = "#000";
-    puddlePath(g, pd, 0.86);
-    g.fill();
-    if (soft) g.filter = "none";
+    softly(g, Math.min(12, pd.h * 0.2), (c) => {
+      c.fillStyle = "#000";
+      puddlePath(c, pd, 0.86);
+      c.fill();
+    });
   });
 }
 
