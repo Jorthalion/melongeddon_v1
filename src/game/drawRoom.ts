@@ -10,13 +10,26 @@
  *   5. shade         darker edges and a vignette (cached)
  *   -  door, chute   drawn by draw.ts as before
  *   6. lights        warm pools of lamp and candle light (each frame, so they can flicker)
- *   7. ambient       drips, ripples, dust (each frame; skipped with reduced motion)
+ *   -  grounding     each tower's contact shadow, cast away from the nearest light (each frame)
+ *   7. ambient       drips, ripples, machinery (each frame; skipped with reduced motion)
+ *   8. particles     the room's emitters: dust, steam, motes (each frame; off with reduced motion, fewer in low mode)
  *   -  gameplay      towers, fruit, shots and effects, untouched, on top of all of it
+ *   9. on towers     the room's lamps falling on the towers near them, a faint warm wash (each frame)
  *
  * The cached layers are painted once into two offscreen canvases (under and over the carpet) and only
- * repainted when the carpet, the blocked tiles or the loaded art change, so a room costs two image draws
- * a frame plus its lights and a handful of animated strokes. A room opts in with an entry in ROOM_SCENES;
- * every other board draws exactly as it did.
+ * repainted when the carpet, the blocked tiles, the loaded art, the damage stage or the quality change, so a
+ * room costs two image draws a frame plus its lights and a handful of animated strokes. A room opts in by
+ * registering a scene; every other board draws exactly as it did.
+ *
+ * What a scene can use (each optional beyond floor and props):
+ *   - its own art: addArt() with a prefix, slot by slot, each with a code placeholder until painted;
+ *   - a carpet material: runner() plus texture(), a pattern painted once in code or from a file;
+ *   - layered architecture: frame + architecture(), walls outside the board;
+ *   - environmental lighting: lights(), shade(), and grounding/on-tower light from the same lights;
+ *   - animated parts: ambient();
+ *   - particles: emitters();
+ *   - damage that builds up: damage(world) gives a stage, passed to every layer as p.stage;
+ *   - reduced motion (p.reduced) and a low-performance mode (p.low; see roomQuality).
  */
 import { asset } from "../lib/asset.ts";
 import { CELL, type MapId, type World } from "./engine";
@@ -31,6 +44,28 @@ export interface RoomPaint {
   t: number;
   /** Reduced motion: lights hold still and ambient animation is off. */
   reduced: boolean;
+  /** Low-performance mode: a cheaper cache, fewer particles; scenes skip their costliest extras. */
+  low: boolean;
+  /** How far the room's damage has built up over the night: 0 (as it starts) to the scene's own top stage. */
+  stage: number;
+}
+
+/** A particle emitter: so many motes alive at once, each born by spawn() and drawn as a soft square. */
+export interface Emitter {
+  /** How many are alive at once (fewer in low mode). */
+  count: number;
+  /** Seconds each lives. */
+  life: number;
+  /** A new one: where it starts and how it drifts (px per second). */
+  spawn(rand: () => number): { x: number; y: number; vx: number; vy: number };
+  /** "r,g,b". */
+  color: string;
+  /** Peak opacity. */
+  a: number;
+  size: number;
+  /** Sideways sway (px) and how fast. */
+  sway?: number;
+  blend?: GlobalCompositeOperation;
 }
 
 /** A light source: its pool (and its reflection in the room's water) and how it flickers. */
@@ -67,6 +102,12 @@ export interface RoomScene {
   shade?(ctx: CanvasRenderingContext2D, p: RoomPaint): void;
   lights?: (world: World) => RoomLight[];
   ambient?(ctx: CanvasRenderingContext2D, p: RoomPaint): void;
+  /** The room's particle emitters (dust in the light, steam...). */
+  emitters?: (world: World) => Emitter[];
+  /** Damage that builds up over the night: the stage for this moment (an integer, 0 at the start). */
+  damage?: (world: World) => number;
+  /** Ground the towers: a soft shadow under each, cast away from the nearest light, and lamp light on them. */
+  grounding?: { shadow: number; light: number };
 }
 
 const scenes: Partial<Record<MapId, RoomScene>> = {};
@@ -141,14 +182,67 @@ const cells = (keys: Iterable<string>) => [...keys].map((k) => k.split(",").map(
 function cacheKey(world: World, art: Art) {
   let loaded = 0;
   for (const img of Object.values(art)) if (ready(img)) loaded++;
-  return [world.hud.map, world.reduced ? "still" : "moving", world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded, world.hud.cosmetics?.carpet ?? ""].join("|");
+  const stage = roomScene(world)?.damage?.(world) ?? 0;
+  return [world.hud.map, world.reduced ? "still" : "moving", lowMode() ? "low" : "high", stage, world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded, world.hud.cosmetics?.carpet ?? ""].join("|");
 }
 
 /** The board's on-screen scale, rounded up to a step so the cache is sharp without being repainted on every resize. */
 function scaleOf(ctx: CanvasRenderingContext2D) {
   const m = ctx.getTransform();
   const s = Math.hypot(m.a, m.b) || 1;
-  return Math.min(3, Math.max(1, Math.ceil(s * 2) / 2));
+  // Low mode keeps the cache small: two canvases at 3× of a phone's board are most of its memory.
+  return Math.min(lowMode() ? 1.5 : 3, Math.max(1, Math.ceil(s * 2) / 2));
+}
+
+// --- Quality: a low-performance mode for weak phones. ---
+
+export type RoomQuality = "auto" | "high" | "low";
+const QUALITY_KEY = "melongeddon-roomfx";
+let quality: RoomQuality | null = null;
+/** Auto mode watches what the live layers cost: over budget for long enough and it drops to low for the session. */
+let autoLow = false;
+let liveCost = 0;
+let overFrames = 0;
+
+/** "auto" (the default), or forced "high" or "low" (saved; a ?roomfx= on the address wins, for testing). */
+export function roomQuality(): RoomQuality {
+  if (quality) return quality;
+  let q: string | null = null;
+  try {
+    q = new URLSearchParams(globalThis.location?.search ?? "").get("roomfx") ?? globalThis.localStorage?.getItem(QUALITY_KEY) ?? null;
+  } catch {
+    q = null;
+  }
+  quality = q === "high" || q === "low" ? q : "auto";
+  return quality;
+}
+
+export function setRoomQuality(q: RoomQuality) {
+  quality = q;
+  autoLow = false;
+  try {
+    globalThis.localStorage?.setItem(QUALITY_KEY, q);
+  } catch {
+    /* private mode */
+  }
+}
+
+function weakDevice() {
+  const nav = globalThis.navigator as (Navigator & { deviceMemory?: number }) | undefined;
+  if (!nav) return false;
+  return (nav.hardwareConcurrency ?? 8) <= 2 || (nav.deviceMemory ?? 8) <= 2;
+}
+
+export function lowMode(): boolean {
+  const q = roomQuality();
+  return q === "low" || (q === "auto" && (autoLow || weakDevice()));
+}
+
+/** Auto mode: the live layers over 4 ms for about two seconds of frames means a phone that can't keep up. */
+function noteCost(ms: number) {
+  liveCost = liveCost * 0.9 + ms * 0.1;
+  overFrames = liveCost > 4 ? overFrames + 1 : 0;
+  if (overFrames > 120 && roomQuality() === "auto") autoLow = true;
 }
 
 function layer(old: HTMLCanvasElement | undefined, world: World, scale: number, f: Frame) {
@@ -166,7 +260,7 @@ function blitLayer(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, world:
 }
 
 function paintFor(world: World, art: Art): RoomPaint {
-  return { world, art, t: now(), reduced: Boolean(world.reduced) };
+  return { world, art, t: now(), reduced: Boolean(world.reduced), low: lowMode(), stage: roomScene(world)?.damage?.(world) ?? 0 };
 }
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;
@@ -227,8 +321,145 @@ export function drawRoomStatic(ctx: CanvasRenderingContext2D, world: World, scen
 
 /** Layers 6 and 7: lights and ambient animation, each frame, under the gameplay. */
 export function drawRoomLive(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, sprites: Art) {
+  const start = now();
   const p = paintFor(world, withKit(sprites));
   const lights = scene.lights?.(world) ?? [];
+  liveLights(ctx, p, lights);
+  if (scene.grounding) ground(ctx, world, lights, scene.grounding.shadow);
+  if (!p.reduced) {
+    scene.ambient?.(ctx, p);
+    if (scene.emitters) particles(ctx, p, scene.emitters(world));
+  }
+  noteCost((now() - start) * 1000);
+}
+
+/** Layer 9, after the towers: the room's lamps falling on the towers near them. */
+export function drawRoomOnTowers(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene) {
+  const k = scene.grounding?.light ?? 0;
+  if (!k || lowMode() || !world.towers.length) return;
+  const lights = (scene.lights?.(world) ?? []).filter((l) => l.flicker > 0);
+  ctx.save();
+  ctx.globalCompositeOperation = "soft-light";
+  for (const t of world.towers) {
+    let best: RoomLight | null = null;
+    let near = 0;
+    for (const l of lights) {
+      const n = 1 - Math.hypot(l.x - t.x, l.y - t.y) / l.r;
+      if (n > near) {
+        near = n;
+        best = l;
+      }
+    }
+    if (!best) continue;
+    // Lit from the lamp's side: the wash sits towards the light.
+    const ang = Math.atan2(best.y - t.y, best.x - t.x);
+    const gx = t.x + Math.cos(ang) * 8;
+    const gy = t.y - 6 + Math.sin(ang) * 6;
+    const g = ctx.createRadialGradient(gx, gy, 2, gx, gy, 30);
+    g.addColorStop(0, `rgba(${best.color},${(k * near).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${best.color},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(t.x - 32, t.y - 40, 64, 64);
+  }
+  ctx.restore();
+}
+
+/** Each tower's contact shadow: dark right under it, a soft tail cast away from the nearest light. */
+function ground(ctx: CanvasRenderingContext2D, world: World, lights: RoomLight[], a: number) {
+  for (const t of world.towers) {
+    let dx = 0.25;
+    let dy = 1;
+    let best = 0;
+    for (const l of lights) {
+      const d = Math.hypot(t.x - l.x, t.y - l.y);
+      const n = 1 - d / (l.r * 1.6);
+      if (n > best && d > 1) {
+        best = n;
+        dx = (t.x - l.x) / d;
+        dy = (t.y - l.y) / d;
+      }
+    }
+    const len = 6 + best * 10;
+    const cx = t.x + dx * len * 0.6;
+    const cy = t.y + 13 + Math.max(-0.3, dy) * len * 0.35;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(Math.atan2(dy * 0.45, dx));
+    const g = ctx.createRadialGradient(0, 0, 2, 0, 0, 22 + len);
+    g.addColorStop(0, `rgba(0,0,0,${a.toFixed(3)})`);
+    g.addColorStop(1, "rgba(0,0,0,0)");
+    ctx.fillStyle = g;
+    ctx.scale(1 + best * 0.6, 0.42);
+    ctx.beginPath();
+    ctx.arc(0, 0, 22 + len, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+}
+
+// --- Particles: per room, each emitter keeps its motes alive, born again where they die. ---
+
+interface Mote {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  age: number;
+  seed: number;
+}
+const motes = new WeakMap<World, { at: number; sets: Mote[][] }>();
+
+function particles(ctx: CanvasRenderingContext2D, p: RoomPaint, emitters: Emitter[]) {
+  const rand = Math.random;
+  let st = motes.get(p.world);
+  if (!st) {
+    st = { at: p.t, sets: [] };
+    motes.set(p.world, st);
+  }
+  // Real time, capped so a tab coming back doesn't throw every mote at once.
+  const dt = Math.min(0.1, Math.max(0, p.t - st.at));
+  st.at = p.t;
+  ctx.save();
+  emitters.forEach((em, i) => {
+    const want = Math.max(1, Math.round(em.count * (p.low ? 0.35 : 1)));
+    const set = (st.sets[i] ??= []);
+    // Start spread through their lives, so the room doesn't fill in all at once.
+    while (set.length < want) set.push({ ...em.spawn(rand), age: rand() * em.life, seed: rand() * 100 });
+    set.length = want;
+    ctx.globalCompositeOperation = em.blend ?? "lighter";
+    ctx.fillStyle = `rgb(${em.color})`;
+    for (const m of set) {
+      m.age += dt;
+      if (m.age >= em.life) Object.assign(m, em.spawn(rand), { age: 0, seed: rand() * 100 });
+      m.x += m.vx * dt;
+      m.y += m.vy * dt;
+      const u = m.age / em.life;
+      const a = em.a * Math.sin(u * Math.PI);
+      if (a < 0.02) continue;
+      ctx.globalAlpha = a;
+      const sx = em.sway ? Math.sin(p.t * 0.7 + m.seed) * em.sway : 0;
+      ctx.fillRect(m.x + sx, m.y, em.size, em.size);
+    }
+  });
+  ctx.restore();
+}
+
+/** A pattern painted once in code (a carpet weave, a placeholder texture), kept by name. */
+const textures = new Map<string, HTMLCanvasElement>();
+export function texture(name: string, w: number, h: number, paint: (ctx: CanvasRenderingContext2D) => void): HTMLCanvasElement | null {
+  if (typeof document === "undefined") return null;
+  let c = textures.get(name);
+  if (!c) {
+    c = document.createElement("canvas");
+    c.width = w;
+    c.height = h;
+    paint(c.getContext("2d")!);
+    textures.set(name, c);
+  }
+  return c;
+}
+
+function liveLights(ctx: CanvasRenderingContext2D, p: RoomPaint, lights: RoomLight[]) {
   if (lights.length) {
     ctx.save();
     ctx.globalCompositeOperation = "screen";
@@ -244,7 +475,6 @@ export function drawRoomLive(ctx: CanvasRenderingContext2D, world: World, scene:
     });
     ctx.restore();
   }
-  if (!p.reduced) scene.ambient?.(ctx, p);
 }
 
 // --- Small shared helpers for scenes and props. ---
