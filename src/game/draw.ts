@@ -525,8 +525,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
   }
   const look = ROOM_LOOK[lookOf(world)];
-  if (!scene && look?.floor && floor === art.floor) {
-    // A colour wash over the shared floor, so rooms without their own tile still feel like their own room.
+  if (!scene && look?.floor && ready(floor)) {
+    // The room's colour wash, over its own painted tile as well as the shared one.
     ctx.save();
     ctx.globalCompositeOperation = "color";
     ctx.globalAlpha = look.floor[1];
