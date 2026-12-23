@@ -1,22 +1,26 @@
 /**
- * Combat feedback prototypes (feedback-proto): five looks, each on its own switch and all off by default.
+ * Combat feedback: what a night shows about shells, armour, aim and upgrades, on for every player.
  *
  * Drawing only. This file reads the world and keeps its own notes beside it (WeakMaps); it never writes to the
  * world, never uses Math.random, and works out what happened by comparing one drawn frame with the last.
  *
  *  - mortar:  the shell arcs over its shadow, with the real blast circle under the fruit it is chasing;
- *  - status:  armour by shape, bigger pips drawn over the whole crowd, larger marks on a phone;
- *  - aim:     muzzle flashes, a stronger kick, and (selected tower only) a line to its fruit;
- *  - impact:  a hit mark per kind of tower, drawn round the fruit's rim;
- *  - upgrade: towers that just got better light up and say what changed.
+ *  - status:  armour by shape, pips drawn over the whole crowd, larger marks on a phone;
+ *  - aim:     brackets on the selected tower's fruit and a line to it;
+ *  - upgrade: towers that just got better light up for a moment and say what changed.
  *
- * Switched on with `?feedback=mortar,status,aim,impact,upgrade` (or `all`) while developer mode is on.
+ * One prototype stays off: `?feedback=impact` turns it on while developer mode is on.
+ *  - impact:  a hit mark per kind of tower, drawn round the fruit's rim (on hold);
  */
 import { GLOBAL_RANGE, type TowerKind } from "./rules.ts";
 import type { World } from "./engine.ts";
 
-export const FEEDBACK_KINDS = ["mortar", "status", "aim", "impact", "upgrade"] as const;
-export type FeedbackKind = (typeof FEEDBACK_KINDS)[number];
+/** Always on in the game; only the tests turn them off, to prove a night plays the same without them. */
+export const LOOKS = ["mortar", "status", "aim", "upgrade"] as const;
+export type Look = (typeof LOOKS)[number];
+/** Off unless the address asks for them in developer mode. */
+export const PROTOTYPES = ["impact"] as const;
+export type Prototype = (typeof PROTOTYPES)[number];
 
 type Ctx = CanvasRenderingContext2D;
 type Enemy = World["enemies"][number];
@@ -26,22 +30,27 @@ type Pt = { x: number; y: number };
 type Stats = { dmg: number; range: number; interval: number };
 export type StatsOf = (towerId: number) => Stats | null;
 
-/** What is switched on right now. Read by draw.ts; written only by setFeedback. */
-export const feedback: Record<FeedbackKind, boolean> = { mortar: false, status: false, aim: false, impact: false, upgrade: false };
+/** What is drawn right now. Read by draw.ts; written only by setPrototypes and setLooks. */
+export const feedback: Record<Look | Prototype, boolean> = { mortar: true, status: true, aim: true, upgrade: true, impact: false };
 let statsOf: StatsOf | null = null;
 
-/** The looks an address asks for: `?feedback=mortar,aim` or `?feedback=all`. Unknown names are ignored. */
-export function feedbackAsked(search: string): FeedbackKind[] {
+/** The prototypes an address asks for: `?feedback=impact` or `?feedback=all`. Unknown names are ignored. */
+export function feedbackAsked(search: string): Prototype[] {
   const raw = new URLSearchParams(search).get("feedback");
   if (!raw) return [];
   const names = raw.split(",").map((s) => s.trim());
-  return FEEDBACK_KINDS.filter((k) => names.includes("all") || names.includes(k));
+  return PROTOTYPES.filter((k) => names.includes("all") || names.includes(k));
 }
 
-/** Switch on exactly these looks. `stats` reads a tower's live numbers (api.statsOf), for the upgrade look. */
-export function setFeedback(on: readonly FeedbackKind[], stats: StatsOf | null = null) {
-  for (const k of FEEDBACK_KINDS) feedback[k] = on.includes(k);
+/** Switch on exactly these prototypes. `stats` reads a tower's live numbers (api.statsOf), for the upgrade look. */
+export function setPrototypes(on: readonly Prototype[], stats: StatsOf | null = null) {
+  for (const k of PROTOTYPES) feedback[k] = on.includes(k);
   statsOf = stats;
+}
+
+/** Draw exactly these looks. For tests: the game never calls it. */
+export function setLooks(on: readonly Look[]) {
+  for (const k of LOOKS) feedback[k] = on.includes(k);
 }
 
 /** Every number the looks use. Times are world seconds, sizes world px. */
@@ -50,16 +59,16 @@ export const FEEDBACK_LOOK = {
   maxLandings: 10,
   maxGlows: 30,
   impactLife: 0.3,
-  flashLife: 0.12,
-  /** Barrel kick (px) and how long it lasts, in place of draw.ts's 3.5 px and 0.16 s. */
-  kick: 7,
-  kickTime: 0.2,
   /** A lob's height: this share of its trip, between the two limits. */
   arc: 0.42,
   arcMin: 26,
   arcMax: 78,
-  glowLife: 1.7,
-  /** Pips are at least this many CSS px in radius (never more than pipMax world px). */
+  /** An upgrade's ring and tag last this many real seconds (whatever the game speed), the last 0.3 of them fading;
+   * the last tower of a full board starts this much after the first. So every tag is gone within 1.5 s. */
+  glowLife: 1.2,
+  glowSpread: 0.3,
+  /** Pips stay small on a big board. On a phone they are at least pipCss CSS px in radius, never more than pipMax world px. */
+  pipDesk: 5,
   pipCss: 6,
   pipMax: 11,
 } as const;
@@ -77,7 +86,8 @@ interface Notes {
   foes: Map<Enemy, FoeNote>;
   lines: WeakSet<object>;
   impacts: Impact[];
-  fired: WeakMap<Tower, { cd: number; at: number }>;
+  /** The selected tower, its cooldown last frame, and when it last fired. */
+  gun: { t: Tower; cd: number; at: number } | null;
   frame: number;
   stamp: string;
   taken: number;
@@ -90,7 +100,7 @@ interface Notes {
 }
 const notes = new WeakMap<World, Notes>();
 const fresh = (): Notes => ({
-  shots: new Map(), foes: new Map(), lines: new WeakSet(), impacts: [], fired: new WeakMap(), frame: 0, stamp: "", taken: 0, count: -1,
+  shots: new Map(), foes: new Map(), lines: new WeakSet(), impacts: [], gun: null, frame: 0, stamp: "", taken: 0, count: -1,
   mods: new WeakMap(), base: new Map(), waiting: new Map(), glows: [], anim: 0,
 });
 
@@ -102,9 +112,9 @@ let small = false;
 const SPEAR = "196,140,82";
 const POINT_LINES = ["243,226,196", "230,195,106"];
 
-/** Call once per drawn frame, before anything else. Does nothing while every look is off. */
+/** Call once per drawn frame, before anything else. */
 export function beginFeedback(ctx: Ctx, world: World, phone: boolean) {
-  if (!FEEDBACK_KINDS.some((k) => feedback[k])) {
+  if (!Object.values(feedback).some(Boolean)) {
     notes.delete(world);
     return;
   }
@@ -123,7 +133,7 @@ export function beginFeedback(ctx: Ctx, world: World, phone: boolean) {
   n.anim = world.anim;
   n.frame += 1;
   if (feedback.mortar || feedback.impact) watchShots(world, n);
-  if (feedback.aim) watchFiring(world, n);
+  if (feedback.aim) watchGun(world, n);
   if (feedback.upgrade) watchUpgrades(world, n);
 }
 
@@ -200,15 +210,15 @@ function colorFor(s: Shot) {
   return ({ ink: "120,140,200", potion: "120,220,110", vial: "185,120,255", seed: "240,210,120", peel: "240,160,90", fly: "226,169,58", worm: "231,154,176" } as Record<string, string>)[s.element] ?? "255,214,120";
 }
 
-function watchFiring(world: World, n: Notes) {
-  for (const tower of world.towers) {
-    const t = tower.copy ?? tower;
-    const seen = n.fired.get(t);
-    if (!seen) n.fired.set(t, { cd: t.cd, at: -Infinity });
-    else {
-      if (t.cd > seen.cd + 0.01) seen.at = world.anim;
-      seen.cd = t.cd;
-    }
+/** A cooldown that jumps up is a shot. Only the selected tower is watched. */
+function watchGun(world: World, n: Notes) {
+  const picked = world.hud.selected == null ? undefined : world.towers.find((t) => t.id === world.hud.selected);
+  const t = picked?.copy ?? picked;
+  if (!t) n.gun = null;
+  else if (n.gun?.t !== t) n.gun = { t, cd: t.cd, at: -Infinity };
+  else {
+    if (t.cd > n.gun.cd + 0.01) n.gun.at = world.anim;
+    n.gun.cd = t.cd;
   }
 }
 
@@ -227,29 +237,42 @@ export function lobAt(s: Shot, ox: number, oy: number) {
   return { p, h: 4 * top * p * (1 - p), top };
 }
 
+/** Where a shell will land and what its blast reaches, straight from the shot the engine is flying. */
+export interface Landing {
+  x: number;
+  y: number;
+  /** The engine hurts every fruit whose centre is within this many px. */
+  r: number;
+  /** How far along the shell is, 0 to 1. */
+  p: number;
+  /** False once its fruit has died: the engine then drops the shell with no blast at all. */
+  live: boolean;
+}
+
 /**
- * The blast circles, on the carpet under the fruit. The engine's shell homes: it goes where its fruit goes and
- * bursts there, so the circle sits on that fruit and walks with it. If the fruit dies first the engine drops the
- * shell with no blast, and the circle turns to a grey cross.
+ * The blasts on their way. The engine's shell homes: it goes where its fruit goes and bursts there, so the landing
+ * point is the shot's own aim point, which walks with the fruit.
  */
-export function drawLandings(ctx: Ctx, world: World) {
+export function landings(world: World): Landing[] {
   const n = notes.get(world);
-  if (!n) return;
+  if (!n) return [];
   // Several shells after one fruit: only the one that lands first.
-  const by = new Map<string, { s: Shot; note: ShotNote; p: number }>();
+  const by = new Map<string, Landing>();
   for (const [s, note] of n.shots) {
     if (!isLob(s) || s.splash <= 0) continue;
     const { p } = lobAt(s, note.ox, note.oy);
     const key = `${s.target}:${s.splash}`;
     const best = by.get(key);
-    if (!best || p > best.p) by.set(key, { s, note, p });
+    if (!best || p > best.p) by.set(key, { x: s.tx, y: s.ty, r: s.splash, p, live: note.e != null });
   }
+  return [...by.values()].slice(0, FEEDBACK_LOOK.maxLandings);
+}
+
+/** The blast circles, on the carpet under the fruit. A shell whose fruit has died gets a grey cross: it will do nothing. */
+export function drawLandings(ctx: Ctx, world: World) {
   ctx.save();
-  let left: number = FEEDBACK_LOOK.maxLandings;
-  for (const { s, note, p } of by.values()) {
-    if (left-- <= 0) break;
-    const { tx: x, ty: y, splash: r } = s;
-    if (!note.e) {
+  for (const { x, y, r, p, live } of landings(world)) {
+    if (!live) {
       ctx.strokeStyle = "rgba(190,184,176,0.55)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -405,8 +428,8 @@ export function drawHoneyFeet(ctx: Ctx, e: Enemy, r: number) {
   ctx.restore();
 }
 
-/** On a phone a burning fruit's flames already say so by shape: its pip would only crowd out the others. */
-export const pipsToShow = <P extends { id: string }>(pips: P[]): P[] => (small ? pips.filter((p) => p.id !== "fire") : pips);
+/** A burning fruit's painted flames already say so by shape: its pip would only crowd out the others. */
+export const pipsToShow = <P extends { id: string }>(pips: P[], flames: boolean): P[] => (flames ? pips.filter((p) => p.id !== "fire") : pips);
 
 export interface PipRow<P> {
   x: number;
@@ -415,11 +438,11 @@ export interface PipRow<P> {
 }
 
 /**
- * The pip row, laid out for the whole crowd: big enough to read at this board size, the most important two only on
- * a phone, and a row that would cover another moves down by less than its own height, so it stays with its fruit.
+ * The pip row, laid out for the whole crowd: small on a big board, big enough to read on a phone (where only the most
+ * important two show), and a row that would cover another moves down by less than its own height, so it stays with its fruit.
  */
 export function layPips<P>(rows: PipRow<P>[]): { rows: PipRow<P>[]; r: number; gap: number } {
-  const r = Math.min(FEEDBACK_LOOK.pipMax, Math.max(6.5, FEEDBACK_LOOK.pipCss / scale));
+  const r = small ? Math.min(FEEDBACK_LOOK.pipMax, Math.max(6.5, FEEDBACK_LOOK.pipCss / scale)) : FEEDBACK_LOOK.pipDesk;
   const gap = r * 2 + 2;
   const placed: PipRow<P>[] = [];
   for (const row of [...rows].sort((a, b) => a.y - b.y || a.x - b.x)) {
@@ -434,28 +457,8 @@ export function layPips<P>(rows: PipRow<P>[]): { rows: PipRow<P>[]; r: number; g
 
 // ── 3. Aim ──────────────────────────────────────────────────────────────────
 
-/** Towers whose barrel turns: they get a muzzle flash. */
-const BARREL: Partial<Record<TowerKind, { len: number; color: string; shape: "blast" | "cone" | "puff" | "snap" }>> = {
-  melon: { len: 25, color: "255,196,170", shape: "blast" },
-  fire: { len: 26, color: "255,160,70", shape: "cone" },
-  freeze: { len: 26, color: "196,232,250", shape: "cone" },
-  mortar: { len: 24, color: "236,214,190", shape: "puff" },
-  spitter: { len: 24, color: "250,224,140", shape: "blast" },
-  ballista: { len: 28, color: "232,196,140", shape: "snap" },
-  reader: { len: 30, color: "255,240,210", shape: "blast" },
-  ink: { len: 24, color: "140,160,220", shape: "puff" },
-  peeler: { len: 27, color: "250,190,120", shape: "snap" },
-  bookworm: { len: 24, color: "240,180,200", shape: "puff" },
-};
 /** Towers whose shot doesn't go to the fruit in `aimAt` (they pick a spot or a random fruit when they fire): no line. */
 const NO_LINE: TowerKind[] = ["stomp", "bombard", "driver", "geese"];
-
-const sinceFired = (world: World, t: Tower) => world.anim - (notes.get(world)?.fired.get(t)?.at ?? -Infinity);
-
-/** The barrel's kick (px) for `since` seconds after a shot. */
-export function feedbackKick(since: number) {
-  return since >= 0 && since < FEEDBACK_LOOK.kickTime ? (1 - since / FEEDBACK_LOOK.kickTime) ** 2 * FEEDBACK_LOOK.kick : 0;
-}
 
 /** The fruit the selected tower will really hit next: its own aim, or for a tower that picks at random, its shot in the air. */
 export function aimedFruit(world: World): { t: Tower; e: Enemy } | null {
@@ -506,7 +509,8 @@ export function drawAimLine(ctx: Ctx, world: World, spot: (e: Enemy) => Pt) {
   const from = 26;
   const end = len - a.e.r * 1.25 - 12;
   if (end <= from) return;
-  const hot = sinceFired(world, a.t.copy ?? a.t) < 0.14;
+  // Reduce motion keeps it steady.
+  const hot = !world.reduced && world.anim - (notes.get(world)?.gun?.at ?? -Infinity) < 0.14;
   ctx.save();
   ctx.lineCap = "round";
   ctx.beginPath();
@@ -521,56 +525,7 @@ export function drawAimLine(ctx: Ctx, world: World, spot: (e: Enemy) => Pt) {
   ctx.restore();
 }
 
-/** A flash at the muzzle of every turning barrel that just fired. */
-export function drawMuzzles(ctx: Ctx, world: World) {
-  ctx.save();
-  for (const tower of world.towers) {
-    const t = tower.copy ?? tower;
-    const b = BARREL[t.kind];
-    if (!b) continue;
-    const since = sinceFired(world, t);
-    const life = b.shape === "puff" ? FEEDBACK_LOOK.flashLife * 2.2 : FEEDBACK_LOOK.flashLife;
-    if (since < 0 || since >= life) continue;
-    const k = world.reduced ? 0.35 : since / life;
-    const fade = 1 - since / life;
-    const big = tower.great ? 1.5 : 1;
-    ctx.save();
-    ctx.translate(tower.x + Math.cos(t.aim) * b.len * big, tower.y - 2 + Math.sin(t.aim) * b.len * big);
-    ctx.rotate(t.aim);
-    ctx.scale(big, big);
-    ctx.fillStyle = `rgba(${b.color},${0.95 * fade})`;
-    ctx.beginPath();
-    if (b.shape === "blast") {
-      // A four-pointed star, longest forward.
-      ctx.moveTo(16 + k * 6, 0);
-      ctx.lineTo(4, 3);
-      ctx.lineTo(2, 10);
-      ctx.lineTo(-3, 0);
-      ctx.lineTo(2, -10);
-      ctx.lineTo(4, -3);
-    } else if (b.shape === "cone") {
-      ctx.moveTo(-3, 0);
-      ctx.lineTo(18 + k * 8, 10);
-      ctx.lineTo(13 + k * 6, 0);
-      ctx.lineTo(18 + k * 8, -10);
-    } else if (b.shape === "puff") {
-      for (const [dx, dy, r] of [[4, 0, 6], [8, -6, 4.5], [8, 6, 4.5]]) {
-        ctx.moveTo(dx + k * 9 + r + k * 4, dy);
-        ctx.arc(dx + k * 9, dy * (1 + k), r + k * 4, 0, Math.PI * 2);
-      }
-    } else {
-      // A bowstring let go: two bars across the barrel.
-      ctx.rect(-2, -11, 3, 22);
-      ctx.rect(5 + k * 5, -7, 2.4, 14);
-    }
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-  ctx.restore();
-}
-
-// ── 4. Impact ───────────────────────────────────────────────────────────────
+// ── 4. Impact (prototype, off) ───────────────────────────────────────────────────────────────
 
 /** A small fixed pseudo-random number in [0, 1): the same mark each frame, and none of the game's own randomness. */
 const pick = (seed: number, k: number) => {
@@ -727,10 +682,13 @@ export function chipsFor(was: Stats, now: Stats, fitted: boolean): Chip[] {
   return better.length || !fitted ? better : [{ icon: "other", pct: 0 }];
 }
 
+/** Real seconds since it lit: the world runs `speed` times as fast as the clock. */
+const glowAge = (world: World, g: Glow) => (world.anim - g.at) / Math.max(1, world.hud.speed);
+
 function watchUpgrades(world: World, n: Notes) {
   if (!statsOf) return;
   const h = world.hud;
-  n.glows = n.glows.filter((g) => world.anim - g.at < FEEDBACK_LOOK.glowLife);
+  n.glows = n.glows.filter((g) => glowAge(world, g) < FEEDBACK_LOOK.glowLife);
   const greats = world.towers.filter((t) => t.great).length;
   const fits = Object.values(h.fitted).reduce((s, m) => s + (m?.length ?? 0), 0);
   const taken = h.upgrades.length + fits + greats;
@@ -769,7 +727,7 @@ function watchUpgrades(world: World, n: Notes) {
   n.waiting.clear();
   found.sort((a, b) => a.t.x - b.t.x || a.t.y - b.t.y);
   found.slice(0, FEEDBACK_LOOK.maxGlows).forEach((g, i) => {
-    g.at = world.anim + (world.reduced ? 0 : Math.min(0.5, i * 0.04));
+    g.at = world.anim + (world.reduced ? 0 : Math.min(FEEDBACK_LOOK.glowSpread, i * 0.03) * Math.max(1, h.speed));
     g.many = found.length;
     n.glows = n.glows.filter((o) => o.t !== g.t);
     n.glows.push(g);
@@ -821,11 +779,11 @@ export function drawUpgrades(ctx: Ctx, world: World) {
   ctx.textAlign = "left";
   ctx.textBaseline = "middle";
   for (const g of n.glows) {
-    const age = world.anim - g.at;
+    const age = glowAge(world, g);
     if (age < 0 || age >= FEEDBACK_LOOK.glowLife || !world.towers.includes(g.t)) continue;
     const { x, y } = g.t;
-    const fade = Math.min(1, (FEEDBACK_LOOK.glowLife - age) / 0.45);
-    const k = world.reduced ? 1 : Math.min(1, age / 0.35);
+    const fade = Math.min(1, (FEEDBACK_LOOK.glowLife - age) / 0.3);
+    const k = world.reduced ? 1 : Math.min(1, age / 0.25);
     const ease = 1 - (1 - k) ** 3;
     // New reach, only when it's a few towers: a board full of circles says nothing.
     if (g.many <= 4 && g.r1 > g.r0 + 1 && g.r1 < GLOBAL_RANGE) {

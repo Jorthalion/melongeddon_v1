@@ -1034,12 +1034,7 @@ function pipShape(ctx: CanvasRenderingContext2D, shape: PipShape, x: number, y: 
   }
 }
 
-/** Pips under the fruit: a shape and colour per effect, most important first, with the stack count. */
-export function drawStatusPips(ctx: CanvasRenderingContext2D, e: Enemy, look: StatusLook) {
-  if (look.pips.length) drawPipRow(ctx, e.x, e.y + e.r + 7, look.pips, STATUS_LOOK.pipR, STATUS_LOOK.pipGap);
-}
-
-/** One row of pips centred on (cx, y), each `pipR` in radius. */
+/** Pips under a fruit, centred on (cx, y), each `pipR` in radius: a shape and colour per effect, with the stack count. */
 export function drawPipRow(ctx: CanvasRenderingContext2D, cx: number, y: number, pips: Pip[], pipR: number, pipGap: number) {
   const x0 = cx - (pips.length * pipGap) / 2;
   const k = pipR / STATUS_LOOK.pipR;

@@ -12,7 +12,6 @@ import {
   drawStatusBody,
   drawStatusGround,
   drawStatusMarks,
-  drawStatusPips,
   drawPipRow,
   statusLook,
   tintedSprite,
@@ -29,10 +28,8 @@ import {
   drawImpacts,
   drawLandings,
   drawLob,
-  drawMuzzles,
   drawUpgrades,
   feedback,
-  feedbackKick,
   layPips,
   pipsToShow,
   plainFleck,
@@ -372,7 +369,6 @@ function drawPopGhosts(ctx: CanvasRenderingContext2D, now: number) {
 
 /** How far a turning barrel is kicked back along its aim (px), just after a shot. */
 function recoil(motion: TowerMotion) {
-  if (feedback.aim) return feedbackKick(motion.since);
   const RECOIL = 0.16;
   return motion.since < RECOIL ? (1 - motion.since / RECOIL) * 3.5 : 0;
 }
@@ -803,10 +799,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
 
   // Galls last, so a rider is never hidden under the pumpkin walking behind its host.
   const band = isBand(world);
-  // The selected tower's current target (a Copycat aims through its copy): a thin gold ring.
-  const picked = world.towers.find((t) => t.id === world.hud.selected);
-  const aimedAt = feedback.aim ? aimedFruit(world)?.e.id : picked ? (picked.kind === "copycat" ? picked.copy?.aimAt : picked.aimAt) : undefined;
-  // Where a point on a rounded carpet is drawn, and the pip rows kept for after the last fruit (feedback looks).
+  // The selected tower's current target (a Copycat aims through its copy).
+  const aimed = feedback.aim ? aimedFruit(world)?.e : undefined;
+  // Where a point on a rounded carpet is drawn, and the pip rows kept for after the last fruit.
   const drawnSpot = (p: { x: number; y: number }) => (band ? (roundedSpot(world.points, p.x, p.y) ?? p) : p);
   const pipRows: PipRow<Pip>[] = [];
   // Fruit that just popped, under the living ones; then note where each painted fruit is, for its own pop.
@@ -819,17 +814,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     if (drawn) ctx.translate(drawn.x - e.x, drawn.y - e.y);
     // What its statuses look like (drawStatus.ts): body, particles, ground, pips, motion.
     const sl = STATUS_LOOK.on ? statusLook(e, world, statusOpts) : null;
-    if (aimedAt === e.id && !feedback.aim) {
-      ctx.save();
-      ctx.strokeStyle = "rgba(230,195,106,0.95)";
-      ctx.lineWidth = 1.5;
-      ctx.setLineDash([5, 3]);
-      ctx.lineDashOffset = -world.anim * 20;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r + 9, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
     if (!sl && e.chill > 0) {
       ctx.strokeStyle = "rgba(106,74,138,0.85)";
       ctx.lineWidth = 2;
@@ -1021,24 +1005,6 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
       ctx.stroke();
     }
     if (feedback.status) drawGuard(ctx, e, drawnR);
-    else if (e.guard === "rind" && e.shell > 0) {
-      ctx.strokeStyle = "rgba(243,226,196,0.9)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r + 5, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (e.guard === "husk") {
-      ctx.strokeStyle = "rgba(230,195,106,0.8)";
-      ctx.lineWidth = 2;
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2);
-      ctx.stroke();
-    } else if (e.guard === "damp") {
-      ctx.fillStyle = "rgba(90,140,170,0.28)";
-      ctx.beginPath();
-      ctx.arc(e.x, e.y, e.r + 2, 0, Math.PI * 2);
-      ctx.fill();
-    }
     if (e.split) {
       ctx.strokeStyle = "rgba(243,226,196,0.9)";
       ctx.lineWidth = 2;
@@ -1103,10 +1069,9 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
     if (sl) {
       drawStatusAbove(ctx, se, sl, world.anim, faceLeft);
-      if (!feedback.status) drawStatusPips(ctx, se, sl);
-      else {
+      if (feedback.status) {
         const at = drawnSpot(e);
-        const pips = pipsToShow(sl.pips);
+        const pips = pipsToShow(sl.pips, sl.particles.some((p) => p.kind === "flame"));
         if (pips.length) pipRows.push({ x: at.x, y: at.y + drawnR + 7, pips });
       }
     } else drawPips(ctx, e);
@@ -1382,12 +1347,10 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
   }
 
-  if (feedback.aim) {
+  if (aimed) {
     // Over the whole crowd, so a fruit walking in front never hides it.
-    const aimed = world.enemies.find((e) => e.id === aimedAt);
-    if (aimed) drawAimBrackets(ctx, { ...aimed, ...drawnSpot(aimed) }, aimed.r * 1.25);
+    drawAimBrackets(ctx, { ...aimed, ...drawnSpot(aimed) }, aimed.r * 1.25);
     drawAimLine(ctx, world, drawnSpot);
-    drawMuzzles(ctx, world);
   }
 
   // A room's lamps falling on the towers near them (drawRoom.ts).

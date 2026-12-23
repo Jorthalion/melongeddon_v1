@@ -468,7 +468,7 @@ A Finnish fantasy author dropped into a medieval world, knighted for his size an
 | Tower | Cost | Role |
 |---|---|---|
 | Melon cannon | 60 | A heavy shot at whoever is furthest along the carpet. No tricks: its upgrades only make it hit harder, fire faster or reach farther |
-| Pumpkin mortar | 75 | Slow lob; the splash hits everyone nearby |
+| Pumpkin mortar | 75 | Slow lob; the splash hits everyone nearby. A circle on the carpet shows where the shell will land and how far the splash reaches. If the fruit it was thrown at pops first, the shell does nothing (a grey cross) |
 | Seed Spitter | 50 | Very fast, tiny seeds, short reach. Great on corn; bounces off shells |
 | Shelf Ballista | 80 | A spear that goes through the first four fruit in a straight line (seven with **Through and through**) |
 | Long Reader | 95 | Sees the whole board; one huge, slow shot at the toughest fruit |
@@ -503,7 +503,7 @@ Every cannon that aims picks one fruit from the ones in reach. Select it and the
 | **Boss** | Karl, the Matriarch or General Mittens first, then Strongest (the Brass Telescope: a boss, then armour, then the toughest) |
 | **First, not affected** | The front fruit that hasn't already got this cannon's effect (not burning for Fire, not frozen for Freeze, not slowed for the Still, not inked, no worm, still armoured for the Peeler, not honeyed, not in poison), then First |
 
-Each cannon starts on the **recommended** mode, the best choice for most nights: **First, not affected** for Fire, Freeze, the Still, the Ink Well, the Bookworm, the Peeler, Honeyed Heel and the R&D Cauldron; **Strongest** for the Long Reader and the Scales of Justice; **Boss** for the Brass Telescope; **First** for the rest. A new cannon of a kind starts on whatever you last set that kind to tonight. Towers that don't aim (the Bell, the Organ, the Lamp, the Orrery, the Lion Blade and so on), the Fly Hive (random) and the Mimic Chest (its own rule) have no option. While a cannon is selected, a dashed gold ring marks the fruit it's aiming at.
+Each cannon starts on the **recommended** mode, the best choice for most nights: **First, not affected** for Fire, Freeze, the Still, the Ink Well, the Bookworm, the Peeler, Honeyed Heel and the R&D Cauldron; **Strongest** for the Long Reader and the Scales of Justice; **Boss** for the Brass Telescope; **First** for the rest. A new cannon of a kind starts on whatever you last set that kind to tonight. Towers that don't aim (the Bell, the Organ, the Lamp, the Orrery, the Lion Blade and so on), the Fly Hive (random) and the Mimic Chest (its own rule) have no option. While a cannon is selected, gold brackets mark the fruit it's aiming at, with a line to it that brightens when it fires.
 
 ### Slows: ice, drowsy, daze and puddles
 
@@ -518,7 +518,7 @@ Husks ignore every one of these, except that a husk in a Still puddle still feel
 
 ### Combos: ice, fire, explosions and stings
 
-Status effects build on each other. Small coloured dots under a fruit show what it carries, with a number for stacks (hover over it for the details): amber stings, green poison, orange fire, pink worm, pale blue frost, a lilac moon for drowsy and a lilac swirl for dazed.
+Status effects build on each other. A burning fruit has flames on it. Small marks under a fruit, each its own shape and colour, show what else it carries, with a number for stacks (hover over it for the details): amber stings, green poison, pink worm, pale blue frost, a lilac moon for drowsy and a lilac swirl for dazed.
 
 **Ice and fire**
 
@@ -644,7 +644,7 @@ Everything shaping your run is on one library checkout card, stamped **DUE: DAWN
 
 ### Reading the carpet
 
-Everything on a fruit shows on the fruit itself. Its body takes one coating, for the most important effect (frozen, then burning, frost, poison, ink, honey); everything else shows as particles above it, a mark at its feet or the way it walks.
+Everything on a fruit shows on the fruit itself. **Armour** has its own shapes: a **shell** is thick broken plates (one goes with each chip), a **husk** is a crown of pointed leaves, **damp** is drops of water. Its body takes one coating, for the most important effect (frozen, then burning, frost, poison, ink, honey); everything else shows as particles above it, a mark at its feet or the way it walks.
 
 | What you see | What it means |
 |---|---|
@@ -678,9 +678,9 @@ Some fruit wear armour. Each kind only shows up on one kind of fruit, and each h
 
 | Armour | Worn by | How to spot it |
 |---|---|---|
-| **Shell** | Melons | A pale ring around the melon |
-| **Husk** | Corn | A gold ring around the corn |
-| **Damp** | Pumpkins | A blue-grey film over the pumpkin |
+| **Shell** | Melons | Thick, pale broken plates around the melon |
+| **Husk** | Corn | A crown of pointed gold leaves |
+| **Damp** | Pumpkins | Blue drops running off the pumpkin |
 | **Raw** | Pumpkins | A dashed orange ring |
 | **Split** | Pumpkins | A pale X on the pumpkin |
 | **Tough** | Pumpkins (late waves) | Nothing: it just has 20–35% more health |
