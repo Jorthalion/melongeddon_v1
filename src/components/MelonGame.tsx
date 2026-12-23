@@ -600,7 +600,7 @@ export function MelonGame() {
   ) : null;
 
   return (
-    <main data-phone={phone ?? undefined} {...(phase !== "poster" ? brassLook(api.world, inRun) : {})} className="relative flex h-dvh flex-col bg-ink text-parchment">
+    <main data-phone={phone ?? undefined} {...brassLook(api.world, inRun)} className="relative flex h-dvh flex-col bg-ink text-parchment">
       {phone ? null : (
       <GameHeader
         api={api}

@@ -972,6 +972,144 @@ main[data-look] canvas.bg-ink {
   }
 }
 
+/* --- Before the night: the room's picture in a brass frame, its name on a dark board under it (beside it sideways) --- */
+.b-intro {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: max(0.75rem, env(safe-area-inset-top)) max(0.75rem, env(safe-area-inset-right)) max(0.75rem, env(safe-area-inset-bottom)) max(0.75rem, env(safe-area-inset-left));
+}
+/* Whatever room is left over; the frame inside keeps the board's own shape (--ratio, --turn = 1 / --ratio). */
+.b-intro-view {
+  container-type: size;
+  display: grid;
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  place-items: center;
+}
+.b-intro-frame {
+  width: min(100cqw, 100cqh * var(--ratio));
+  height: min(100cqh, 100cqw * var(--turn));
+  overflow: hidden;
+  border: 4px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--b-frame) border-box;
+  box-shadow:
+    0 0 3rem rgb(var(--b-glow) / 0.2),
+    0 0.75rem 2rem rgb(0 0 0 / 0.7);
+}
+.b-intro-frame > canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 0.2rem;
+}
+.b-intro-board {
+  width: 100%;
+  max-width: 36rem;
+  max-height: 100%;
+  margin: 0 auto;
+  flex: none;
+  overflow-y: auto;
+  padding: 1rem 1.25rem;
+  text-align: center;
+}
+/* Sir Michael's: his picture, the armours, and what to press. */
+.b-armour {
+  width: 100%;
+  max-width: 64rem;
+  max-height: 100%;
+  min-height: 0;
+  margin: 0 auto;
+  flex: none;
+  display: grid;
+  gap: 0.75rem 1rem;
+  grid-template: "face list" 1fr "face go" auto / 15rem minmax(0, 1fr);
+  padding: 0.75rem;
+}
+.b-armour-face {
+  grid-area: face;
+  display: flex;
+  min-height: 0;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+.b-armour-face img {
+  width: 100%;
+  min-height: 0;
+  flex: 1 1 0;
+  object-fit: cover;
+  object-position: center 18%;
+  border: 2px solid var(--b-edge);
+  border-radius: 0.5rem;
+}
+.b-armour-list {
+  grid-area: list;
+  display: grid;
+  min-height: 0;
+  align-content: start;
+  grid-auto-rows: max-content;
+  overflow-y: auto;
+  gap: 0.5rem;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+.b-armour-go {
+  grid-area: go;
+}
+[data-look] .b-choice[data-worn] {
+  box-shadow: 0 0 24px rgb(var(--b-glow) / 0.6);
+}
+@media (orientation: portrait) {
+  .b-armour {
+    grid-template: "face" auto "list" minmax(0, 1fr) "go" auto / minmax(0, 1fr);
+  }
+  .b-armour-face {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.75rem;
+  }
+  .b-armour-face img {
+    width: 5rem;
+    height: 5rem;
+    flex: none;
+  }
+}
+/* Too low for the board's picture as well: the armours come first. */
+@media (max-height: 45rem) {
+  .b-intro:has(.b-armour) {
+    justify-content: center;
+  }
+  .b-intro:has(.b-armour) .b-intro-view {
+    display: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 31.25rem) {
+  .b-intro {
+    flex-direction: row;
+    align-items: center;
+    padding-block: 0.5rem;
+  }
+  .b-intro-view {
+    align-self: stretch;
+  }
+  .b-intro-board {
+    width: 41%;
+    margin: 0;
+    padding: 0.75rem;
+  }
+  .b-armour {
+    height: 100%;
+    gap: 0.5rem 0.625rem;
+    grid-template: "face list" minmax(0, 1fr) "go list" auto / 12.5rem minmax(0, 1fr);
+    padding: 0.5rem;
+  }
+  .b-armour-list {
+    align-content: stretch;
+    grid-auto-rows: minmax(max-content, 1fr);
+  }
+}
+
 /* --- The Grand Catalogue: rooms as paintings, dark until restored, then lit from above --- */
 [data-look] .b-room {
   background: var(--b-panel);
