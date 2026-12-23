@@ -1,8 +1,8 @@
 /*
- * Brass and Lamplight: the fight screen's and the upgrade picker's materials (components/brass.tsx).
+ * Brass and Lamplight: the materials every screen is made of (components/brass.tsx).
  *
- * Two switches keep it where it belongs. MelonGame sets data-look on <main> during a night: "lamplight", or
- * "corporate" in the Meridian Nexus. That only sets the --b-* materials below; every b-* rule needs it, so the same
+ * Two switches keep it where it belongs. MelonGame sets data-look on <main>: "lamplight", or "corporate" during a
+ * night in the Meridian Nexus. That only sets the --b-* materials below; every b-* rule needs it, so the same
  * parts on other screens look as they always did. data-brass on a container then turns the theme's colours
  * (parchment, muted, gold, line…) into that look's, for everything inside it.
  *
@@ -161,7 +161,7 @@ main[data-look] canvas.bg-ink {
   color: var(--b-plate-text);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
 }
-[data-look] .b-gold[aria-disabled="true"] {
+[data-look] .b-gold:is(:disabled, [aria-disabled="true"]) {
   background: var(--b-raised);
   border-color: var(--b-line);
   color: var(--b-muted);
@@ -669,6 +669,91 @@ main[data-look] canvas.bg-ink {
   background: var(--b-chosen);
 }
 
+/* --- Choosing a keeper: a portrait gallery. Faces along a wooden rail, the chosen one hung large --- */
+[data-look] .b-foot {
+  background: linear-gradient(0deg, var(--b-ink), var(--b-panel));
+  border-color: var(--b-edge);
+}
+.b-gallery {
+  border-radius: 0.625rem;
+  box-shadow: inset 0 0 0 1px var(--b-line);
+}
+[data-look] .b-face {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  flex-direction: column;
+  overflow: hidden;
+  border: 2px solid var(--b-line);
+  border-radius: 0.5rem;
+  background: var(--b-ink);
+  transition:
+    border-color 0.12s,
+    transform 0.12s;
+}
+.b-face-art {
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 6;
+  object-fit: cover;
+  object-position: center 18%;
+}
+/* The frames won in the Grand Catalogue. */
+[data-look] .b-face[data-frame="gold"] {
+  border-color: var(--b-edge);
+}
+[data-look] .b-face[data-frame="ink"] {
+  border-color: #2f4170;
+  box-shadow: inset 0 0 0 1px rgb(120 150 210 / 0.35);
+}
+[data-look] .b-face[data-frame="archivist"] {
+  border-color: #e6c36a;
+  box-shadow: 0 0 10px rgb(230 195 106 / 0.45);
+}
+[data-look] .b-face[data-locked] {
+  border-color: var(--b-line);
+  box-shadow: none;
+}
+.b-face[data-locked] .b-face-art {
+  filter: grayscale(1) brightness(0.62);
+}
+[data-look] .b-face[aria-checked="true"] {
+  border-color: transparent;
+  background:
+    linear-gradient(var(--b-chosen), var(--b-chosen)) padding-box,
+    var(--b-frame) border-box;
+  box-shadow: 0 0 18px rgb(var(--b-glow) / 0.35);
+}
+.b-sitter {
+  display: grid;
+  gap: 0.75rem 1rem;
+  grid-template: "art name" auto "text text" auto "towers towers" auto / 7rem minmax(0, 1fr);
+  align-items: start;
+}
+.b-sitter-art {
+  grid-area: art;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 3px solid transparent;
+  border-radius: 0.5rem;
+  background: var(--b-frame) border-box;
+}
+.b-sitter-name {
+  grid-area: name;
+}
+.b-sitter-text {
+  grid-area: text;
+}
+.b-sitter-towers {
+  grid-area: towers;
+}
+@media (min-width: 37rem) {
+  .b-sitter {
+    grid-template: "art name" auto "art text" 1fr "towers towers" auto / clamp(9rem, 26vw, 17rem) minmax(0, 1fr);
+  }
+}
+
 /* --- Pointing at things: only where there's a pointer (a tap would leave it stuck) --- */
 @media (hover: hover) {
   [data-look] .b-btn:hover:not(:disabled, [aria-disabled="true"]) {
@@ -686,6 +771,10 @@ main[data-look] canvas.bg-ink {
     background: var(--b-raised);
     border-color: var(--b-edge);
   }
+  [data-look] .b-face:not([aria-checked="true"]):hover {
+    border-color: var(--b-edge);
+    transform: translateY(-2px);
+  }
   [data-look] .b-fit[data-state="buy"]:hover {
     background: var(--b-raised);
     border-color: var(--b-seed);
@@ -701,8 +790,8 @@ main[data-look] canvas.bg-ink {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick),
-  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick):is(:hover, :active) {
+  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit),
+  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit):is(:hover, :active) {
     transition: none;
     transform: none;
   }

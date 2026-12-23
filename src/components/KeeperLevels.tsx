@@ -18,7 +18,7 @@ export function LevelBadge({ hud, hero }: { hud: Hud; hero: HeroId }) {
   const level = levelFor(hud.keepers[hero].xp);
   return (
     <span
-      className="mx-auto -mt-1 mb-1.5 inline-block rounded-md border border-[#c6a15a]/60 bg-ink/85 px-1.5 text-[0.625rem] leading-4 font-semibold text-gold"
+      className="inline-block rounded border border-brass/60 bg-ink px-1.5 text-[0.6875rem] leading-4 font-semibold text-gold"
       aria-hidden="true"
     >
       Lv {level}
