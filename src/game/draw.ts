@@ -35,6 +35,7 @@ import {
   plainFleck,
   type PipRow,
 } from "./drawFeedback.ts";
+import { calmFleck, calmLine, calmNumbers, calmRing, calmText } from "./drawCalm.ts";
 import { BUILD_ANIM, BUILD_FRAME, BUILD_SHEETS } from "./buildAnims.ts";
 import { ENEMY_ANIM, ENEMY_FRAME, ENEMY_SHEETS } from "./enemyAnims.ts";
 import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
@@ -1536,6 +1537,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   }
 
   for (const l of world.lines) {
+    if (feedback.calm && calmLine(world, l)) continue;
     ctx.strokeStyle = `rgba(${l.color},${Math.max(0, l.life / l.max)})`;
     ctx.lineWidth = l.width;
     ctx.lineCap = "round";
@@ -1576,6 +1578,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.restore();
   }
   for (const r of world.rings) {
+    if (feedback.calm && calmRing(ctx, world, r)) continue;
     const k = 1 - r.life / r.max;
     if (r.fill) {
       // Splash area: grows fast to its true radius, then fades.
@@ -1617,7 +1620,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   if (feedback.impact) drawImpacts(ctx, world, drawnSpot);
 
   for (const b of world.bits) {
-    if (plainFleck(b.color)) continue;
+    if (plainFleck(b.color) || (feedback.calm && calmFleck(world, b))) continue;
     ctx.globalAlpha = Math.max(0, b.life / b.max);
     ctx.fillStyle = b.color;
     ctx.beginPath();
@@ -1629,6 +1632,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   ctx.font = "600 13px 'Outfit Variable', Outfit, sans-serif";
   ctx.textAlign = "center";
   for (const f of world.floaters) {
+    if (feedback.calm && calmText(world, f)) continue;
     ctx.globalAlpha = Math.max(0, f.life);
     ctx.fillStyle = f.color;
     if (f.size) {
@@ -1643,6 +1647,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     } else ctx.fillText(f.text, f.x, f.y);
     ctx.globalAlpha = 1;
   }
+
+  if (feedback.calm) calmNumbers(ctx, world, drawnSpot);
 
   if (feedback.upgrade) drawUpgrades(ctx, world);
 

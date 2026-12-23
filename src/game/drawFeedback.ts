@@ -9,17 +9,19 @@
  *  - aim:     brackets on the selected tower's fruit and a line to it;
  *  - upgrade: towers that just got better light up for a moment and say what changed.
  *
- * One prototype stays off: `?feedback=impact` turns it on while developer mode is on.
+ * Two prototypes stay off: `?feedback=impact,calm` (or `all`) turns them on while developer mode is on.
  *  - impact:  a hit mark per kind of tower, drawn round the fruit's rim (on hold);
+ *  - calm:    fewer numbers, words and blast rings in a crowd (drawCalm.ts).
  */
 import { GLOBAL_RANGE, type TowerKind } from "./rules.ts";
 import type { World } from "./engine.ts";
+import { beginCalm } from "./drawCalm.ts";
 
 /** Always on in the game; only the tests turn them off, to prove a night plays the same without them. */
 export const LOOKS = ["mortar", "status", "aim", "upgrade"] as const;
 export type Look = (typeof LOOKS)[number];
 /** Off unless the address asks for them in developer mode. */
-export const PROTOTYPES = ["impact"] as const;
+export const PROTOTYPES = ["impact", "calm"] as const;
 export type Prototype = (typeof PROTOTYPES)[number];
 
 type Ctx = CanvasRenderingContext2D;
@@ -31,10 +33,10 @@ type Stats = { dmg: number; range: number; interval: number };
 export type StatsOf = (towerId: number) => Stats | null;
 
 /** What is drawn right now. Read by draw.ts; written only by setPrototypes and setLooks. */
-export const feedback: Record<Look | Prototype, boolean> = { mortar: true, status: true, aim: true, upgrade: true, impact: false };
+export const feedback: Record<Look | Prototype, boolean> = { mortar: true, status: true, aim: true, upgrade: true, impact: false, calm: false };
 let statsOf: StatsOf | null = null;
 
-/** The prototypes an address asks for: `?feedback=impact` or `?feedback=all`. Unknown names are ignored. */
+/** The prototypes an address asks for: `?feedback=calm` or `?feedback=all`. Unknown names are ignored. */
 export function feedbackAsked(search: string): Prototype[] {
   const raw = new URLSearchParams(search).get("feedback");
   if (!raw) return [];
@@ -135,6 +137,7 @@ export function beginFeedback(ctx: Ctx, world: World, phone: boolean) {
   if (feedback.mortar || feedback.impact) watchShots(world, n);
   if (feedback.aim) watchGun(world, n);
   if (feedback.upgrade) watchUpgrades(world, n);
+  if (feedback.calm) beginCalm(world, small, scale);
 }
 
 function watchShots(world: World, n: Notes) {

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import { ALL_UNLOCKED, createWorld, emptyProgress, encodeRun, stepWorld, type HeroId, type TowerKind } from "../src/game/engine.ts";
 import { FEEDBACK_LOOK, LOOKS, PROTOTYPES, aimedFruit, beginFeedback, chipsFor, feedback, feedbackAsked, isLob, landings, layPips, lobAt, pipsToShow, setLooks, setPrototypes, type Look, type Prototype } from "../src/game/drawFeedback.ts";
+import { CALM, calmCounts } from "../src/game/drawCalm.ts";
 
 // The drawing files leave ".ts" off some imports (Vite adds it); do the same here so the real drawWorld can run.
 registerHooks({
@@ -63,7 +64,7 @@ function play(looks: readonly (Look | Prototype)[], hero: HeroId, reduced = fals
   const api = createWorld(() => {}, { meta: ALL_UNLOCKED, keepers: emptyProgress(), allTricks: true, setup: { night: "midnight", map: "stacks", hero, difficulty: "normal" } });
   const w = api.world;
   const { ctx, calls } = fakeCtx();
-  const seen = { lob: 0, great: 0, fitted: 0, circles: 0 };
+  const seen = { lob: 0, great: 0, fitted: 0, circles: 0, calmest: 0 };
   api.openSetup();
   api.chooseHero(hero);
   if (hero === "michael") api.pickArmour("ember");
@@ -84,6 +85,7 @@ function play(looks: readonly (Look | Prototype)[], hero: HeroId, reduced = fals
     clock += 1000 / 60;
     drawWorld(ctx, w);
     if (landings(w).length) seen.circles += 1;
+    seen.calmest = Math.max(seen.calmest, calmCounts(w).numbers);
   };
   let kind = 0;
   for (let step = 0, waves = 0; step < 60 * 420 && !(waves >= 6 && w.hud.phase !== "combat") && w.hud.phase !== "victory" && w.hud.phase !== "defeat"; step++) {
@@ -157,13 +159,14 @@ for (const hero of ["mynxi", "michael"] as const)
     assert.equal(still.used, stillOff.used);
     assert.equal(off.out.seen.circles, 0);
     assert.ok(on.out.seen.circles > 0, "landing circles were drawn");
+    assert.ok(all.out.seen.calmest > 0 && all.out.seen.calmest <= CALM.numbers, "calm drew some damage totals, never too many");
     assert.notDeepEqual(on.out.calls, off.out.calls, "the looks did draw something");
   });
 
 test("four looks are on for everyone; the prototypes are off until the address asks", () => {
-  assert.deepEqual(feedback, { mortar: true, status: true, aim: true, upgrade: true, impact: false });
+  assert.deepEqual(feedback, { mortar: true, status: true, aim: true, upgrade: true, impact: false, calm: false });
   assert.deepEqual(feedbackAsked(""), []);
-  assert.deepEqual(feedbackAsked("?feedback=impact,mortar,nonsense"), ["impact"]);
+  assert.deepEqual(feedbackAsked("?feedback=calm,mortar,nonsense"), ["calm"]);
   assert.deepEqual(feedbackAsked("?feedback=all"), [...PROTOTYPES]);
 });
 
