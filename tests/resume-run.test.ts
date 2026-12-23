@@ -107,3 +107,18 @@ test("a night saved between waves resumes between waves; a broken save is refuse
   run(b, 60);
   assert.notEqual(b.world.hud.phase, "combat", "the resumed wave ends");
 });
+
+test("a night saved before bellGain and Acquisitions' lineup still resumes", () => {
+  const a = startNight();
+  const old = JSON.parse(a.saveRun()!);
+  delete old.vars.bellGain;
+  old.vars.bellRushed = true;
+  delete old.world.hud.drafted;
+  delete old.world.hud.draftOffer;
+  const raw = JSON.stringify(old);
+  const b = createWorld(() => {}, { allTricks: true });
+  assert.equal(b.runCheck(raw), "");
+  assert.equal(b.resumeRun(raw), true);
+  assert.deepEqual(b.world.hud.drafted, []);
+  assert.ok(JSON.parse(b.saveRun()!).vars.bellGain > 0, "an early bell still counts as early");
+});

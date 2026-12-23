@@ -1157,6 +1157,9 @@ export function decodeRun(raw: string): { v: number; dev?: boolean; world: Recor
     if (!snap.world || typeof snap.world !== "object" || !snap.world.hud || typeof snap.world.hud !== "object") return null;
     if (!snap.vars || typeof snap.vars !== "object") return null;
     if (!RUN_PHASES.includes(snap.world.hud.phase) || !Array.isArray(snap.world.towers)) return null;
+    // Nights saved before Acquisitions have no lineup: empty, as on every other night. (An Acquisitions night must have its own.)
+    const h = snap.world.hud;
+    if (h.night !== "draft") for (const k of ["drafted", "draftOffer"]) if (h[k] === undefined) h[k] = [];
     return snap;
   } catch {
     return null;
@@ -6336,7 +6339,7 @@ export function createWorld(
     const worldWhy = shapeProblem(world, w, new Set(["hud", "sfx", "hover", "reduced", "step"]), "world");
     if (worldWhy) return worldWhy;
     for (const k of Object.keys(runVars())) if (!(k in v) && !RUN_VARS_OPTIONAL.has(k)) return `counter ${k} missing`;
-    const varsWhy = shapeProblem(runVars(), v, new Set(), "vars");
+    const varsWhy = shapeProblem(runVars(), v, new Set([...RUN_VARS_OPTIONAL].filter((k) => !(k in v))), "vars");
     if (varsWhy) return varsWhy;
     // Sane numbers.
     if (h.waveCount !== nightLength(h.night)) return "wrong night length";
