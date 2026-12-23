@@ -46,7 +46,7 @@ export function XpBar({ xp, label = true }: { xp: number; label?: boolean }) {
         aria-valuemax={100}
         aria-valuenow={pct}
       >
-        <div className="h-full rounded-full bg-[linear-gradient(90deg,#9a7438,#d4b06a)]" style={{ width: `${pct}%` }} />
+        <div className="h-full b-fill rounded-full" style={{ width: `${pct}%` }} />
       </div>
     </div>
   );
@@ -56,7 +56,7 @@ export function XpBar({ xp, label = true }: { xp: number; label?: boolean }) {
 export function PerkPicker({ api, onGesture }: { api: ReturnType<typeof createWorld>; onGesture: () => void }) {
   const hud = api.world.hud;
   const hero = hud.hero;
-  const label = "text-[0.625rem] tracking-[0.22em] text-gold uppercase";
+  const label = "text-xs tracking-[0.18em] text-gold uppercase";
   if (!hero) {
     return (
       <div>
@@ -100,13 +100,8 @@ export function PerkPicker({ api, onGesture }: { api: ReturnType<typeof createWo
                     aria-checked={on}
                     aria-disabled={locked}
                     title={locked ? `Opens at level ${at}. ${perk.blurb}` : perk.blurb}
-                    className={`min-h-12 rounded-lg border px-2 py-1.5 text-left ${pair.length === 1 ? "col-span-2" : ""} ${
-                      on
-                        ? "border-[#c6a15a] bg-[linear-gradient(180deg,#d4b06a_0%,#9a7438_100%)] text-ink"
-                        : locked
-                          ? "cursor-not-allowed border-line/40 bg-transparent text-muted/70"
-                          : "border-line/70 bg-panel text-parchment"
-                    }`}
+                    data-locked={locked ? "" : undefined}
+                    className={`b-choice min-h-12 px-2 py-1.5 text-left ${pair.length === 1 ? "col-span-2" : ""}`}
                     onClick={() => {
                       if (locked) return;
                       onGesture();
@@ -114,8 +109,8 @@ export function PerkPicker({ api, onGesture }: { api: ReturnType<typeof createWo
                       api.setPerk(tier, i as 0 | 1);
                     }}
                   >
-                    <span className="block text-xs font-semibold">{perk.name}</span>
-                    <span className={`mt-0.5 block text-[0.6875rem] leading-tight ${on ? "text-ink/80" : "text-muted"}`}>{perk.blurb}</span>
+                    <span className="block text-[0.8125rem] leading-tight font-semibold">{perk.name}</span>
+                    <span className="mt-0.5 block text-xs leading-snug text-muted">{perk.blurb}</span>
                   </button>
                 );
               })}

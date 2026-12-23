@@ -54,8 +54,6 @@ export function SetupScreen({
 }
 
 const label = "text-xs tracking-[0.18em] text-gold uppercase";
-const picked = "bg-[linear-gradient(180deg,#d4b06a_0%,#9a7438_100%)] text-ink";
-const idle = "bg-transparent text-parchment";
 
 /** Page one: pick the person. */
 function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
@@ -202,8 +200,8 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">
               <p className="text-xs tracking-[0.28em] text-gold uppercase tiny:hidden">New night</p>
-              <h1 className="mt-2 font-display text-3xl font-semibold sm:text-4xl">The night</h1>
-              <p className="mt-1.5 max-w-xl text-base text-muted">
+              <h1 className="mt-1 font-display text-3xl leading-tight font-semibold sm:text-4xl tiny:mt-0 tiny:text-xl">The night</h1>
+              <p className="mt-1 max-w-xl text-base text-muted tiny:mt-0 tiny:text-sm">
                 {hud.night === "overflow"
                   ? "The first night is over. The returns came back."
                   : hud.night === "siege"
@@ -219,7 +217,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
             <button
               type="button"
               title="Change keeper (Esc)"
-              className="flex shrink-0 flex-col items-center gap-1"
+              className="flex shrink-0 flex-col items-center gap-1 tiny:flex-row tiny:gap-2"
               onClick={() => {
                 onGesture();
                 api.setupPage("who");
@@ -228,17 +226,19 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
               <img
                 src={keeperPortrait(chosen, hud.keepers[chosen.id].xp)}
                 alt=""
-                className="size-14 rounded-lg border border-[#c6a15a]/70 object-cover object-[center_18%] sm:size-16"
+                className="size-14 rounded-lg border border-brass object-cover object-[center_18%] sm:size-16 tiny:size-11"
               />
-              <span className="text-xs font-semibold text-gold">{chosen.name}</span>
-              <span className="text-[0.625rem] text-muted underline">Change</span>
+              <span className="flex flex-col items-center leading-tight">
+                <span className="text-xs font-semibold text-gold">{chosen.name}</span>
+                <span className="text-xs text-muted underline">Change</span>
+              </span>
             </button>
           </div>
 
           {/* Night */}
           <div className="mt-4 sm:mt-5">
             <p className={label}>Night</p>
-            <div className="mt-1.5 grid grid-cols-3 overflow-hidden rounded-lg border border-line/70 sm:max-w-2xl sm:grid-cols-5" role="radiogroup" aria-label="Night">
+            <div className="b-seg mt-1.5 grid-cols-3 sm:max-w-2xl sm:grid-cols-5" role="radiogroup" aria-label="Night">
               {(
                 [
                   ["midnight", "Midnight"],
@@ -258,7 +258,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                     aria-checked={on}
                     aria-disabled={locked}
                     title={locked ? "Win the Overflow first." : undefined}
-                    className={`min-h-11 px-1.5 py-2 text-sm leading-tight font-semibold ${on ? picked : locked ? "cursor-not-allowed text-muted" : idle}`}
+                    className={`${on ? BRASS.tabOn : BRASS.tab} min-h-11 px-1.5 py-2 text-sm leading-tight font-semibold ${locked ? "cursor-not-allowed" : on ? "" : "text-parchment"}`}
                     onClick={() => {
                       onGesture();
                       api.chooseNight(id);
@@ -283,11 +283,11 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
           ) : hud.night === "siege" ? (
             <div className="mt-5">
               <p className={label}>Room</p>
-              <div className="mt-1.5 flex max-w-xl gap-3 overflow-hidden rounded-lg border border-[#c6a15a] shadow-[0_0_18px_rgba(198,161,90,0.28)]">
-                <MapPreview map="courtyard" className="block aspect-[16/10] w-36 shrink-0 sm:w-48" />
-                <span className="min-w-0 py-2 pr-3">
-                  <span className="block font-display text-base font-semibold">{BOARDS.courtyard.name}</span>
-                  <span className="mt-0.5 block text-xs text-muted">{BOARDS.courtyard.blurb}</span>
+              <div className="b-plan b-plan-row mt-1.5 max-w-xl">
+                <MapPreview map="courtyard" className="b-plan-art aspect-[16/10] w-36 shrink-0 sm:w-48" />
+                <span className="min-w-0 self-center">
+                  <span className="block font-display text-lg leading-tight font-semibold text-gold">{BOARDS.courtyard.name}</span>
+                  <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted">{BOARDS.courtyard.blurb}</span>
                 </span>
               </div>
             </div>
@@ -296,7 +296,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
             <div className="mt-5">
               <p className={label}>Room</p>
               {/* Phones: one row that scrolls sideways. Wider screens: a grid. */}
-              <div className="-mx-4 mt-1.5 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+              <div className="b-rail b-gallery-row -mx-4 mt-1.5 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-3">
                 {/* Acquisitions adds its own rooms (Meridian Nexus), always open. */}
                 {(hud.night === "draft" ? [...PICKABLE_MAPS, ...DRAFT_MAPS] : PICKABLE_MAPS).map((id) => {
                   // A room with a layout B shows whichever layout is picked (A until B is chosen).
@@ -306,19 +306,14 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                   const on = baseMap(hud.map) === id;
                   const locked = !hud.maps.includes(id) && !DRAFT_MAPS.includes(id);
                   return (
-                    <div key={id} className="flex w-40 shrink-0 snap-start flex-col sm:w-auto">
+                    <div key={id} data-look={id === "meridian" ? "corporate" : undefined} data-brass={id === "meridian" ? "" : undefined} className="flex w-44 shrink-0 snap-start flex-col sm:w-auto">
                     <button
                       type="button"
                       aria-pressed={on}
                       aria-disabled={locked}
                       title={locked ? `Locked. ${MAP_GOALS[id]?.goal ?? ""}` : board.blurb}
-                      className={`flex-1 overflow-hidden rounded-lg border text-left ${
-                        on
-                          ? "border-[#c6a15a] shadow-[0_0_18px_rgba(198,161,90,0.28)]"
-                          : locked
-                            ? "border-line/50 hover:border-[#c6a15a]/70"
-                            : "border-line/70"
-                      }`}
+                      data-locked={locked ? "" : undefined}
+                      className="b-plan flex-1"
                       onClick={() => {
                         if (locked) {
                           // Locked: the Catalogue opens at the room that unlocks it.
@@ -332,13 +327,15 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                       }}
                     >
                       <span className="relative block">
-                        <MapPreview map={shown} className={`block aspect-[16/10] w-full ${locked ? "opacity-30 grayscale" : ""}`} />
+                        <MapPreview map={shown} className="b-plan-art aspect-[16/10] w-full" />
                         {locked ? (
-                          <Lock className="absolute top-1/2 left-1/2 size-6 -translate-x-1/2 -translate-y-1/2 text-muted" aria-hidden="true" />
+                          <span className="b-boss b-boss-mid">
+                            <Lock aria-hidden="true" />
+                          </span>
                         ) : null}
                       </span>
-                      <span className={`block px-3 pt-2 font-display text-base font-semibold ${locked ? "text-muted" : ""}`}>{board.name}</span>
-                      <span className="line-clamp-3 block px-3 pb-3 text-xs text-muted sm:line-clamp-none">
+                      <span className={`mt-2 block px-1 font-display text-base leading-tight font-semibold ${on ? "text-gold" : ""}`}>{board.name}</span>
+                      <span className="mt-1 block px-1 pb-1 text-[0.8125rem] leading-snug text-muted">
                         {locked ? (
                           (() => {
                             // Short on the card (every locked room says it), the full line on hover.
@@ -350,7 +347,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                               : `Locked. ${MAP_GOALS[id]?.goal ?? ""}`;
                             return (
                               <span title={note ? `${note.text} Tap to open the Catalogue.` : undefined}>
-                                <span className="text-flesh">{short}</span>{" "}
+                                {short}{" "}
                                 <span className="font-semibold text-gold underline decoration-gold/50 underline-offset-2">Open</span>
                               </span>
                             );
@@ -362,7 +359,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                     </button>
                     {/* Layout A or B: a room with a second layout can be played either way. */}
                     {layouts.length > 1 && !locked ? (
-                      <div className="mt-1 grid grid-cols-2 overflow-hidden rounded-md border border-line/70 text-xs" role="radiogroup" aria-label={`${BOARDS[id].name} layout`}>
+                      <div className="b-seg mt-1 grid-cols-2 text-xs" role="radiogroup" aria-label={`${BOARDS[id].name} layout`}>
                         {layouts.map((layout, i) => {
                           const picked = on && shown === layout;
                           return (
@@ -372,7 +369,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                               role="radio"
                               aria-checked={picked}
                               title={BOARDS[layout].blurb}
-                              className={`min-h-8 px-2 font-semibold ${picked ? "bg-[#c6a15a] text-ink" : "text-muted hover:text-parchment"}`}
+                              className={`${picked ? BRASS.tabOn : BRASS.tab} min-h-8 px-1 py-1 leading-tight font-semibold touch:min-h-11`}
                               onClick={() => {
                                 onGesture();
                                 tone(230, 0.05, "triangle", 0.03);
@@ -393,7 +390,7 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
               {hud.dev && TEST_MAPS.length ? (
                 <>
                   <p className={`${label} mt-4`}>Test rooms (dev only)</p>
-                  <div className="-mx-4 mt-1.5 flex snap-x gap-3 overflow-x-auto px-4 pb-1 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-0">
+                  <div className="b-rail b-gallery-row -mx-4 mt-1.5 flex snap-x scroll-px-4 gap-3 overflow-x-auto px-4 py-3 sm:mx-0 sm:grid sm:grid-cols-3 sm:overflow-visible sm:px-3">
                     {TEST_MAPS.map((id) => {
                       const board = BOARDS[id];
                       const on = hud.map === id;
@@ -403,18 +400,16 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
                           type="button"
                           aria-pressed={on}
                           title={board.blurb}
-                          className={`w-40 shrink-0 snap-start overflow-hidden rounded-lg border border-dashed text-left sm:w-auto ${
-                            on ? "border-[#c6a15a] shadow-[0_0_18px_rgba(198,161,90,0.28)]" : "border-[#6fa8ef]/60"
-                          }`}
+                          className="b-plan w-44 shrink-0 snap-start border-dashed sm:w-auto"
                           onClick={() => {
                             onGesture();
                             tone(210, 0.05, "triangle", 0.03);
                             api.chooseMap(id);
                           }}
                         >
-                          <MapPreview map={id} className="block aspect-[22/14] w-full" />
-                          <span className="block px-3 pt-2 font-display text-base font-semibold">{board.name}</span>
-                          <span className="line-clamp-3 block px-3 pb-3 text-xs text-muted sm:line-clamp-none">{board.blurb}</span>
+                          <MapPreview map={id} className="b-plan-art aspect-[22/14] w-full" />
+                          <span className="mt-2 block px-1 font-display text-base leading-tight font-semibold">{board.name}</span>
+                          <span className="mt-1 block px-1 pb-1 text-[0.8125rem] leading-snug text-muted">{board.blurb}</span>
                         </button>
                       );
                     })}
@@ -427,17 +422,18 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
           {/* Difficulty */}
           <div className="mt-5">
             <p className={label}>Difficulty</p>
-            <div className="mt-1.5 grid grid-cols-4 overflow-hidden rounded-lg border border-line/70 sm:max-w-xl" role="radiogroup" aria-label="Difficulty">
+            <div className="b-seg mt-1.5 grid-cols-4 sm:max-w-xl" role="radiogroup" aria-label="Difficulty">
               {DIFFICULTIES.map((d) => {
                 const on = hud.difficulty === d.id;
-                const menace = on && (d.id === "hard" || d.id === "overdue");
+                const menace = d.id === "hard" || d.id === "overdue";
                 return (
                   <button
                     key={d.id}
                     type="button"
                     role="radio"
                     aria-checked={on}
-                    className={`min-h-11 px-1 py-2 text-xs font-semibold sm:px-2 sm:text-sm ${menace ? (d.id === "overdue" ? "bg-[#4a0f1a] text-parchment" : "bg-[#6a2430] text-parchment") : on ? picked : idle}`}
+                    data-menace={menace ? "" : undefined}
+                    className={`${on ? BRASS.tabOn : BRASS.tab} min-h-11 px-0.5 py-2 text-xs font-semibold tracking-tight sm:px-2 sm:text-sm sm:tracking-normal ${on ? "" : "text-parchment"}`}
                     onClick={() => {
                       onGesture();
                       api.setDifficulty(d.id as Difficulty);
