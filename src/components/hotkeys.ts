@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { createWorld } from "@/game/engine";
 import { keyAction, keyGoesToButton, repeats, runKeyAction } from "@/game/keys";
+import { stampPick } from "@/components/pickStamp";
 
 /**
  * Keyboard shortcuts (the rules live in `game/keys.ts`):
@@ -50,7 +51,10 @@ export function useHotkeys(
       e.preventDefault();
       // A held key picks one card: a card shown right after (the Legal Elf's Prompt Drop) needs its own press.
       if (e.repeat && !repeats(action)) return;
-      if (runKeyAction(api, action, ref.current.onMute)) ref.current.onGesture();
+      if (action.type === "pickUpgrade") {
+        stampPick(action.index, () => runKeyAction(api, action, ref.current.onMute));
+        ref.current.onGesture();
+      } else if (runKeyAction(api, action, ref.current.onMute)) ref.current.onGesture();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);

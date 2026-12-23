@@ -166,16 +166,16 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
   const at = step ? GUIDE_STEPS.indexOf(step) : -1;
 
   return (
-    <div className={`relative z-30 flex shrink-0 justify-center ${small ? "px-2 pb-1.5" : "px-3 pb-2"}`}>
+    <div data-brass className={`relative z-30 flex shrink-0 justify-center ${small ? "px-2 pb-1.5" : "px-3 pb-2"}`}>
       <div
         role="status"
         aria-live="polite"
-        className={`flex w-full ${bar ? "gap-2 p-1.5" : `gap-3 p-3 ${small ? "max-w-lg" : "max-w-2xl"}`} items-start rounded-xl border border-[#c6a15a]/80 bg-[#140c10]/95 shadow-[0_8px_28px_rgba(0,0,0,0.55)]`}
+        className={`flex w-full ${bar ? "gap-2 p-1.5" : `gap-3 p-3 ${small ? "max-w-lg" : "max-w-2xl"}`} items-start rounded-xl border border-brass/80 bg-ink/95 shadow-[0_8px_28px_rgba(0,0,0,0.55)]`}
       >
         <img
           src={FACE[line.mood]}
           alt="Mynxi"
-          className={`${bar ? "size-11 max-[480px]:hidden" : small ? "size-12" : "size-16"} shrink-0 rounded-lg border border-[#c6a15a]/60 object-cover object-[center_18%]`}
+          className={`${bar ? "size-11 max-[480px]:hidden" : small ? "size-12" : "size-16"} shrink-0 rounded-lg border border-brass/60 object-cover object-[center_18%]`}
         />
         {/* `bar`: the words on the left and the way on beside them, not under them. */}
         <div className={bar && !(asking && step) ? "flex min-w-0 flex-1 items-center gap-2 max-[480px]:flex-wrap max-[480px]:justify-end max-[480px]:gap-1 [&>div:last-child]:mt-0 [&>div:last-child]:shrink-0 [&_[aria-hidden]]:hidden" : "min-w-0 flex-1"}>
@@ -184,14 +184,14 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
           </p>
           {asking && step ? (
             <>
-              <p className="mt-0.5 font-display text-base leading-tight font-semibold text-[#f6e7b4]">Skip the rest of the guide?</p>
+              <p className="mt-0.5 font-display text-base leading-tight font-semibold text-gold">Skip the rest of the guide?</p>
               <p className="mt-1 text-[0.8125rem] leading-snug text-parchment sm:text-sm">
                 My lessons stop for this night. You can play them again later from Tutorial on the title.
               </p>
               <div className="mt-2 flex flex-wrap items-center justify-end gap-2">
                 <button
                   type="button"
-                  className="min-h-8 rounded-md bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-3 text-sm font-semibold text-ink"
+                  className="min-h-8 rounded-md b-gold bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-3 text-sm font-semibold text-ink"
                   onClick={() => {
                     onGesture();
                     setAsking(false);
@@ -201,7 +201,7 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
                 </button>
                 <button
                   type="button"
-                  className="min-h-8 rounded-md border border-[#c6a15a]/70 px-3 text-sm text-parchment"
+                  className="min-h-8 rounded-md border border-brass/70 px-3 text-sm text-parchment"
                   onClick={() => {
                     onGesture();
                     setAsking(false);
@@ -216,11 +216,11 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
             <>
           {bar ? (
             <p className="min-w-0 flex-1 text-xs leading-tight text-parchment max-[480px]:basis-full max-[480px]:pl-1.5 max-[480px]:text-[0.8125rem]">
-              <span className="font-display text-sm font-semibold text-[#f6e7b4]">{line.title}</span> {line.text}
+              <span className="font-display text-sm font-semibold text-gold">{line.title}</span> {line.text}
             </p>
           ) : (
             <>
-              <p className="mt-0.5 font-display text-base leading-tight font-semibold text-[#f6e7b4]">{line.title}</p>
+              <p className="mt-0.5 font-display text-base leading-tight font-semibold text-gold">{line.title}</p>
               <p className="mt-1 text-[0.8125rem] leading-snug text-parchment sm:text-sm">{line.text}</p>
             </>
           )}
@@ -237,7 +237,7 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
             {talk || tip ? (
               <button
                 type="button"
-                className="min-h-8 shrink-0 rounded-md bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-3 text-sm font-semibold text-ink"
+                className="min-h-8 shrink-0 rounded-md b-gold bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-3 text-sm font-semibold text-ink"
                 onClick={() => {
                   onGesture();
                   if (tip) {

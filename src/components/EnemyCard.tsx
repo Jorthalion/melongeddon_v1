@@ -88,7 +88,8 @@ export function EnemyCard({ api, hover, boxW }: { api: GameApi; hover: EnemyHove
   return (
     <div
       role="tooltip"
-      className="pointer-events-none absolute z-20 w-[17rem] max-w-[calc(100%-1rem)] rounded-lg border border-[#c6a15a]/70 bg-ink/95 px-3 py-2 text-left shadow-xl"
+      data-brass
+      className="b-panel pointer-events-none absolute z-20 w-[17rem] max-w-[calc(100%-1rem)] rounded-lg border border-brass/70 bg-ink/95 px-3 py-2 text-left shadow-xl"
       style={{ left, top: Math.max(8, hover.y - 12) }}
     >
       <EnemyCardBody info={info} />

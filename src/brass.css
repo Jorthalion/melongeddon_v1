@@ -1,0 +1,636 @@
+/*
+ * Brass and Lamplight: the fight screen's and the upgrade picker's materials (components/brass.tsx).
+ *
+ * Two switches keep it where it belongs. MelonGame sets data-look on <main> during a night: "lamplight", or
+ * "corporate" in the Meridian Nexus. That only sets the --b-* materials below; every b-* rule needs it, so the same
+ * parts on other screens look as they always did. data-brass on a container then turns the theme's colours
+ * (parchment, muted, gold, line…) into that look's, for everything inside it.
+ *
+ * Text sits on flat dark panels; the wood only shows on the bare rails between them. Bright brass is kept for the
+ * one thing to press next, the chosen tower and the lamps. data-low (weak phones) drops textures, shadows and
+ * movement. These rules are unlayered, so they win over Tailwind's utilities.
+ */
+
+[data-look] {
+  --b-ink: #120c0b;
+  --b-panel: #1d1311;
+  --b-panel-2: #392820;
+  --b-raised: #2b1c17;
+  --b-text: #f7ead0;
+  --b-muted: #cdb798;
+  --b-gold: #f0cb7c;
+  --b-line: #5a4231;
+  --b-edge: #a07a3e;
+  --b-flesh: #f0616c;
+  --b-chosen: #3d2714;
+  --b-deep: #1a100d;
+  --b-seed: #ffc95e;
+  --b-lamp: #ffe2a0;
+  --b-glow: 255 190 92;
+  --b-plate: linear-gradient(180deg, #f6dc98 0%, #d9ae5e 46%, #bb8a3d 100%);
+  --b-plate-text: #1f1004;
+  --b-plate-edge: #ffeab4;
+  --b-frame: linear-gradient(150deg, #ecc97f, #80592a 34%, #c79c50 60%, #654419 84%, #b88c46);
+  --b-grain: url("./assets/ui/walnut.webp");
+}
+/* Meridian: the same parts in charcoal steel and violet light. Only materials change, never a size or a place. */
+[data-look="corporate"] {
+  --b-ink: #0d0e13;
+  --b-panel: #15171f;
+  --b-panel-2: #2b2f3e;
+  --b-raised: #212430;
+  --b-text: #eceef8;
+  --b-muted: #b2b7cb;
+  --b-gold: #c9b8ff;
+  --b-line: #434960;
+  --b-edge: #7a72b0;
+  --b-flesh: #ff6b7a;
+  --b-chosen: #2a2350;
+  --b-deep: #12131a;
+  --b-seed: #d6c8ff;
+  --b-lamp: #e6dcff;
+  --b-glow: 158 128 255;
+  --b-plate: linear-gradient(180deg, #ded2ff 0%, #b49cff 46%, #9780ee 100%);
+  --b-plate-text: #130a2c;
+  --b-plate-edge: #f0eaff;
+  --b-frame: linear-gradient(150deg, #b9a9ff, #4a4672 34%, #8b80c8 60%, #35344e 84%, #7d73ba);
+  --b-grain: url("./assets/ui/graphite.webp");
+}
+[data-look] [data-brass],
+[data-look][data-brass] {
+  --color-ink: var(--b-ink);
+  --color-panel: var(--b-panel);
+  --color-panel-2: var(--b-panel-2);
+  --color-parchment: var(--b-text);
+  --color-muted: var(--b-muted);
+  --color-gold: var(--b-gold);
+  --color-line: var(--b-line);
+  --color-flesh: var(--b-flesh);
+  --color-brass: var(--b-edge);
+  --color-chosen: var(--b-chosen);
+  --color-deep: var(--b-deep);
+  color: var(--b-text);
+}
+/* Fraunces' old-style figures bob up and down: in a readout every digit stands level and as wide as the next. */
+[data-look] [data-brass] :is(.font-display, .b-num) {
+  font-variant-numeric: lining-nums tabular-nums;
+}
+
+/* --- Surfaces --- */
+main[data-look],
+main[data-look] canvas.bg-ink {
+  background: var(--b-ink);
+}
+main[data-look] canvas.bg-ink {
+  border-color: var(--b-line);
+}
+[data-look] .b-rail {
+  background: var(--b-ink) var(--b-grain);
+}
+[data-look] .b-flat {
+  background: var(--b-ink);
+}
+[data-look] .b-head {
+  background: linear-gradient(180deg, var(--b-panel), var(--b-ink));
+  border-color: var(--b-edge);
+}
+[data-look] .b-panel {
+  background: var(--b-panel);
+  border: 1px solid var(--b-line);
+  border-radius: 0.5rem;
+}
+/* What's said last, on the bare rail: a flat strip behind it, so no grain runs through the words. */
+[data-look] .b-note {
+  background: var(--b-ink);
+  border-radius: 0.375rem;
+  padding: 0.25rem 0.5rem;
+}
+[data-look] .b-tip {
+  background: var(--b-panel);
+  box-shadow: none;
+}
+[data-look] .b-side {
+  border-right: 0;
+  border-radius: 0.75rem 0 0 0.75rem;
+}
+[data-look] .b-meter {
+  background: var(--b-deep);
+  border: 1px solid var(--b-edge);
+  border-radius: 0.5rem;
+  padding: 0.375rem 0.75rem;
+  box-shadow: inset 0 2px 5px rgb(0 0 0 / 0.6);
+}
+[data-look] .b-seed {
+  color: var(--b-seed);
+}
+[data-look] .b-fill {
+  background: var(--b-plate);
+}
+
+/* --- Buttons --- */
+[data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick) {
+  transition:
+    background-color 0.12s,
+    border-color 0.12s,
+    transform 0.08s;
+}
+[data-look] .b-btn {
+  background: var(--b-raised);
+  border: 1px solid var(--b-line);
+  border-radius: 0.5rem;
+  color: var(--b-text);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+}
+[data-look] .b-btn-on {
+  background: var(--b-chosen);
+  border-color: var(--b-edge);
+  color: var(--b-gold);
+}
+[data-look] .b-btn-gilt {
+  border-color: var(--b-edge);
+  color: var(--b-gold);
+}
+[data-look] .b-gold {
+  background: var(--b-plate);
+  border: 1px solid var(--b-plate-edge);
+  border-radius: 0.5rem;
+  color: var(--b-plate-text);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+}
+[data-look] .b-gold[aria-disabled="true"] {
+  background: var(--b-raised);
+  border-color: var(--b-line);
+  color: var(--b-muted);
+  box-shadow: none;
+  opacity: 1;
+}
+[data-look] :is(.b-btn, .b-gold):active:not(:disabled, [aria-disabled="true"]) {
+  transform: translateY(1px);
+  box-shadow: inset 0 2px 4px rgb(0 0 0 / 0.45);
+}
+
+/* --- Tabs --- */
+[data-look] .b-tab {
+  background: var(--b-ink);
+  border-radius: 0.375rem;
+  color: var(--b-muted);
+  box-shadow: inset 0 0 0 1px var(--b-line);
+}
+[data-look] .b-tab-on {
+  background: var(--b-chosen);
+  color: var(--b-gold);
+  box-shadow:
+    inset 0 0 0 1px var(--b-edge),
+    inset 0 -3px 0 var(--b-gold);
+}
+
+/* --- Tower cards --- */
+[data-look] .b-card {
+  position: relative;
+  background: var(--b-panel);
+  border: 1px solid var(--b-line);
+  border-radius: 0.5rem;
+  color: var(--b-text);
+}
+[data-look] .b-card-on {
+  background: var(--b-chosen);
+  border-color: var(--b-seed);
+  box-shadow: inset 0 0 0 1px var(--b-seed);
+}
+[data-look] .b-card:active {
+  transform: scale(0.98);
+}
+/* The picture stands in a small alcove with a lamp over it: lit when you can afford the tower. */
+.b-art {
+  position: relative;
+  display: block;
+  border-radius: 0.375rem;
+}
+.b-art img,
+.b-art canvas {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+[data-look] .b-art[data-lit] {
+  background: radial-gradient(ellipse 60% 100% at 50% 0, rgb(var(--b-glow) / 0.5), rgb(var(--b-glow) / 0.14) 55%, transparent 80%);
+}
+[data-look] .b-art[data-lit]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 1.75rem;
+  max-width: 60%;
+  height: 3px;
+  transform: translateX(-50%);
+  border-radius: 0 0 4px 4px;
+  background: var(--b-lamp);
+}
+/* Out of reach: only the picture goes dark; the name and the price stay as easy to read as ever. */
+[data-look] .b-art[data-dark] :is(img, canvas) {
+  opacity: 0.5;
+}
+@keyframes b-lamp {
+  0%, 30% { opacity: 0.25; }
+  15%, 45% { opacity: 1; }
+  60% { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+[data-look] .b-art[data-fresh] {
+  animation: b-lamp 0.45s steps(1);
+}
+/* A price: a seed and its number, on a dark plate; the chosen tower's is the brass one. */
+[data-look] .b-price {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.2em;
+  max-width: 100%;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--b-text);
+  font-variant-numeric: lining-nums tabular-nums;
+}
+[data-look] .b-price svg {
+  width: 0.95em;
+  height: 0.95em;
+  flex: none;
+  color: var(--b-muted);
+}
+[data-look] .b-price[data-lit],
+[data-look] .b-price[data-lit] svg {
+  color: var(--b-seed);
+}
+[data-look] .b-price[data-words] {
+  font-weight: 600;
+  color: var(--b-muted);
+}
+[data-look] .b-plate {
+  background: var(--b-deep);
+  border: 1px solid var(--b-line);
+  border-radius: 0.3rem;
+  padding: 0.0625rem 0.45rem;
+}
+[data-look] .b-card-on .b-plate:not([data-words]) {
+  background: var(--b-plate);
+  border-color: var(--b-plate-edge);
+}
+[data-look] .b-card-on .b-plate:not([data-words]),
+[data-look] .b-card-on .b-plate:not([data-words]) svg {
+  color: var(--b-plate-text);
+}
+/* The build bar under the board: the picture goes beside the words once the card is wide enough for both. */
+.b-tile {
+  container-type: inline-size;
+}
+.b-tile-in {
+  display: flex;
+  height: 100%;
+  flex-direction: column;
+  justify-content: center;
+}
+.b-tile-in .b-art {
+  height: 1.875rem;
+}
+@container (min-width: 8.25rem) {
+  .b-tile-in {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.5rem;
+    text-align: left;
+  }
+  .b-tile-in .b-art {
+    height: 4.25rem;
+    width: 42%;
+    flex: none;
+  }
+}
+
+/* --- The upgrade picker --- */
+[data-look] .b-shelf {
+  border: 3px solid transparent;
+  border-radius: 0.75rem;
+  background:
+    linear-gradient(var(--b-ink), var(--b-ink)) padding-box,
+    var(--b-frame) border-box;
+  box-shadow: 0 1rem 2.5rem rgb(0 0 0 / 0.7);
+}
+.b-offer {
+  display: grid;
+  gap: 0.625rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+[data-look] .b-pick {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  gap: 0.75rem;
+  align-items: center;
+  padding: 0.5rem;
+  text-align: left;
+  background: var(--b-panel);
+  border: 2px solid var(--b-line);
+  border-radius: 0.625rem;
+}
+.b-pick-art {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  grid-template-rows: 100%;
+  width: 5.5rem;
+  height: 5.5rem;
+  border-radius: 0.375rem;
+  background: radial-gradient(ellipse 65% 95% at 50% 0, rgb(var(--b-glow) / 0.3), rgb(var(--b-glow) / 0.08) 55%, transparent 80%), var(--b-deep);
+}
+.b-pick-art > img,
+.b-pick-art > canvas {
+  position: absolute;
+  top: 12%;
+  left: 7%;
+  width: 86%;
+  height: 78%;
+  object-fit: contain;
+}
+.b-pick-art::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 50%;
+  width: 34%;
+  height: 4px;
+  transform: translateX(-50%);
+  border-radius: 0 0 6px 6px;
+  background: var(--b-lamp);
+  opacity: 0.55;
+}
+.b-pick-glyph {
+  display: grid;
+  place-items: center;
+  height: 74%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  color: var(--b-seed);
+  background:
+    linear-gradient(var(--b-raised), var(--b-deep)) padding-box,
+    var(--b-frame) border-box;
+}
+.b-pick-glyph svg {
+  width: 52%;
+  height: 52%;
+}
+.b-pick-key {
+  position: absolute;
+  z-index: 1;
+  top: 0.5rem;
+  right: 0.5rem;
+}
+/* A keeper's own card: framed in brass with a warm ground, their portrait pinned to the picture and their name on a plate. */
+[data-look] .b-pick[data-own] {
+  border-color: transparent;
+  background:
+    linear-gradient(180deg, var(--b-chosen), var(--b-panel) 75%) padding-box,
+    var(--b-frame) border-box;
+}
+.b-pick-face {
+  position: absolute;
+  left: 0.25rem;
+  bottom: 0.25rem;
+  width: 2rem;
+  height: 2rem;
+  border-radius: 50%;
+  border: 2px solid var(--b-gold);
+  object-fit: cover;
+  object-position: center 18%;
+}
+.b-pick-art > img.b-pick-face {
+  top: auto;
+  left: 0.25rem;
+  width: 2rem;
+  height: 2rem;
+  object-fit: cover;
+}
+[data-look] .b-pick-tag {
+  border-radius: 0.25rem;
+  padding: 0 0.4rem;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.5;
+}
+[data-look] .b-pick[data-own] .b-pick-tag {
+  background: var(--b-plate);
+  color: var(--b-plate-text);
+}
+[data-look] .b-pick:focus-visible {
+  border-color: var(--b-seed);
+  background: var(--b-chosen);
+}
+[data-look] .b-pick:focus-visible .b-pick-art::before {
+  opacity: 1;
+}
+[data-look] .b-pick:active {
+  transform: scale(0.985);
+}
+/* Wide enough: the choices stand side by side under big pictures. */
+@media (min-width: 40rem) and (min-height: 37.51rem) {
+  .b-shelf {
+    max-width: 58rem;
+  }
+  .b-shelf:has([data-many]) {
+    max-width: 76rem;
+  }
+  .b-offer {
+    gap: 0.875rem;
+    grid-template-columns: repeat(var(--cols, 3), minmax(0, 1fr));
+  }
+  [data-look] .b-pick {
+    flex-direction: column;
+    align-items: stretch;
+    padding: 0.625rem 0.625rem 1rem;
+    /* Room for the "unhinged" and "Doctor's pick" tags. */
+    padding-bottom: 1.75rem;
+  }
+  .b-pick-art {
+    width: 100%;
+    height: clamp(5rem, 19vh, 11rem);
+  }
+  .b-pick-art > img.b-pick-face {
+    width: 3rem;
+    height: 3rem;
+  }
+  .b-pick .b-stamp {
+    top: 33%;
+    left: 50%;
+    font-size: 1.35rem;
+  }
+}
+@media (min-width: 40rem) and (max-width: 63.99rem) and (min-height: 37.51rem) {
+  .b-offer[data-many] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .b-offer[data-many] .b-pick-art {
+    height: clamp(3.5rem, 11vh, 8rem);
+  }
+}
+/* A phone on its side, or a very low window. */
+@media (min-width: 37rem) and (max-height: 37.5rem) {
+  .b-shelf {
+    max-width: 60rem;
+  }
+  .b-offer {
+    gap: 0.5rem;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .b-offer:not([data-many]) .b-pick {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 0.375rem;
+  }
+  .b-offer:not([data-many]) .b-pick-art {
+    width: 100%;
+    height: clamp(3.25rem, 19vh, 7rem);
+  }
+  .b-offer:not([data-many]) .b-stamp {
+    top: 24%;
+    left: 50%;
+  }
+  .b-offer[data-many] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .b-offer[data-many] .b-pick-art {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+/* A phone held upright with four or five cards. */
+@media (max-width: 36.99rem) {
+  .b-offer[data-many] {
+    gap: 0.375rem;
+  }
+  .b-offer[data-many] .b-pick {
+    gap: 0.5rem;
+    padding: 0.375rem;
+  }
+  .b-offer[data-many] .b-pick-art {
+    width: 3.25rem;
+    height: 3.25rem;
+  }
+}
+/* Small pictures: a small portrait, so it doesn't hide them. */
+@media (max-width: 36.99rem), (max-height: 37.5rem) {
+  .b-offer[data-many] .b-pick-art > img.b-pick-face {
+    width: 1.375rem;
+    height: 1.375rem;
+    border-width: 1px;
+  }
+}
+
+/* --- Taking a card: the picker's picture stays a moment, the choice is stamped (pickStamp.ts) --- */
+.b-ghost {
+  position: fixed;
+  z-index: 40;
+  pointer-events: none;
+  overflow: hidden;
+  animation: b-ghost-out 0.2s 0.62s ease-in both;
+}
+.b-ghost .b-pick:not([data-taken]) {
+  animation: b-pass 0.16s ease-out both;
+}
+.b-ghost .b-pick[data-taken] {
+  border-color: var(--b-seed);
+  background: var(--b-chosen);
+  animation: b-thud 0.18s 0.16s;
+}
+.b-ghost .b-pick[data-taken] .b-pick-art::before {
+  opacity: 1;
+}
+.b-stamp {
+  position: absolute;
+  z-index: 2;
+  top: 72%;
+  left: 62%;
+  padding: 0.35rem 0.6rem;
+  border: 4px double #a01f2b;
+  border-radius: 0.2rem;
+  background: #efdcaf;
+  color: #8c1521;
+  font: 700 1.1rem/1 var(--font-display);
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  transform: translate(-50%, -50%) rotate(-8deg);
+  animation: b-stamp 0.18s cubic-bezier(0.5, 0, 0.9, 0.6) both;
+}
+@keyframes b-stamp {
+  from { opacity: 0; transform: translate(-50%, -50%) rotate(-8deg) scale(2.1); }
+}
+@keyframes b-thud {
+  40% { transform: translateY(4px); }
+}
+@keyframes b-pass {
+  to { opacity: 0.25; }
+}
+@keyframes b-ghost-out {
+  to { opacity: 0; }
+}
+
+/* --- Pointing at things: only where there's a pointer (a tap would leave it stuck) --- */
+@media (hover: hover) {
+  [data-look] .b-btn:hover:not(:disabled, [aria-disabled="true"]) {
+    background: var(--b-panel-2);
+    border-color: var(--b-edge);
+  }
+  [data-look] .b-gold:hover:not(:disabled, [aria-disabled="true"]) {
+    background: linear-gradient(rgb(255 255 255 / 0.22), rgb(255 255 255 / 0.22)), var(--b-plate);
+  }
+  [data-look] .b-tab:not(.b-tab-on):hover {
+    background: var(--b-raised);
+    color: var(--b-text);
+  }
+  [data-look] .b-card:not(.b-card-on):hover {
+    background: var(--b-raised);
+    border-color: var(--b-edge);
+  }
+  [data-look] .b-pick:hover {
+    border-color: var(--b-seed);
+    background: var(--b-chosen);
+    transform: translateY(-3px);
+  }
+  [data-look] .b-pick:hover .b-pick-art::before {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick),
+  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick):is(:hover, :active) {
+    transition: none;
+    transform: none;
+  }
+  [data-look] .b-art[data-fresh],
+  .b-ghost,
+  .b-ghost .b-pick,
+  .b-ghost .b-pick[data-taken],
+  .b-stamp {
+    animation: none;
+  }
+  .b-ghost .b-pick:not([data-taken]) {
+    opacity: 0.25;
+  }
+}
+[data-low] .b-rail {
+  background-image: none;
+}
+[data-low] :is(.b-btn, .b-gold, .b-meter, .b-shelf) {
+  box-shadow: none;
+}
+[data-low] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick) {
+  transition: none;
+}
+[data-low] .b-art[data-fresh] {
+  animation: none;
+}
+[data-low] .b-art[data-lit] {
+  background: none;
+}

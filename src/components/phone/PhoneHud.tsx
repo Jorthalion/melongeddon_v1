@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import { Coins, Crosshair, Gavel, Heart, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
+import { Crosshair, Gavel, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 import { BOARDS, CANNON, GUIDE_HOLDS, TARGET_HINT, TARGET_LABEL, TOWERS, groupOf, groupsFor, tabKinds, towerReadout } from "@/game/engine";
 import { chipsFor } from "@/game/chips";
 import { COUNTERS } from "@/game/counters";
@@ -10,6 +10,7 @@ import { ChipPicture, WAVEBAR_EVENT, badges, unansweredIn, waveBarOn } from "@/c
 import { checkoutCount } from "@/components/CheckoutCard";
 import { EnemyCardBody } from "@/components/EnemyCard";
 import { CardStat, DigButtons, InspectorNumbers, SHORT_NAME, TowerButtons, WaterGauge, cardState, describeStats } from "@/components/GameHUD";
+import { SeedIcon, StackIcon } from "@/components/brass";
 import { PHONE, PhoneButton, PhonePanel, PhoneTab, PhoneTowerCard } from "@/components/phone/kit";
 import type { GameApi } from "@/components/ui";
 
@@ -40,11 +41,11 @@ function Purse({ api, stacked = false }: { api: GameApi; stacked?: boolean }) {
   return (
     <div className={`flex min-w-0 ${stacked ? "flex-wrap gap-x-2.5 gap-y-0.5" : "flex-wrap items-center gap-x-2.5"}`}>
       <span className="flex items-center gap-1">
-        <Coins className="size-4 text-gold" aria-hidden="true" />
+        <SeedIcon className="b-seed size-4" />
         <span className={`text-lg leading-tight ${PHONE.number}`}>{hud.seeds}</span>
       </span>
       <span className="flex items-center gap-1">
-        <Heart className="size-4 text-flesh" aria-hidden="true" />
+        <StackIcon className="size-4 text-flesh" />
         <span className={`text-lg leading-tight ${PHONE.number}`}>
           {hud.lives}/{hud.maxLives}
         </span>
@@ -88,7 +89,7 @@ function WaveButton({ api, onGesture, className = "" }: { api: GameApi; onGestur
         {live(api) ? <span className={`whitespace-nowrap ${PHONE.small}`}>{hud.paused ? "Paused" : `${hud.left} left`}</span> : null}
       </p>
       <span className="mt-1 block h-1 overflow-hidden rounded-full bg-panel-2">
-        <span className="block h-full bg-[#c6a15a]" style={{ width: `${done}%` }} />
+        <span className="block h-full b-fill" style={{ width: `${done}%` }} />
       </span>
     </PhonePanel>
   );
@@ -484,7 +485,7 @@ function Inspector({ api, onGesture, side }: { api: GameApi; onGesture: () => vo
 function Log({ api, lines, stats = false }: { api: GameApi; lines: string; stats?: boolean }) {
   const hud = api.world.hud;
   return (
-    <div className={`min-h-0 overflow-hidden ${PHONE.small}`}>
+    <div className={`min-h-0 overflow-hidden ${stats ? PHONE.note : ""} ${PHONE.small}`}>
       <p className={lines} role="status">
         {hud.log}
       </p>
@@ -504,6 +505,7 @@ export function PhoneLeftRail(props: PhoneHudProps & { width: number; tips: Reac
     <aside
       aria-label="Night"
       data-board-controls
+      data-brass
       data-phone-rail="left"
       className={`flex min-h-0 shrink-0 flex-col gap-1 overflow-x-hidden overflow-y-auto ${PHONE.rail}`}
       style={{ width: `calc(${width}px + env(safe-area-inset-left))`, paddingLeft: `calc(0.25rem + env(safe-area-inset-left))`, paddingRight: "0.25rem", paddingTop: `${PAD}top))`, paddingBottom: `${PAD}bottom))` }}
@@ -534,6 +536,7 @@ export function PhoneRightRail(props: PhoneHudProps & { width: number }) {
     <aside
       aria-label="Build"
       data-board-controls
+      data-brass
       data-phone-rail="right"
       className={`flex min-h-0 shrink-0 flex-col gap-1 ${PHONE.rail}`}
       style={{ width: `calc(${props.width}px + env(safe-area-inset-right))`, paddingRight: `calc(0.25rem + env(safe-area-inset-right))`, paddingLeft: "0.25rem", paddingTop: `${PAD}top))`, paddingBottom: `${PAD}bottom))` }}
@@ -552,7 +555,7 @@ export function PhoneTop(props: PhoneHudProps & { lesson: boolean }) {
   const p = { api, onGesture };
   const on = live(api);
   return (
-    <header data-board-controls data-phone-top className="relative z-10 flex shrink-0 flex-col gap-1 px-2 pb-1" style={{ paddingTop: `${PAD}top))` }}>
+    <header data-board-controls data-brass data-phone-top className="relative z-10 flex shrink-0 flex-col gap-1 px-2 pb-1" style={{ paddingTop: `${PAD}top))` }}>
       <div className="flex items-stretch gap-1.5">
         <PhonePanel className="flex min-h-11 min-w-0 flex-1 items-center px-2">
           <Purse api={api} />
@@ -572,7 +575,7 @@ export function PhoneBottom(props: PhoneHudProps & { lesson: boolean; tips: Reac
   const { api, onGesture, zoomed, onZoom } = props;
   const p = { api, onGesture };
   return (
-    <footer data-board-controls data-phone-bottom className="relative z-10 flex shrink-0 flex-col gap-1.5 px-2 pt-1" style={{ paddingBottom: `${PAD}bottom))` }}>
+    <footer data-board-controls data-brass data-phone-bottom className="relative z-10 flex shrink-0 flex-col gap-1.5 px-2 pt-1" style={{ paddingBottom: `${PAD}bottom))` }}>
       {props.tips}
       <div className="flex items-stretch gap-1.5">
         <CardButton {...p} />
