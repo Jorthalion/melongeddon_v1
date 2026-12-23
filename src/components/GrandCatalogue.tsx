@@ -5,6 +5,7 @@ import { ACHIEVEMENT, ACHIEVEMENTS, SECTIONS, shownAs } from "@/game/achievement
 import { FRAGMENTS } from "@/game/catalogue";
 import { BOARDS, BOOKMARK, KEEPER_NAMES, ROOM, ROOMS, TOWERS, type Hud, type Reward, type RoomId } from "@/game/engine";
 import { KEEPERS } from "@/components/keeperCards";
+import { BRASS } from "@/components/brass";
 import type { GameApi } from "@/components/ui";
 
 /** Painted book spines, picked by shelf position so a bookcase reads as a row of different books. */
@@ -117,8 +118,8 @@ export function GrandCatalogue({
   return (
     <div className="text-left">
       {/* The catalogue itself: the great ledger, being restored. */}
-      <img src={ART.header} alt="" aria-hidden="true" className="mx-auto -mt-1 mb-1 h-16 w-auto sm:h-20" />
-      <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 text-center text-sm text-[#f4ead8]">
+      <img src={ART.header} alt="" aria-hidden="true" className="mx-auto mb-1 h-16 w-auto sm:h-20 tiny:hidden" />
+      <div className="flex flex-wrap items-baseline justify-center gap-x-3 gap-y-0.5 text-center text-sm">
         <span>
           <FragmentIcon className="mr-1 h-4" />
           <span className="font-semibold text-gold">{fmt(hud.fragments)}</span> {hud.fragments === 1 ? "fragment" : "fragments"}
@@ -130,14 +131,14 @@ export function GrandCatalogue({
           Shelves {shelves} of {ACHIEVEMENTS.length}
         </span>
       </div>
-      <div className="mt-2 grid grid-cols-2 overflow-hidden rounded-[5px] border border-[#e2c78a]/70" role="tablist" aria-label="Grand Catalogue">
+      <div className="b-seg mt-2 grid-cols-2" role="tablist" aria-label="Grand Catalogue">
         {(["rooms", "shelves"] as const).map((t) => (
           <button
             key={t}
             type="button"
             role="tab"
             aria-selected={tab === t}
-            className={`min-h-9 font-display text-base ${tab === t ? "bg-[linear-gradient(180deg,#f8ecc4_0%,#e6c87a_46%,#b89249_100%)] text-[#24160e]" : "bg-[#100c10]/80 text-[#f6efe2]"}`}
+            className={`${tab === t ? BRASS.tabOn : BRASS.tab} min-h-10 font-display text-base touch:min-h-11 ${tab === t ? "" : "text-parchment"}`}
             onClick={() => setTab(t)}
           >
             {t === "rooms" ? "Rooms" : "Shelves"}
@@ -153,13 +154,13 @@ export function GrandCatalogue({
 function EarnGuide({ open }: { open: boolean }) {
   const w = FRAGMENTS.win;
   return (
-    <details open={open} className="group rounded-[4px] border border-[#c6a15a]/60 bg-[#f3e2c4] px-3 py-2 text-[#2a1c22]">
-      <summary className="cursor-pointer list-none font-display text-base font-semibold select-none">
+    <details open={open} className={`${BRASS.panel} group px-3 py-2 sm:col-span-2`}>
+      <summary className="cursor-pointer list-none content-center font-display text-base font-semibold select-none touch:min-h-10">
         <FragmentIcon className="mr-1.5 h-4" />
         How to earn fragments
-        <span className="ml-1 text-xs font-normal text-[#7a5a3a] group-open:hidden">(tap to read)</span>
+        <span className="ml-1 text-xs font-normal text-muted group-open:hidden">(tap to read)</span>
       </summary>
-      <ul className="mt-1.5 list-disc space-y-0.5 pl-4 text-xs text-[#4a3428]">
+      <ul className="mt-1.5 list-disc gap-x-8 space-y-0.5 pl-4 text-[0.8125rem] sm:columns-2">
         <li>
           <b>Win a night:</b> {w.easy} on Story, {w.normal} on Normal, {w.hard} on Melongeddon, {w.overdue} on Overdue.
         </li>
@@ -179,7 +180,7 @@ function EarnGuide({ open }: { open: boolean }) {
           <b>Shelves:</b> every achievement pays 1 to 3, once. See them on the Shelves tab.
         </li>
       </ul>
-      <p className="mt-1.5 text-xs text-[#6b5040]">
+      <p className="mt-1.5 text-xs text-muted">
         Fragments are counted at the end of each night. Spend them on any room, in any order: each one opens what's listed under it. Tap a
         chip to see what it does.
       </p>
@@ -222,13 +223,13 @@ function RoomsTab({
     items[(at < 0 ? 0 : at + step + items.length) % items.length].focus();
   };
   return (
-    <div className="mt-3 flex flex-col gap-2" onKeyDown={onKey}>
+    <div className="mt-3 grid items-start gap-2.5 sm:grid-cols-2" onKeyDown={onKey}>
       {/* Open for a new player (only the Stacks restored); folded once they've restored a room. */}
       <EarnGuide open={hud.rooms.length <= 1 && !focus} />
       {opened ? (
-        <div className="rounded-[4px] border border-gold/70 bg-[#f3e2c4] px-3 py-2 text-[#2a1c22]" role="status">
+        <div className="b-note px-3 py-2 sm:col-span-2" role="status">
           <p className="font-display text-base font-semibold">{ROOM[opened].name} is restored.</p>
-          <p className="text-xs text-[#6b5040]">Unlocked: {ROOM[opened].rewards.map(rewardName).join(", ")}.</p>
+          <p className="text-[0.8125rem] text-muted">Unlocked: {ROOM[opened].rewards.map(rewardName).join(", ")}.</p>
         </div>
       ) : null}
       {ROOMS.map((room) => {
@@ -240,11 +241,8 @@ function RoomsTab({
             key={room.id}
             ref={room.id === focus ? focusRef : undefined}
             style={{ overflow: "hidden" }}
-            className={`rounded-[5px] border px-3 py-2.5 ${room.id === focus && !restored ? "ring-2 ring-gold ring-offset-2 ring-offset-[#100c0e]" : ""} ${
-              restored
-                ? "border-gold/70 bg-[radial-gradient(ellipse_at_top,rgba(230,195,106,0.22),transparent_75%)] shadow-[inset_0_0_0_1px_rgba(230,195,106,0.25),0_0_14px_rgba(230,195,106,0.18)]"
-                : "border-line/80 bg-[#140e12]/80"
-            }`}
+            data-restored={restored ? "" : undefined}
+            className={`b-room px-3 py-2.5 ${room.id === focus && !restored ? "ring-2 ring-gold ring-offset-2 ring-offset-ink" : ""}`}
             aria-label={room.name}
           >
             {ROOM_ART[room.id] ? (
@@ -253,82 +251,80 @@ function RoomsTab({
                 src={restored ? ROOM_ART[room.id]!.restored : (ROOM_ART[room.id]!.ruined ?? ROOM_ART[room.id]!.restored)}
                 alt=""
                 aria-hidden="true"
-                className={`-mx-3 -mt-2.5 mb-2 block h-24 w-[calc(100%+1.5rem)] max-w-none object-cover sm:h-28 ${
+                className={`-mx-3 -mt-2.5 mb-2 block h-32 w-[calc(100%+1.5rem)] max-w-none object-cover sm:h-40 tiny:h-28 ${
                   !restored && !ROOM_ART[room.id]!.ruined ? "brightness-[0.35] grayscale-[0.7] sepia-[0.3]" : ""
                 } ${restored ? "" : "opacity-90"}`}
               />
             ) : null}
-            <div className="flex items-start justify-between gap-2">
-              <div className="min-w-0">
-                <h3 className={`flex items-center gap-1.5 font-display text-base font-semibold ${restored ? "text-[#f6e7b4]" : "text-[#cbb9a4]"}`}>
-                  <LampIcon lit={restored} />
-                  {room.name}
-                </h3>
-                <p className="text-xs text-muted">{room.blurb}</p>
-              </div>
-              <div className="shrink-0 text-right">
-                {restored ? (
-                  <span className="flex items-center gap-1 text-xs font-semibold tracking-wide text-gold uppercase">
-                    {/* The catalogue's wax seal: this room is done. */}
-                    <img src={ART.seal} alt="" aria-hidden="true" className="h-7 w-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
-                    Restored
-                  </span>
-                ) : asking ? (
-                  <span className="flex gap-1">
-                    <button
-                      type="button"
-                      data-room
-                      autoFocus
-                      className="min-h-9 rounded-[4px] bg-[linear-gradient(180deg,#f8ecc4_0%,#e6c87a_46%,#b89249_100%)] px-2.5 text-sm font-semibold text-[#24160e]"
-                      onClick={() => {
-                        onGesture?.();
-                        if (api.restoreRoom(room.id)) setOpened(room.id);
-                        setConfirm(null);
-                      }}
-                    >
-                      Spend {room.cost}
-                    </button>
-                    <button type="button" data-room className="min-h-9 rounded-[4px] border border-line px-2 text-sm text-parchment" onClick={() => setConfirm(null)}>
-                      Not yet
-                    </button>
-                  </span>
-                ) : short <= 0 ? (
+            <h3 className={`flex items-center gap-1.5 font-display text-lg leading-tight font-semibold ${restored ? "text-gold" : ""}`}>
+              <LampIcon lit={restored} />
+              {room.name}
+            </h3>
+            <p className="mt-0.5 text-[0.8125rem] leading-snug text-muted">{room.blurb}</p>
+            {/* Restored, ready to restore, or how close. */}
+            <div className="mt-2 flex min-h-9 items-center">
+              {restored ? (
+                <span className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-gold uppercase">
+                  {/* The catalogue's wax seal: this room is done. */}
+                  <img src={ART.seal} alt="" aria-hidden="true" className="h-8 w-auto drop-shadow-[0_1px_2px_rgba(0,0,0,0.6)]" />
+                  Restored
+                </span>
+              ) : asking ? (
+                <span className="flex w-full gap-2">
                   <button
                     type="button"
                     data-room
-                    className="min-h-9 rounded-[4px] bg-[linear-gradient(180deg,#f8ecc4_0%,#e6c87a_46%,#b89249_100%)] px-3 font-display text-sm font-semibold text-[#24160e] transition-transform hover:scale-[1.04] motion-reduce:hover:scale-100"
+                    autoFocus
+                    className={`${BRASS.buttonGold} min-h-9 flex-1 px-2.5 text-sm font-semibold touch:min-h-11`}
                     onClick={() => {
                       onGesture?.();
-                      setConfirm(room.id);
+                      if (api.restoreRoom(room.id)) setOpened(room.id);
+                      setConfirm(null);
                     }}
                   >
-                    Restore ({room.cost})
+                    Spend {room.cost}
                   </button>
-                ) : (
-                  // How close: a small gold bar and "have / cost".
-                  <span className="flex w-24 flex-col items-end gap-1">
-                    <span className="text-xs text-muted">
-                      <span className="font-semibold text-[#f4ead8]">{hud.fragments}</span> / {room.cost} fragments
+                  <button type="button" data-room className={`${BRASS.button} min-h-9 flex-1 px-2 text-sm touch:min-h-11`} onClick={() => setConfirm(null)}>
+                    Not yet
+                  </button>
+                </span>
+              ) : short <= 0 ? (
+                <button
+                  type="button"
+                  data-room
+                  className={`${BRASS.buttonGold} min-h-9 w-full px-3 font-display text-base font-semibold touch:min-h-11`}
+                  onClick={() => {
+                    onGesture?.();
+                    setConfirm(room.id);
+                  }}
+                >
+                  Restore ({room.cost})
+                </button>
+              ) : (
+                // How close: a small gold bar and "have / cost".
+                <span className="block w-full">
+                  <span className="flex flex-wrap justify-between gap-x-2 text-xs text-muted">
+                    <span>
+                      <span className="font-semibold text-parchment">{hud.fragments}</span> / {room.cost} fragments
                     </span>
-                    <span
-                      className="block h-1.5 w-full overflow-hidden rounded-full bg-[#2a1c22] shadow-[inset_0_0_0_1px_rgba(226,199,138,0.3)]"
-                      role="progressbar"
-                      aria-label={`${room.name}: ${hud.fragments} of ${room.cost} fragments`}
-                      aria-valuemin={0}
-                      aria-valuemax={room.cost}
-                      aria-valuenow={Math.min(hud.fragments, room.cost)}
-                    >
-                      <span className="block h-full rounded-full bg-[linear-gradient(90deg,#b89249,#e6c87a)]" style={{ width: `${Math.min(100, (hud.fragments / room.cost) * 100)}%` }} />
-                    </span>
-                    <span className="text-right text-[0.625rem] leading-tight text-muted">
-                      {short} more,
-                      <span className="block whitespace-nowrap">about {plural(Math.ceil(short / FRAGMENTS.win.normal), "Normal win")}</span>
+                    <span>
+                      {short} more, about {plural(Math.ceil(short / FRAGMENTS.win.normal), "Normal win")}
                     </span>
                   </span>
-                )}
-              </div>
+                  <span
+                    className="mt-1 block h-1.5 w-full overflow-hidden rounded-full bg-deep"
+                    role="progressbar"
+                    aria-label={`${room.name}: ${hud.fragments} of ${room.cost} fragments`}
+                    aria-valuemin={0}
+                    aria-valuemax={room.cost}
+                    aria-valuenow={Math.min(hud.fragments, room.cost)}
+                  >
+                    <span className="b-fill block h-full rounded-full" style={{ width: `${Math.min(100, (hud.fragments / room.cost) * 100)}%` }} />
+                  </span>
+                </span>
+              )}
             </div>
-            <ul className="mt-1.5 flex flex-wrap gap-1.5" aria-label="Unlocks">
+            <ul className="mt-2 flex flex-wrap gap-1.5" aria-label="Unlocks">
               {room.rewards.map((w) => {
                 const Icon = REWARD_ICON[w.kind];
                 const key = `${room.id}:${w.kind}:${w.id}`;
@@ -341,8 +337,8 @@ function RoomsTab({
                       aria-expanded={on}
                       title={`${KIND_LABEL[w.kind]}: ${rewardBlurb(w)}`}
                       onClick={() => setInfo(on ? null : key)}
-                      className={`flex items-center gap-1 rounded-full border px-2 py-0.5 text-[0.6875rem] hover:border-gold ${
-                        on ? "border-gold bg-gold/15 text-[#f6e7b4]" : restored ? "border-gold/50 text-[#f4ead8]" : "border-line/70 text-muted"
+                      className={`flex min-h-7 items-center gap-1 rounded-full border px-2.5 py-0.5 text-xs hover:border-gold touch:min-h-11 ${
+                        on ? "border-gold bg-gold/15 text-gold" : restored ? "border-gold/50" : "border-line text-muted"
                       }`}
                     >
                       <Icon className="size-3" aria-hidden="true" />
@@ -354,27 +350,27 @@ function RoomsTab({
               })}
             </ul>
             {room.id === focus && target && !restored && opened !== target.id ? (
-        <div className="mt-2 rounded-[4px] border border-gold/70 bg-[#241418] px-3 py-2 text-left" role="status">
-          <p className="font-display text-base font-semibold text-gold">
-            {!reward
-              ? `Restore ${target.name}.`
-              : rewardName(reward) === target.name
-                ? `Restore ${target.name} to play it.`
-                : `To unlock ${rewardName(reward)}, restore ${target.name}.`}
-          </p>
-          <p className="text-xs text-[#f4ead8]">
-            {hud.fragments >= target.cost
-              ? `It takes ${target.cost} fragments and you have ${hud.fragments}: press Restore on it below.`
-              : `It takes ${target.cost} fragments; you have ${hud.fragments}. Win nights to earn more (harder difficulties pay more).`}
-            {inRun ? " What you restore now opens from your next night." : ""}
-          </p>
-        </div>
-      ) : null}
+              <div className="b-note mt-2 px-3 py-2 text-left" role="status">
+                <p className="font-display text-base font-semibold text-gold">
+                  {!reward
+                    ? `Restore ${target.name}.`
+                    : rewardName(reward) === target.name
+                      ? `Restore ${target.name} to play it.`
+                      : `To unlock ${rewardName(reward)}, restore ${target.name}.`}
+                </p>
+                <p className="text-[0.8125rem]">
+                  {hud.fragments >= target.cost
+                    ? `It takes ${target.cost} fragments and you have ${hud.fragments}: press Restore just above.`
+                    : `It takes ${target.cost} fragments; you have ${hud.fragments}. Win nights to earn more (harder difficulties pay more).`}
+                  {inRun ? " What you restore now opens from your next night." : ""}
+                </p>
+              </div>
+            ) : null}
             {info?.startsWith(`${room.id}:`) ? (
               (() => {
                 const w = room.rewards.find((r) => `${room.id}:${r.kind}:${r.id}` === info)!;
                 return (
-                  <p className="mt-1.5 rounded-[3px] bg-ink/60 px-2 py-1 text-xs text-[#f4ead8]" role="status">
+                  <p className="mt-2 rounded-[0.25rem] bg-ink px-2.5 py-1.5 text-[0.8125rem] leading-snug" role="status">
                     <span className="font-semibold text-gold">
                       {KIND_LABEL[w.kind]} · {rewardName(w)}.
                     </span>{" "}
@@ -397,7 +393,7 @@ function ShelvesTab({ hud }: { hud: Hud }) {
   return (
     <div className="mt-2">
       {/* What the tapped shelf is: name, blurb, fragments, and when (or how close). */}
-      <div className="sticky top-0 z-10 min-h-[4.5rem] rounded-[4px] border border-[#c6a15a]/60 bg-[#f3e2c4] px-3 py-2 text-[#2a1c22]" aria-live="polite">
+      <div className={`${BRASS.panel} sticky top-0 z-10 min-h-[4.75rem] px-3 py-2`} aria-live="polite">
         {sel ? (
           (() => {
             const has = Boolean(earned[sel.id]);
@@ -408,14 +404,14 @@ function ShelvesTab({ hud }: { hud: Hud }) {
                 : null;
             return (
               <>
-                <p className="font-display text-base leading-tight font-semibold">
+                <p className="font-display text-lg leading-tight font-semibold text-gold">
                   {shown.name}
-                  {sel.set ? <span className="ml-1.5 text-[0.6875rem] font-normal text-[#7a5a3a]">{sel.set}</span> : null}
+                  {sel.set ? <span className="ml-1.5 text-xs font-normal text-muted">{sel.set}</span> : null}
                 </p>
-                <p className="text-xs text-[#6b5040]">
+                <p className="text-[0.8125rem] leading-snug">
                   {has ? shown.blurb : sel.secret ? `A secret. Hint: ${sel.hint ?? "keep playing."}` : `To restore: ${shown.blurb}`}
                 </p>
-                <p className="mt-0.5 text-[0.6875rem] font-semibold text-[#7a5a3a]">
+                <p className="mt-0.5 text-xs font-semibold text-muted">
                   {sel.secret && !has ? "" : `${plural(sel.tier, "fragment")} · `}
                   {has
                     ? `Restored ${new Date(earned[sel.id]).toLocaleDateString()}`
@@ -427,80 +423,82 @@ function ShelvesTab({ hud }: { hud: Hud }) {
             );
           })()
         ) : (
-          <p className="text-xs text-[#6b5040] italic">Tap a book to see how to earn it. Coloured books are restored; dusty gaps are still to earn; chained books are secrets (tap for a hint). Each pays 1 to 3 fragments once, at the end of the night you earn it.</p>
+          <p className="text-[0.8125rem] leading-snug text-muted">Tap a book to see how to earn it. Coloured books are restored; dusty gaps are still to earn; chained books are secrets (tap for a hint). Each pays 1 to 3 fragments once, at the end of the night you earn it.</p>
         )}
       </div>
 
-      {SECTIONS.map((section) => {
-        const list = ACHIEVEMENTS.filter((a) => a.shelf === section.id);
-        const done = list.filter((a) => earned[a.id]).length;
-        const lit = done === list.length;
-        return (
-          <section key={section.id} className="mt-4" aria-label={section.name}>
-            <div className="flex items-center justify-between gap-2">
-              <span className="flex items-center gap-1.5">
-                <LampIcon lit={lit} className="h-7" />
-                {/* The section's brass nameplate. */}
-                <h3
-                  className="bg-contain bg-center bg-no-repeat px-5 py-1 font-display text-sm font-semibold whitespace-nowrap text-[#2a1808] [text-shadow:0_1px_0_rgba(255,240,200,0.5)] sm:text-base"
-                  style={{ backgroundImage: `url(${ART.plaque})`, backgroundSize: "100% 100%" }}
-                >
-                  {section.name}
-                </h3>
-              </span>
-              <span className="text-[0.6875rem] text-muted">
-                {done} of {list.length} restored
-              </span>
-            </div>
-            {/* The bookcase: rows of spines, each standing on its own carved plank. A named set (the Courtyard) starts its own row. */}
-            {shelfRows(list).map(({ set, books, start }, row) => (
-              <div key={row}>
-              {set ? <p className="mt-2 text-[0.625rem] tracking-[0.22em] text-gold uppercase">{set}</p> : null}
-              <div className={`relative mt-1 ${lit ? "drop-shadow-[0_0_10px_rgba(230,195,106,0.2)]" : ""}`}>
-                <img src={ART.shelf} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-full select-none" />
-                <div className="relative flex items-end gap-[0.1875rem] px-[4%] pb-[8%]">
-              {books.map((a, j) => {
-                const i = start + j;
-                const has = Boolean(earned[a.id]);
-                const shown = shownAs(a, has);
-                const active = picked === a.id;
-                return (
-                  <button
-                    key={a.id}
-                    type="button"
-                    aria-label={`${shown.name}${has ? ", restored" : ", not restored"}`}
-                    aria-pressed={active}
-                    title={shown.name}
-                    onClick={() => setPicked(a.id)}
-                    className={`relative h-16 w-[1.625rem] shrink-0 outline-offset-1 transition-transform hover:-translate-y-0.5 motion-reduce:transition-none sm:w-7 ${
-                      active ? "-translate-y-1 drop-shadow-[0_0_6px_rgba(230,195,106,0.9)]" : ""
-                    }`}
+      <div className="mt-3 grid items-start gap-2.5 sm:grid-cols-2">
+        {SECTIONS.map((section) => {
+          const list = ACHIEVEMENTS.filter((a) => a.shelf === section.id);
+          const done = list.filter((a) => earned[a.id]).length;
+          const lit = done === list.length;
+          return (
+            <section key={section.id} className={`${BRASS.panel} min-w-0 p-2.5`} aria-label={section.name}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <LampIcon lit={lit} className="h-7" />
+                  {/* The section's brass nameplate. */}
+                  <h3
+                    className="bg-contain bg-center bg-no-repeat px-5 py-1 font-display text-sm font-semibold whitespace-nowrap text-[#2a1808] [text-shadow:0_1px_0_rgba(255,240,200,0.5)] sm:text-base"
+                    style={{ backgroundImage: `url(${ART.plaque})`, backgroundSize: "100% 100%" }}
                   >
-                    {/* Restored: a painted spine with its title in gold. Missing: a dusty outline. Secret: chained shut. */}
-                    <img
-                      src={has ? SPINES[i % SPINES.length] : a.secret ? ART.secret : ART.missing}
-                      alt=""
-                      aria-hidden="true"
-                      className={`pointer-events-none absolute inset-0 h-full w-full ${has ? "drop-shadow-[1px_0_1px_rgba(0,0,0,0.6)]" : ""}`}
-                    />
-                    {has ? (
-                      <span
-                        className="absolute inset-x-0 top-[22%] bottom-[22%] flex items-center justify-center overflow-hidden font-display text-[0.5rem] leading-none font-semibold whitespace-nowrap text-[#f6e7b4] [text-shadow:0_1px_1px_rgba(0,0,0,0.9)] [writing-mode:vertical-rl]"
+                    {section.name}
+                  </h3>
+                </span>
+                <span className="text-right text-xs text-muted">
+                  {done} of {list.length} restored
+                </span>
+              </div>
+              {/* The bookcase: rows of spines, each standing on its own carved plank. A named set (the Courtyard) starts its own row. */}
+              {shelfRows(list).map(({ set, books, start }, row) => (
+                <div key={row}>
+                {set ? <p className="mt-2 text-xs tracking-[0.18em] text-gold uppercase">{set}</p> : null}
+                <div className={`relative mt-1 ${lit ? "drop-shadow-[0_0_10px_rgba(230,195,106,0.2)]" : ""}`}>
+                  <img src={ART.shelf} alt="" aria-hidden="true" className="pointer-events-none absolute bottom-0 left-0 w-full select-none" />
+                  <div className="relative flex items-end gap-[0.1875rem] px-[4%] pb-[8%]">
+                {books.map((a, j) => {
+                  const i = start + j;
+                  const has = Boolean(earned[a.id]);
+                  const shown = shownAs(a, has);
+                  const active = picked === a.id;
+                  return (
+                    <button
+                      key={a.id}
+                      type="button"
+                      aria-label={`${shown.name}${has ? ", restored" : ", not restored"}`}
+                      aria-pressed={active}
+                      title={shown.name}
+                      onClick={() => setPicked(a.id)}
+                      className={`relative h-16 w-[1.625rem] shrink-0 outline-offset-1 transition-transform hover:-translate-y-0.5 motion-reduce:transition-none sm:w-7 ${
+                        active ? "-translate-y-1 drop-shadow-[0_0_6px_rgba(230,195,106,0.9)]" : ""
+                      }`}
+                    >
+                      {/* Restored: a painted spine with its title in gold. Missing: a dusty outline. Secret: chained shut. */}
+                      <img
+                        src={has ? SPINES[i % SPINES.length] : a.secret ? ART.secret : ART.missing}
+                        alt=""
                         aria-hidden="true"
-                      >
-                        {shown.name}
-                      </span>
-                    ) : null}
-                  </button>
-                );
-              })}
+                        className={`pointer-events-none absolute inset-0 h-full w-full ${has ? "drop-shadow-[1px_0_1px_rgba(0,0,0,0.6)]" : ""}`}
+                      />
+                      {has ? (
+                        <span
+                          className="absolute inset-x-0 top-[22%] bottom-[22%] flex items-center justify-center overflow-hidden font-display text-[0.5rem] leading-none font-semibold whitespace-nowrap text-[#f6e7b4] [text-shadow:0_1px_1px_rgba(0,0,0,0.9)] [writing-mode:vertical-rl]"
+                          aria-hidden="true"
+                        >
+                          {shown.name}
+                        </span>
+                      ) : null}
+                    </button>
+                  );
+                })}
+                  </div>
                 </div>
-              </div>
-              </div>
-            ))}
-          </section>
-        );
-      })}
+                </div>
+              ))}
+            </section>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -527,16 +525,16 @@ export function NightRewards({ hud }: { hud: Hud }) {
   if (!total && !ids.length) return null;
   const shown = ids.slice(0, 3);
   return (
-    <div className="mt-3 rounded-[4px] border border-gold/50 bg-ink/40 px-3 py-2 text-sm">
+    <div className="b-panel mt-2 px-3 py-2 text-sm">
       {total ? (
-        <p className="text-[#f4ead8]" title={parts.map((p) => `${p.label}: +${p.n}`).join(" · ")}>
+        <p title={parts.map((p) => `${p.label}: +${p.n}`).join(" · ")}>
           <FragmentIcon className="mr-1 h-4" />
           <span className="font-semibold text-gold">+{plural(total, "fragment")}</span>
           <span className="block text-xs text-muted">{parts.map((p) => `${p.label} +${p.n}`).join(" · ")}</span>
         </p>
       ) : null}
       {shown.map((id) => (
-        <p key={id} className="text-[#f4ead8]">
+        <p key={id}>
           Shelf restored: <span className="font-semibold text-gold">{ACHIEVEMENT[id]?.name ?? id}</span>
         </p>
       ))}

@@ -258,7 +258,7 @@ Sound effects are synthesized in `src/game/audio.ts`; the engine raises cues in 
 - `src/game/audio.ts` – Web Audio tones and music playback; `music.ts` – which track plays, fades and loops (no DOM)
 - `src/components/MelonGame.tsx` – the shell: game loop, canvas input, Back gesture, and which screen shows
 - `src/components/TitleScreen.tsx`, `SetupScreen.tsx`, `RoomScreen.tsx` – Title (with How to play), New night setup, the intro
-- `src/brass.css`, `src/components/brass.tsx` – Brass and Lamplight: the panels, buttons, tabs, tower cards and prices of the fight screen and upgrade picker, desktop and phone. `data-look` on `<main>` (set only during a night) picks the materials: `lamplight`, or `corporate` in the Meridian Nexus. `pickStamp.ts` is the CHECKED OUT stamp left behind when a card is taken
+- `src/brass.css`, `src/components/brass.tsx` – Brass and Lamplight: the panels, buttons, tabs, cards and prices every screen but the title menu, the intro poster and the armour intro is made of, desktop and phone. `data-look` on `<main>` picks the materials: `lamplight`, or `corporate` during a night in the Meridian Nexus. `fittingArt.tsx` pictures each Back room upgrade. `pickStamp.ts` is the CHECKED OUT stamp left behind when a card is taken
 - `src/components/GameHUD.tsx` – header, build footer and tower inspector; `PauseMenu.tsx`, `SettingsPanel.tsx`
 - `src/components/CardPicker.tsx` – the between-wave cards and end cards; `Shop.tsx` – the back-room side tab (upgrades per tower kind: every tower of that kind gets them; each kind's price is 40, then +30 per upgrade it has; bought between waves)
 - `src/components/ui.tsx` – shared buttons, the `GameApi` type and labels; `keeperCards.ts` – keeper card data

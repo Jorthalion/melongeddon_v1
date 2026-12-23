@@ -31,11 +31,11 @@ import { NewUnlocks } from "@/components/Bookmarks";
 import { NightRewards } from "@/components/GrandCatalogue";
 import { XpSummary } from "@/components/KeeperLevels";
 import { BRASS } from "@/components/brass";
-import { KEEPERS } from "@/components/keeperCards";
+import { KEEPERS, keeperPortrait } from "@/components/keeperCards";
 import { stampPick } from "@/components/pickStamp";
 import { TowerIcon } from "@/components/TowerIcon";
 import { asset } from "@/lib/asset";
-import type { GameApi } from "@/components/ui";
+import { nightAndRoom, type GameApi } from "@/components/ui";
 
 /**
  * The modal card over the board between waves: upgrade pick, the finale warning,
@@ -70,14 +70,14 @@ export function CardOverlay({
   };
   return (
     // While the pause menu sits on top, the card underneath is inert: one modal dialog at a time.
-    <div data-brass={upgrade ? "" : undefined} className={`absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2 ${dense ? "tiny:p-2" : ""}`} inert={hud.menu != null || hud.checkout}>
+    <div data-brass className={`absolute inset-0 flex items-center justify-center bg-ink/75 p-4 phoneland:p-2 ${dense ? "tiny:p-2" : ""}`} inert={hud.menu != null || hud.checkout}>
       <Dialog
         key={hudPhase + half}
         labelledBy="card-title"
-        className={upgrade ? "b-shelf max-h-full w-full max-w-md overflow-auto p-4 outline-none sm:p-5 phoneland:p-2.5" : "max-h-full w-full max-w-md overflow-auto rounded-xl border border-line bg-panel p-5 outline-none phoneland:max-w-3xl phoneland:p-3"}
+        className={upgrade ? "b-shelf max-h-full w-full max-w-md overflow-auto p-4 outline-none sm:p-5 phoneland:p-2.5" : `b-case max-h-full w-full overflow-x-hidden overflow-y-auto p-4 outline-none sm:p-5 phoneland:p-2.5 ${hudPhase === "consequence" ? "max-w-md" : "max-w-md sm:max-w-3xl"}`}
       >
         {upgrade ? (
-          <div data-brass style={{ "--cols": cols } as CSSProperties}>
+          <div style={{ "--cols": cols } as CSSProperties}>
             <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
               <h2 id="card-title" className={`font-display text-xl font-semibold text-gold sm:text-3xl phoneland:text-xl ${dense ? "tiny:text-lg" : ""}`}>{hud.night === "draft" ? "Acquisitions" : "Between the waves"}</h2>
               {/* Acquisitions: new tower cards, free at first, then for a rising price (R). */}
@@ -191,11 +191,11 @@ export function CardOverlay({
         {hudPhase === "consequence" ? (
           <>
             <p className="text-xs tracking-wide text-gold uppercase">The last wave</p>
-            <h2 id="card-title" className="mt-1 font-display text-2xl font-semibold">{hud.waveName}</h2>
-            <p className="mt-3 text-sm text-muted">{hud.blurb}</p>
+            <h2 id="card-title" className="mt-1 font-display text-3xl leading-tight font-semibold tiny:text-2xl">{hud.waveName}</h2>
+            <p className="mt-3 text-[0.9375rem] leading-snug text-muted tiny:mt-1.5">{hud.blurb}</p>
             <button
               type="button"
-              className="mt-4 min-h-11 w-full rounded-xl bg-flesh px-4 py-3 font-semibold text-parchment"
+              className={`${BRASS.buttonGold} mt-4 min-h-12 w-full px-4 py-2 text-lg font-semibold tiny:mt-2.5 tiny:min-h-11`}
               onClick={() => {
                 onGesture();
                 api.prepareFinale();
@@ -205,7 +205,7 @@ export function CardOverlay({
             </button>
             <button
               type="button"
-              className="mt-2 min-h-11 w-full rounded-xl border border-line px-4 py-2 text-sm text-muted"
+              className={`${BRASS.button} mt-2 min-h-11 w-full px-4 py-2 text-sm`}
               onClick={() => {
                 onGesture();
                 api.startWave();
@@ -218,10 +218,10 @@ export function CardOverlay({
 
         {hudPhase === "victory" ? (
           <EndCard
+            won
             title={hud.night === "overflow" ? "The chute holds." : hud.night === "siege" ? "The courtyard holds." : "The stacks hold."}
             body={`${hud.blurb}${hud.night === "overflow" ? ` Absurdity ${hud.absurdity}.` : ""} ${winLine(hud.hero ?? "mynxi", hud.map, hud.lives >= hud.maxLives)}`}
             action={victoryAction(hud.night)}
-
             unlocks={hud.newUnlocks}
             maps={hud.newMaps}
             hud={hud}
@@ -270,17 +270,20 @@ export function CardOverlay({
   );
 }
 
+/** The end of a night, won or lost: the keeper, what happened, what it earned, and what's next. */
 function EndCard({
+  won = false,
   title,
   body,
   action,
   onAction,
   unlocks = [],
   maps = [],
-  more = [],
+  more,
   hud,
   onGesture,
 }: {
+  won?: boolean;
   title: string;
   body: string;
   action: string;
@@ -288,34 +291,35 @@ function EndCard({
   unlocks?: BookmarkId[];
   maps?: MapId[];
   /** Secondary buttons under the main one. */
-  more?: Array<{ label: string; run: () => void }>;
-  /** For the XP earned this run. */
-  hud?: Hud;
+  more: Array<{ label: string; run: () => void }>;
+  hud: Hud;
   onGesture: () => void;
 }) {
+  const keeper = KEEPERS.find((k) => k.id === (hud.hero ?? "mynxi"))!;
   return (
-    <>
-      <h2 id="card-title" role="status" className="font-display text-2xl font-semibold">{title}</h2>
-      <p className="mt-2 text-sm text-muted">{body}</p>
-      {hud ? <XpSummary hud={hud} /> : null}
-      <NewUnlocks ids={unlocks} maps={maps} />
-      {hud ? <NightRewards hud={hud} /> : null}
-      <button
-        type="button"
-        data-autofocus
-        className="mt-4 min-h-11 w-full rounded-xl bg-rind px-4 py-3 font-semibold text-ink"
-        onClick={onAction}
-      >
-        {action}
-        <span data-keycap className="ml-2 hidden text-xs font-normal opacity-70 sm:inline">Enter</span>
-      </button>
-      {more.length ? (
+    <div className="b-end" data-won={won ? "" : undefined}>
+      {/* The keeper at the end of their night: lit by the lamp, or left in the dark. */}
+      <img src={keeperPortrait(keeper, hud.keepers[keeper.id].xp)} alt="" className="b-end-art" />
+      <div className="b-end-text min-w-0">
+        <p className="text-xs tracking-[0.18em] text-gold uppercase">{nightAndRoom(hud)}</p>
+        <h2 id="card-title" role="status" className="mt-0.5 font-display text-3xl leading-tight font-semibold sm:text-4xl tiny:text-2xl">{title}</h2>
+        <p className="mt-2 text-[0.9375rem] leading-snug text-muted">{body}</p>
+        <XpSummary hud={hud} />
+        <NewUnlocks ids={unlocks} maps={maps} />
+        <NightRewards hud={hud} />
+      </div>
+      {/* Always in reach: pinned to the foot of the card on a phone, under the portrait on one held sideways. */}
+      <div className="b-end-actions b-foot">
+        <button type="button" data-autofocus className={`${BRASS.buttonGold} min-h-12 w-full px-4 py-2 text-lg leading-tight font-semibold tiny:min-h-11 phoneland:px-1 phoneland:text-base`} onClick={onAction}>
+          {action}
+          <span data-keycap className="ml-2 hidden text-xs font-normal opacity-70 sm:inline">Enter</span>
+        </button>
         <div className={`mt-2 grid gap-2 ${more.length === 3 ? "grid-cols-3" : "grid-cols-2"}`}>
           {more.map((b) => (
             <button
               key={b.label}
               type="button"
-              className="min-h-11 rounded-xl border border-line px-2 py-2 text-sm"
+              className={`${BRASS.button} min-h-11 px-1.5 py-1.5 text-sm leading-tight`}
               onClick={() => {
                 onGesture();
                 b.run();
@@ -325,8 +329,8 @@ function EndCard({
             </button>
           ))}
         </div>
-      ) : null}
-    </>
+      </div>
+    </div>
   );
 }
 

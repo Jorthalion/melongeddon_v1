@@ -26,19 +26,25 @@ export function PauseMenu({
   const wave = hud.waveCount ? `Wave ${Math.min(hud.wave, hud.waveCount)} of ${hud.waveCount}` : `Wave ${hud.wave}`;
 
   return (
-    <div className="absolute inset-0 z-40 grid place-items-center bg-ink/80 p-4 backdrop-blur-[2px]">
+    <div data-brass className="absolute inset-0 z-40 grid place-items-center bg-ink/80 p-4 backdrop-blur-[2px] tiny:p-2">
       <Dialog
         key={view}
         labelledBy="pause-title"
-        className="max-h-full w-full max-w-xs overflow-y-auto rounded-md border border-[#d7b56a]/70 bg-[#100c0e]/95 px-4 py-5 text-center shadow-[inset_0_0_0_1px_rgba(215,181,106,0.22)] outline-none"
+        className={`b-case b-still max-h-full w-full overflow-x-hidden overflow-y-auto px-4 pt-5 text-center outline-none tiny:pt-3 ${view === "settings" ? "max-w-xs pb-0 sm:max-w-2xl" : "max-w-xs pb-5 tiny:pb-3 phoneland:max-w-lg"}`}
       >
         {view === "pause" ? (
           <>
-            <p id="pause-title" className="font-display text-2xl font-semibold text-[#f6e7b4]">Paused</p>
+            <p id="pause-title" className="font-display text-2xl leading-tight font-semibold text-gold">Paused</p>
             <p className="mt-1 text-sm text-muted">
               {nightAndRoom(hud)} · {wave}
             </p>
-            <div className="mt-4 flex flex-col gap-2.5">
+            {/* How far into the night this is. */}
+            {hud.waveCount ? (
+              <div className="mx-auto mt-2 h-1.5 max-w-40 overflow-hidden rounded-full bg-deep" aria-hidden="true">
+                <div className="b-fill h-full rounded-full" style={{ width: `${Math.min(100, (hud.wave / hud.waveCount) * 100)}%` }} />
+              </div>
+            ) : null}
+            <div className="mt-4 flex flex-col gap-2.5 tiny:mt-3 phoneland:grid phoneland:grid-cols-2">
               <MenuButton gold onClick={() => { onGesture(); api.closeMenu(); }}>
                 Resume
               </MenuButton>
@@ -54,10 +60,10 @@ export function PauseMenu({
 
         {view === "restart" || view === "leave" ? (
           <>
-            <p id="pause-title" className="font-display text-2xl font-semibold text-[#f6e7b4]">
+            <p id="pause-title" className="font-display text-2xl leading-tight font-semibold text-gold">
               {view === "restart" ? "Restart from wave 1?" : "Leave to the title?"}
             </p>
-            <p className="mt-2 text-sm text-[#f4ead8]">This run's progress is lost. Your setup is kept.</p>
+            <p className="mt-2 text-sm">This run's progress is lost. Your setup is kept.</p>
             <div className="mt-4 flex flex-col gap-2.5">
               <MenuButton onClick={() => { onGesture(); setConfirm(null); }}>
                 Keep playing
@@ -78,12 +84,12 @@ export function PauseMenu({
 
         {view === "settings" ? (
           <>
-            <p id="pause-title" className="font-display text-2xl font-semibold text-[#f6e7b4]">Settings</p>
+            <p id="pause-title" className="font-display text-2xl leading-tight font-semibold text-gold">Settings</p>
             <div className="mt-3">
               <SettingsPanel api={api} muted={muted} music={music} onMute={onMute} onMusic={onMusic} onGesture={onGesture} />
             </div>
             {/* Pinned to the bottom of the scrolling panel, so the way out is in view on a short screen. */}
-            <div className="sticky -bottom-5 -mx-4 mt-4 -mb-5 border-t border-[#d7b56a]/25 bg-[#100c0e] px-4 pt-3 pb-5">
+            <div className="b-foot sticky bottom-0 -mx-4 mt-3 border-t px-4 pt-3 pb-4 tiny:pt-2 tiny:pb-2">
               <MenuButton onClick={() => { onGesture(); api.menuSettings(false); }}>Back</MenuButton>
             </div>
           </>

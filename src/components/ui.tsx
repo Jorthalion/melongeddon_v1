@@ -25,22 +25,24 @@ export function setupSummary(hud: Hud) {
   return parts.join(" · ");
 }
 
-export function MenuCard({ title, onBack, wide, children }: { title: string; onBack: () => void; wide?: boolean; children: ReactNode }) {
+export function MenuCard({ title, onBack, wide, children }: { title: string; onBack: () => void; wide?: boolean | "library"; children: ReactNode }) {
   return (
     <div
-      className={`flex max-h-full w-full flex-col rounded-md border border-[#d7b56a]/70 bg-[#100c0e]/92 px-4 py-4 text-center shadow-[inset_0_0_0_1px_rgba(215,181,106,0.22)] ${wide ? "max-w-lg" : "max-w-xs"}`}
+      data-brass
+      className={`b-case flex max-h-full w-full flex-col px-3 py-4 text-center tiny:py-2 ${wide === "library" ? "max-w-lg sm:max-w-4xl" : wide ? "max-w-lg" : "max-w-xs sm:max-w-2xl"}`}
       role="region"
       aria-label={title}
     >
-      <p className="font-display text-2xl font-semibold text-[#f6e7b4]">{title}</p>
-      <div className="mt-2 min-h-0 flex-1 overflow-y-auto text-sm leading-relaxed text-[#f4ead8]">{children}</div>
-      <div className="mt-4 shrink-0">
+      <p className="font-display text-2xl font-semibold text-gold tiny:text-xl tiny:leading-tight">{title}</p>
+      <div className="mt-2 min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-1 text-sm leading-relaxed">{children}</div>
+      <div className="mt-3 shrink-0 px-1 tiny:mt-1.5">
         <MenuButton onClick={onBack}>Back</MenuButton>
       </div>
     </div>
   );
 }
 
+/** The title menu keeps its own face; inside a brass card (data-brass) brass.css gives it the shared materials. */
 export function MenuButton({
   gold,
   onClick,
@@ -48,6 +50,7 @@ export function MenuButton({
   ref,
   disabled,
   title,
+  on,
   onHint,
 }: {
   gold?: boolean;
@@ -56,6 +59,8 @@ export function MenuButton({
   ref?: Ref<HTMLButtonElement>;
   disabled?: boolean;
   title?: string;
+  /** For a switch ("Sound: on"): lights the marks at its ends. */
+  on?: boolean;
   /** Hover, or keyboard focus: called with the button (null when the pointer or focus leaves), for a hint card. */
   onHint?: (el: HTMLElement | null) => void;
 }) {
@@ -85,10 +90,11 @@ export function MenuButton({
       // Keyboard focus only: the title focuses its first button on its own, and that shouldn't pop a card.
       onFocus={onHint ? (e) => e.currentTarget.matches(":focus-visible") && onHint(e.currentTarget) : undefined}
       onBlur={onHint ? () => onHint(null) : undefined}
-      className={`group ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed opacity-45"}`}
+      data-on={on ? "" : undefined}
+      className={`group ${gold ? "b-menu b-menu-gold" : "b-menu"} ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed opacity-45"}`}
     >
-      <span className={`pointer-events-none absolute top-1/2 left-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
-      <span className={`pointer-events-none absolute top-1/2 right-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
+      <span className={`b-menu-mark pointer-events-none absolute top-1/2 left-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
+      <span className={`b-menu-mark pointer-events-none absolute top-1/2 right-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
       {children}
     </button>
   );

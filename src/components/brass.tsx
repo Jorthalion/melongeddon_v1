@@ -24,9 +24,12 @@ export const BRASS = {
   cardOn: "b-card b-card-on",
 } as const;
 
-/** For <main> during a night: which materials the room calls for, and whether a weak phone goes without the trimmings. */
-export function brassLook(world: World) {
-  return { "data-look": world.hud.map === "meridian" ? "corporate" : "lamplight", "data-low": lowMode() ? "" : undefined };
+/**
+ * For <main>: which materials the room calls for (before a night it's always lamplight), and whether a weak phone
+ * goes without the trimmings.
+ */
+export function brassLook(world: World, night = true) {
+  return { "data-look": night && world.hud.map === "meridian" ? "corporate" : "lamplight", "data-low": lowMode() ? "" : undefined };
 }
 
 /** Seeds: the money. */

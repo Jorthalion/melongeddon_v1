@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { createPortal } from "react-dom";
-import { Check, ChevronDown, Wrench, X } from "lucide-react";
+import { Check, ChevronDown, Lock, Wrench, X } from "lucide-react";
 import { CELL, TOWERS, TRICK_LEVEL, fittingDetail, fittingName, fittingsFor, groupOf, groupsFor, type ModId, type TowerKind } from "@/game/engine";
 import { tone } from "@/game/audio";
-import { TowerIcon } from "@/components/TowerIcon";
+import { BRASS, Price, TowerArt, brassLook } from "@/components/brass";
+import { FittingArt } from "@/components/fittingArt";
 import type { ScreenProps } from "@/components/ui";
 
 /** The upgrade under the pointer (or focused), and where its card sits on screen. */
@@ -34,27 +35,30 @@ function FittingCard({ api, kind, hovered, got, price }: { api: ScreenProps["api
     <div
       role="tooltip"
       data-fitting-card
+      {...brassLook(api.world)}
       style={style}
-      className="pointer-events-none fixed z-50 rounded-xl border border-[#c6a15a]/70 bg-[#1c1216]/97 px-3.5 py-3 text-sm shadow-2xl"
+      className="pointer-events-none fixed z-50"
     >
-      <div className="flex items-baseline gap-2">
-        <p className="min-w-0 flex-1 font-display text-base leading-tight font-semibold text-gold">{fittingName(kind, id)}</p>
-        <span className="shrink-0 text-[0.8125rem] text-muted">{got ? "Owned" : price ? `${price} seeds` : "Free"}</span>
+      <div data-brass className="b-panel px-3.5 py-3 text-sm shadow-2xl">
+        <div className="flex items-baseline gap-2">
+          <p className="min-w-0 flex-1 font-display text-base leading-tight font-semibold text-gold">{fittingName(kind, id)}</p>
+          {got ? <span className="b-good shrink-0 text-[0.8125rem] font-semibold">Owned</span> : <Price price={price || "Free"} lit={api.world.hud.seeds >= price} className="shrink-0" />}
+        </div>
+        <p className="mt-1.5 leading-snug text-parchment">{fittingDetail(kind, id)}</p>
+        {changes.length ? (
+          <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-line/50 pt-2 text-[0.8125rem]">
+            {changes.map((c) => (
+              <div key={c.label} className="contents">
+                <dt className="text-muted">{c.label}</dt>
+                <dd className="font-semibold text-gold">{c.text}</dd>
+              </div>
+            ))}
+          </dl>
+        ) : null}
+        <p className="mt-2 text-[0.8125rem] text-muted">
+          {got ? `Every ${TOWERS[kind].name} has it tonight.` : `Every ${TOWERS[kind].name} gets it, and every one you build later tonight.`}
+        </p>
       </div>
-      <p className="mt-1.5 leading-snug text-parchment">{fittingDetail(kind, id)}</p>
-      {changes.length ? (
-        <dl className="mt-2 grid grid-cols-[auto_1fr] gap-x-3 gap-y-0.5 border-t border-line/50 pt-2 text-[0.8125rem]">
-          {changes.map((c) => (
-            <div key={c.label} className="contents">
-              <dt className="text-muted">{c.label}</dt>
-              <dd className="font-semibold text-gold">{c.text}</dd>
-            </div>
-          ))}
-        </dl>
-      ) : null}
-      <p className="mt-2 text-[0.8125rem] text-muted">
-        {got ? `Every ${TOWERS[kind].name} has it tonight.` : `Every ${TOWERS[kind].name} gets it, and every one you build later tonight.`}
-      </p>
     </div>,
     document.body,
   );
@@ -167,51 +171,56 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
   const between = hud.phase === "prep";
   const count = api.world.towers.filter((t) => t.kind === kind).length;
 
-  const chip = (k: TowerKind) => (
-    <button
-      key={k}
-      type="button"
-      title={`${TOWERS[k].name}${(hud.fitted[k]?.length ?? 0) ? ` · ${hud.fitted[k]!.length} upgrade${hud.fitted[k]!.length > 1 ? "s" : ""}` : ""}`}
-      aria-pressed={k === kind}
-      className={`relative size-10 touch:size-11 shrink-0 rounded-lg border p-0.5 ${k === kind ? "border-[#c6a15a] bg-[#3a242c]" : "border-line/70 bg-panel"}`}
-      onClick={() => {
-        onGesture();
-        api.shopKind(k);
-      }}
-    >
-      <TowerIcon kind={k} className="h-full w-full" />
-      {built(k) ? (
-        <span className="absolute -bottom-1 -left-1 rounded bg-ink px-0.5 text-[0.8125rem] leading-tight text-parchment">×{built(k)}</span>
-      ) : null}
-      {(hud.fitted[k]?.length ?? 0) > 0 ? (
-        <span className="absolute -top-1 -right-1 grid size-4 place-items-center rounded-full bg-gold text-[0.8125rem] font-bold text-ink">
-          {hud.fitted[k]!.length}
-        </span>
-      ) : null}
-    </button>
-  );
+  const chip = (k: TowerKind) => {
+    const fitted = hud.fitted[k]?.length ?? 0;
+    return (
+      <button
+        key={k}
+        type="button"
+        title={`${TOWERS[k].name}${fitted ? ` · ${fitted} upgrade${fitted > 1 ? "s" : ""}` : ""}`}
+        aria-pressed={k === kind}
+        className={`relative size-11 shrink-0 p-0.5 ${k === kind ? BRASS.cardOn : BRASS.card}`}
+        onClick={() => {
+          onGesture();
+          api.shopKind(k);
+        }}
+      >
+        <TowerArt kind={k} lit={k === kind || built(k) > 0} className="h-full w-full" />
+        {built(k) ? (
+          <span className="absolute -bottom-1 -left-1 rounded border border-line bg-ink px-0.5 text-[0.75rem] leading-tight text-parchment">×{built(k)}</span>
+        ) : null}
+        {fitted > 0 ? (
+          <span className="b-good absolute -top-1 -right-1 grid size-4 place-items-center rounded-full border border-current bg-ink text-[0.6875rem] leading-none font-bold">
+            {fitted}
+          </span>
+        ) : null}
+      </button>
+    );
+  };
+  const fittings = fittingsFor(kind);
 
   return (
     <aside
       data-board-controls
+      data-brass
       aria-label="Back room"
       // Phones: a sheet up from the bottom, so the carpet above stays in view. Wider: a 20rem panel down the
       // right side. Wide layout: it fills its own column beside the board.
       className={
         docked
-          ? "flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl border border-[#c6a15a]/60 bg-[#1c1216]"
-          : "absolute inset-x-0 bottom-0 z-10 flex max-h-[58%] touch:top-0 touch:max-h-none flex-col overflow-hidden rounded-t-xl border-t border-[#c6a15a]/60 bg-[#1c1216]/97 shadow-2xl sm:inset-x-auto sm:inset-y-0 sm:right-3 sm:max-h-none sm:w-[20rem] sm:max-w-[calc(100%-1.5rem)] sm:rounded-t-none sm:rounded-r-xl sm:border-t-0 sm:border-l"
+          ? "b-rail b-bench flex h-full min-h-0 w-full flex-col overflow-hidden rounded-xl"
+          : "b-rail b-bench absolute inset-x-0 bottom-0 z-10 flex max-h-[58%] touch:top-0 touch:max-h-none flex-col overflow-hidden rounded-t-xl shadow-2xl sm:inset-x-auto sm:inset-y-0 sm:right-3 sm:max-h-none sm:w-[20rem] sm:max-w-[calc(100%-1.5rem)] sm:rounded-t-none sm:rounded-r-xl"
       }
     >
-      <div className="flex items-start gap-2 border-b border-line/60 px-3 py-2.5">
-        <div className="min-w-0 flex-1">
+      <div className="b-head flex items-start gap-2 border-b px-3 py-2 phoneland:py-0.5">
+        <div className="min-w-0 flex-1 self-center">
           <h2 className="font-display text-lg leading-tight font-semibold text-gold">Back room</h2>
-          <p className="text-[0.8125rem] text-muted">Upgrades every tower of a kind, and any you build later.</p>
+          <p className="text-[0.8125rem] leading-snug text-muted phoneland:hidden">Upgrades every tower of a kind, and any you build later.</p>
         </div>
         <button
           type="button"
           title="Close (B or Esc)"
-          className="grid size-8 touch:size-11 shrink-0 place-items-center rounded-lg border border-line text-muted"
+          className={`${BRASS.button} grid size-8 touch:size-11 shrink-0 place-items-center`}
           onClick={() => {
             onGesture();
             hoverMod(null);
@@ -222,17 +231,17 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
         </button>
       </div>
 
-      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-3 py-2.5 break-words" onScroll={() => hovered && hoverMod(null)}>
+      <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto px-2.5 py-2.5 break-words" onScroll={() => hovered && hoverMod(null)}>
         {/* Touch: every kind in one strip at the top, so the upgrades you buy come right under it. */}
-        <div className="-mx-3 hidden gap-1.5 overflow-x-auto px-3 pt-1 pb-2 touch:flex" role="group" aria-label="Tower kinds">
+        <div className="b-flat -mx-2.5 -mt-2.5 mb-2.5 hidden gap-1.5 overflow-x-auto px-3 pt-2 pb-2 touch:flex phoneland:mb-1.5 phoneland:pt-1.5" role="group" aria-label="Tower kinds">
           {tabs.flatMap((g) => g.kinds).map(chip)}
         </div>
-        <div className="flex flex-col gap-1 touch:hidden">
+        <div className="mb-2.5 flex flex-col gap-1 touch:hidden">
           {tabs.map((g) => {
             const isOpen = open === g.id;
             const onFloor = g.kinds.reduce((n, k) => n + built(k), 0);
             return (
-              <div key={g.id} className={`rounded-lg border ${isOpen ? "border-[#c6a15a]/60 bg-[#241418]" : "border-line/60"}`}>
+              <div key={g.id} className={`${BRASS.panel} ${isOpen ? "border-brass" : ""}`}>
                 <button
                   type="button"
                   aria-expanded={isOpen}
@@ -244,40 +253,49 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
                 >
                   <span className={`text-sm font-semibold ${isOpen || g.id === groupOf(kind).id ? "text-gold" : ""}`}>{g.name}</span>
                   <span className="text-[0.8125rem] text-muted">{onFloor ? `${onFloor} on the floor` : ""}</span>
-                  <ChevronDown className={`ml-auto size-4 text-muted transition-transform ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+                  <ChevronDown className={`ml-auto size-4 text-muted transition-transform motion-reduce:transition-none ${isOpen ? "rotate-180" : ""}`} aria-hidden="true" />
                 </button>
-                {isOpen ? <div className="flex flex-wrap gap-1.5 px-2.5 pt-1 pb-2.5">{g.kinds.map(chip)}</div> : null}
+                {isOpen ? <div className="flex flex-wrap gap-1.5 px-2 pt-1 pb-2.5">{g.kinds.map(chip)}</div> : null}
               </div>
             );
           })}
         </div>
 
-        <div className="mt-3 flex items-center gap-2 border-t border-line/60 pt-2.5 touch:mt-0">
-          <TowerIcon kind={kind} className="size-9 shrink-0" />
+        {/* The kind on the bench, and how far along it is. */}
+        <div className={`${BRASS.panel} flex items-center gap-2.5 p-1.5 phoneland:py-0.5`}>
+          <TowerArt kind={kind} lit className="h-14 w-20 shrink-0 px-1.5 py-1 phoneland:h-9 phoneland:w-12" />
           <div className="min-w-0 flex-1">
             <p className="font-display text-base leading-tight font-semibold">{TOWERS[kind].name}</p>
-            <p className="text-[0.8125rem] text-muted">
-              {count ? `${count} on the floor` : "None built yet"} · next upgrade{" "}
-              <span className="text-parchment">{price ? `${price} seeds` : "free"}</span>
+            <p className="text-[0.8125rem] leading-snug text-muted">
+              {count ? `${count} on the floor` : "None built yet"} · {owned.length} of {fittings.length} upgrades
             </p>
           </div>
         </div>
         {hovered ? <FittingCard api={api} kind={kind} hovered={hovered} got={owned.includes(hovered.id)} price={price} /> : null}
 
-        <div className="mt-2 flex flex-col gap-1.5">
-          {fittingsFor(kind).map((mod, i) => {
+        {/* During a wave the bench is shut: said once, before the prices. */}
+        {between ? null : (
+          <p className="b-note mt-2 flex items-center gap-1.5 text-[0.8125rem] leading-snug font-semibold text-gold">
+            <Lock className="size-3.5 shrink-0" aria-hidden="true" />
+            You can look now; buying opens when the wave is over.
+          </p>
+        )}
+        <div className="mt-2 flex flex-col gap-2 phoneland:mt-1.5 phoneland:gap-1.5">
+          {fittings.map((mod, i) => {
             const got = owned.includes(mod.id);
             const short = !got && hud.seeds < price;
+            const buy = !got && between && !short;
             return (
               <button
                 key={mod.id}
                 type="button"
+                data-state={got ? "owned" : buy ? "buy" : short ? "short" : "shut"}
                 onPointerEnter={(e) => hoverMod(mod.id, e.currentTarget, got)}
                 onPointerLeave={() => hoverMod(null)}
                 onFocus={(e) => hoverMod(mod.id, e.currentTarget, got)}
                 onBlur={() => hoverMod(null)}
                 aria-disabled={got || !between || short}
-                className={`flex items-center gap-2 rounded-lg border px-2.5 py-2 text-left ${got ? "border-rind/60 bg-rind-deep/20" : "border-line bg-panel-2"} ${!got && (!between || short) ? "opacity-60" : ""}`}
+                className="b-fit"
                 onClick={() => {
                   onGesture();
                   if (got) return;
@@ -285,27 +303,30 @@ export function BackRoomTab({ api, onGesture, docked = false, compact = false, k
                   api.pickMod(mod.id);
                 }}
               >
+                <FittingArt kind={kind} id={mod.id} lit={got || buy} />
                 <span className="min-w-0 flex-1">
-                  <span className="block text-sm font-semibold">{mod.name}</span>
-                  <span className="block text-[0.8125rem] text-muted">{mod.blurb}</span>
+                  <span className="block text-sm leading-tight font-semibold">{mod.name}</span>
+                  <span className="mt-0.5 block text-[0.8125rem] leading-snug text-muted">{mod.blurb}</span>
                 </span>
-                {got ? (
-                  <Check className="size-4 shrink-0 text-rind" aria-label="Owned" />
-                ) : (
-                  <span className="shrink-0 text-right text-[0.8125rem]">
-                    <span className="block font-semibold text-gold">{price || "Free"}</span>
-                    <kbd className="hidden font-sans text-[0.6875rem] text-muted sm:block">{i + 1}</kbd>
-                  </span>
-                )}
+                <span className="b-tag">
+                  {got ? (
+                    <span className="b-good flex items-center gap-1 text-[0.8125rem] font-semibold">
+                      <Check className="size-4" aria-hidden="true" />
+                      Owned
+                    </span>
+                  ) : (
+                    <>
+                      <Price price={price || "Free"} lit={!short} plate className="text-[0.9375rem]" />
+                      {short ? <span>{price - hud.seeds} short</span> : null}
+                      <kbd data-keycap className="hidden font-sans text-[0.6875rem] sm:block">{i + 1}</kbd>
+                    </>
+                  )}
+                </span>
               </button>
             );
           })}
         </div>
-        <p className="mt-2 text-[0.8125rem] text-muted">
-          {between
-            ? "Each upgrade for this kind raises only this kind's next price."
-            : "You can look now; buying opens when the wave is over."}
-        </p>
+        {between ? <p className="b-note mt-2 text-[0.8125rem] leading-snug text-muted">Each upgrade for this kind raises only this kind's next price.</p> : null}
       </div>
     </aside>
   );

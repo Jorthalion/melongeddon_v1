@@ -8,7 +8,7 @@ export function SlipPicker({ api, onGesture }: { api: ReturnType<typeof createWo
   const taken = hud.slips;
   const full = taken.length >= MAX_SLIPS;
   const bonus = Math.round(slipXp(taken) * 100);
-  const label = "text-[0.625rem] tracking-[0.22em] text-gold uppercase";
+  const label = "text-xs tracking-[0.18em] text-gold uppercase";
   return (
     <div>
       <div className="flex items-baseline justify-between gap-3">
@@ -28,13 +28,8 @@ export function SlipPicker({ api, onGesture }: { api: ReturnType<typeof createWo
               aria-pressed={on}
               aria-disabled={blocked}
               title={blocked ? `Three slips at most. ${s.blurb}` : s.blurb}
-              className={`flex min-h-12 items-start gap-2 rounded-lg border px-2.5 py-1.5 text-left ${
-                on
-                  ? "border-[#c6a15a] bg-[linear-gradient(180deg,#d4b06a_0%,#9a7438_100%)] text-ink"
-                  : blocked
-                    ? "cursor-not-allowed border-line/40 text-muted/70"
-                    : "border-line/70 bg-panel text-parchment"
-              }`}
+              data-locked={blocked ? "" : undefined}
+              className="b-choice flex min-h-12 items-start gap-2 px-2.5 py-1.5 text-left"
               onClick={() => {
                 if (blocked) return;
                 onGesture();
@@ -43,17 +38,17 @@ export function SlipPicker({ api, onGesture }: { api: ReturnType<typeof createWo
               }}
             >
               <span
-                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded border ${on ? "border-ink/60 bg-ink/15" : "border-line"}`}
+                className={`mt-0.5 flex size-4 shrink-0 items-center justify-center rounded-[4px] border ${on ? "border-brass text-gold" : "border-line"}`}
                 aria-hidden="true"
               >
                 {on ? <Check className="size-3" /> : null}
               </span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-baseline justify-between gap-2">
-                  <span className="text-xs font-semibold">{s.name}</span>
-                  <span className={`text-[0.6875rem] font-semibold ${on ? "text-ink" : "text-gold"}`}>+{Math.round(s.xp * 100)}% XP</span>
+                  <span className="text-[0.8125rem] leading-tight font-semibold">{s.name}</span>
+                  <span className="shrink-0 text-xs font-semibold text-gold">+{Math.round(s.xp * 100)}% XP</span>
                 </span>
-                <span className={`mt-0.5 block text-[0.6875rem] leading-tight ${on ? "text-ink/80" : "text-muted"}`}>{s.blurb}</span>
+                <span className="mt-0.5 block text-xs leading-snug text-muted">{s.blurb}</span>
               </span>
             </button>
           );

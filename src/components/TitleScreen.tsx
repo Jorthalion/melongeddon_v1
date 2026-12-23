@@ -189,7 +189,7 @@ export function TitleScreen({
             </MenuCard>
           ) : null}
           {view === "catalogue" ? (
-            <MenuCard title="Grand Catalogue" onBack={() => setView("menu")} wide>
+            <MenuCard title="Grand Catalogue" onBack={() => setView("menu")} wide="library">
               {catalogue}
             </MenuCard>
           ) : null}
