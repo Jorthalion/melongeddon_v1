@@ -96,7 +96,9 @@ export function TitleScreen({
   const line = "px-1 text-center text-xs leading-snug text-parchment";
   return (
     <div className="b-title absolute inset-0 z-20 overflow-hidden">
-      <img src={asset("sprites/screen-title.webp")} alt="" className="b-title-art" />
+      {/* Phones hang it twice: one copy fills the screen, the other shows the whole name (brass.css). */}
+      <Painting className="b-title-back" />
+      <Painting />
       {/* The gilded title (a Restricted Section cosmetic): gold trim around the whole screen. */}
       {gilded ? (
         <div
@@ -218,6 +220,17 @@ export function TitleScreen({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The title painting. Its doorway was left dark for the menu; where the menu stands elsewhere, more library shows through it. */
+function Painting({ className = "" }: { className?: string }) {
+  const src = asset("sprites/screen-title.webp");
+  return (
+    <div className={`b-title-art ${className}`} aria-hidden="true">
+      <img src={src} alt="" className="block w-full max-w-none" />
+      <div className="b-title-door" style={{ backgroundImage: `url("${src}")` }} />
     </div>
   );
 }
