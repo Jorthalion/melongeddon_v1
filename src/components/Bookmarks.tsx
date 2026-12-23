@@ -80,7 +80,7 @@ function BookmarkButton({
 export function NewUnlocks({ ids, maps = [] }: { ids: BookmarkId[]; maps?: MapId[] }) {
   if (!ids.length && !maps.length) return null;
   return (
-    <div className="mt-3 rounded-lg border border-[#c6a15a]/70 bg-[#241418] px-3 py-2">
+    <div className="b-panel mt-2 px-3 py-2">
       {maps.map((id) => (
         <p key={id} className="text-sm">
           <span className="font-semibold text-gold">New map: {BOARDS[id].name}.</span>{" "}

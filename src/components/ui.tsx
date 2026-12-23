@@ -25,11 +25,11 @@ export function setupSummary(hud: Hud) {
   return parts.join(" · ");
 }
 
-export function MenuCard({ title, onBack, wide, children }: { title: string; onBack: () => void; wide?: boolean; children: ReactNode }) {
+export function MenuCard({ title, onBack, wide, children }: { title: string; onBack: () => void; wide?: boolean | "library"; children: ReactNode }) {
   return (
     <div
       data-brass
-      className={`b-case flex max-h-full w-full flex-col px-3 py-4 text-center tiny:py-2 ${wide ? "max-w-lg" : "max-w-xs sm:max-w-2xl"}`}
+      className={`b-case flex max-h-full w-full flex-col px-3 py-4 text-center tiny:py-2 ${wide === "library" ? "max-w-lg sm:max-w-4xl" : wide ? "max-w-lg" : "max-w-xs sm:max-w-2xl"}`}
       role="region"
       aria-label={title}
     >

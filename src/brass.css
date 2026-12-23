@@ -883,6 +883,17 @@ main[data-look] canvas.bg-ink {
   box-shadow: 0 0 7px 1px rgb(var(--b-glow) / 0.75);
 }
 
+/* --- The Grand Catalogue: rooms as paintings, dark until restored, then lit from above --- */
+[data-look] .b-room {
+  background: var(--b-panel);
+  border: 1px solid var(--b-line);
+  border-radius: 0.5rem;
+}
+[data-look] .b-room[data-restored] {
+  border-color: var(--b-edge);
+  background: linear-gradient(180deg, var(--b-chosen), var(--b-panel) 75%);
+}
+
 /* --- Pointing at things: only where there's a pointer (a tap would leave it stuck) --- */
 @media (hover: hover) {
   [data-look] .b-btn:hover:not(:disabled, [aria-disabled="true"]) {

@@ -136,7 +136,7 @@ export function XpSummary({ hud }: { hud: Hud }) {
   const to = levelFor(xp);
   const perks = PERK_LEVELS.filter((at) => at > from && at <= to);
   return (
-    <div className="mt-3 rounded-lg border border-line/70 bg-panel/60 px-3 py-2">
+    <div className="b-panel mt-2 px-3 py-2">
       <p className="text-sm">
         <span className="font-semibold text-gold">+{hud.xpRun} XP</span>{" "}
         <span className="text-muted">

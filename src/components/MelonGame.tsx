@@ -827,7 +827,7 @@ export function MelonGame() {
       {hud.checkout && runLive && !hud.menu ? <CheckoutPanel api={api} onGesture={gesture} /> : null}
       {catalogueAt ? (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
-          <MenuCard title="Grand Catalogue" onBack={closeCatalogue} wide>
+          <MenuCard title="Grand Catalogue" onBack={closeCatalogue} wide="library">
             <GrandCatalogue key={`${catalogueAt.room}:${catalogueAt.reward?.id ?? ""}`} api={api} onGesture={gesture} focus={catalogueAt.room} reward={catalogueAt.reward} inRun={runLive} />
           </MenuCard>
         </div>
