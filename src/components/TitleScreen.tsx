@@ -54,7 +54,14 @@ export function TitleScreen({
   const [hint, setHint] = useState<{ text: string; rect: DOMRect } | null>(null);
   /** Set while the menu takes focus by itself: that doesn't pop a hint over the painting. */
   const quiet = useRef(false);
-  const hintFor = (text: string) => (el: HTMLElement | null) => !quiet.current && setHint(el ? { text, rect: el.getBoundingClientRect() } : null);
+  const hintFor = (text: string) => (el: HTMLElement | null) => {
+    if (quiet.current) return;
+    if (!el) return setHint(null);
+    // Level with its button, but outside the whole menu: it never covers the entry beside it.
+    const at = el.getBoundingClientRect();
+    const menu = menuRef.current?.getBoundingClientRect() ?? at;
+    setHint({ text, rect: new DOMRect(menu.x, at.y, menu.width, at.height) });
+  };
   useEffect(() => {
     if (view !== "menu") setHint(null);
   }, [view]);
