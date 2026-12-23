@@ -42,7 +42,7 @@ export function MenuCard({ title, onBack, wide, children }: { title: string; onB
   );
 }
 
-/** The title menu keeps its own face; inside a brass card (data-brass) brass.css gives it the shared materials. */
+/** Every menu's button (title, pause, settings). Inside a brass card (data-brass) brass.css gives it the shared materials. */
 export function MenuButton({
   gold,
   onClick,
@@ -51,6 +51,7 @@ export function MenuButton({
   disabled,
   title,
   on,
+  small,
   onHint,
 }: {
   gold?: boolean;
@@ -61,6 +62,8 @@ export function MenuButton({
   title?: string;
   /** For a switch ("Sound: on"): lights the marks at its ends. */
   on?: boolean;
+  /** Half a row of the title menu; "wide" takes the whole row. */
+  small?: boolean | "wide";
   /** Hover, or keyboard focus: called with the button (null when the pointer or focus leaves), for a hint card. */
   onHint?: (el: HTMLElement | null) => void;
 }) {
@@ -91,7 +94,7 @@ export function MenuButton({
       onFocus={onHint ? (e) => e.currentTarget.matches(":focus-visible") && onHint(e.currentTarget) : undefined}
       onBlur={onHint ? () => onHint(null) : undefined}
       data-on={on ? "" : undefined}
-      className={`group ${gold ? "b-menu b-menu-gold" : "b-menu"} ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed opacity-45"}`}
+      className={`group ${small ? "b-menu-small " : ""}${small === "wide" ? "col-span-2 " : ""}${gold ? "b-menu b-menu-gold" : "b-menu"} ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed opacity-45"}`}
     >
       <span className={`b-menu-mark pointer-events-none absolute top-1/2 left-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
       <span className={`b-menu-mark pointer-events-none absolute top-1/2 right-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />

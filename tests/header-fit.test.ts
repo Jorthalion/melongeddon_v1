@@ -61,6 +61,7 @@ test("during a wave the wave count stays on one line on a phone", () => {
 test("Sir Michael's armour cards fit a phone", () => {
   // At 320–390 px "Dragonscale Mail" spilled out of its card (and the page scrolled sideways at 320).
   const a = src("ArmourIntro.tsx");
-  assert.match(a, /group relative flex min-w-0 items-center gap-3 [^"]*max-sm:flex-col/);
-  assert.match(a, /<span className="min-w-0 \[overflow-wrap:anywhere\]">/);
+  assert.match(a, /b-choice relative flex min-h-11 min-w-0 [^`]*max-sm:flex-col/);
+  assert.match(a, /<span className="block min-w-0 break-words">/);
+  assert.match(readFileSync(new URL("../src/brass.css", import.meta.url), "utf8"), /\.b-armour-list \{[^}]*grid-template-columns: repeat\(2, minmax\(0, 1fr\)\)/);
 });

@@ -1,5 +1,5 @@
 import { Lock, Star } from "lucide-react";
-import type { ReactNode } from "react";
+import { useEffect, useRef, type ReactNode } from "react";
 import {
   BOARDS,
   DIFFICULTIES,
@@ -23,6 +23,7 @@ import {
 } from "@/game/engine";
 import { FragmentIcon } from "@/components/GrandCatalogue";
 import { tone } from "@/game/audio";
+import { coarsePointer } from "@/lib/inputMode";
 import { BookmarkPicker } from "@/components/Bookmarks";
 import { LevelBadge, PerkPicker } from "@/components/KeeperLevels";
 import { SlipPicker } from "@/components/LateSlips";
@@ -53,6 +54,15 @@ export function SetupScreen({
   );
 }
 
+/** Phones: a page opens with the chosen keeper or room in view (the list can be longer than the screen). */
+function useChosenInView(selector: string) {
+  const page = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (coarsePointer()) page.current?.querySelector(selector)?.scrollIntoView({ block: "nearest", inline: "nearest" });
+  }, [selector]);
+  return page;
+}
+
 const label = "text-xs tracking-[0.18em] text-gold uppercase";
 
 /** Page one: pick the person. */
@@ -60,12 +70,13 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
   const hud = api.world.hud;
   const keeper = hud.hero;
   const chosen = KEEPERS.find((k) => k.id === keeper) ?? null;
+  const page = useChosenInView('.b-face[aria-checked="true"]');
   const towers = chosen ? KEEPER_TOWERS[chosen.id] : [];
   // A locked keeper was tapped (or its number pressed): the engine says which room opens them.
   const lockNote = hud.log.includes("is locked. Restore") ? hud.log : "";
   return (
     <>
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4 sm:pt-6 tiny:pt-2">
+      <div ref={page} className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4 sm:pt-6 tiny:pt-2">
         <div className="mx-auto w-full max-w-5xl">
           <p className="text-xs tracking-[0.28em] text-gold uppercase tiny:hidden">New night</p>
           <h1 className="mt-1 font-display text-3xl leading-tight font-semibold sm:text-4xl tiny:mt-0 tiny:text-xl">Who holds the stacks?</h1>
@@ -191,11 +202,12 @@ function NightPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) 
   const hud = api.world.hud;
   const keeper = hud.hero!;
   const chosen = KEEPERS.find((k) => k.id === keeper)!;
+  const page = useChosenInView('.b-plan[aria-pressed="true"]');
   const hard = hud.difficulty === "hard" || hud.difficulty === "overdue";
   const hasPerks = levelFor(hud.keepers[keeper].xp) >= PERK_LEVELS[0];
   return (
     <>
-      <div className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4 sm:pt-6 tiny:pt-2">
+      <div ref={page} className="relative min-h-0 flex-1 overflow-y-auto px-4 pt-4 pb-4 sm:pt-6 tiny:pt-2">
         <div className="mx-auto w-full max-w-5xl">
           <div className="flex items-start gap-3">
             <div className="min-w-0 flex-1">

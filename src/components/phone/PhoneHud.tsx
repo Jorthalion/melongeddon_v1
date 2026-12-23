@@ -485,11 +485,11 @@ function Inspector({ api, onGesture, side }: { api: GameApi; onGesture: () => vo
 function Log({ api, lines, stats = false }: { api: GameApi; lines: string; stats?: boolean }) {
   const hud = api.world.hud;
   return (
-    <div className={`min-h-0 overflow-hidden ${stats ? PHONE.note : ""} ${PHONE.small}`}>
+    <div className={`min-h-0 ${stats ? `overflow-y-auto overscroll-contain ${PHONE.note} b-note-rail` : "overflow-hidden"} ${PHONE.small}`}>
       <p className={lines} role="status">
         {hud.log}
       </p>
-      {stats && live(api) ? <p className="mt-1 text-muted">{describeStats(hud.build, api.previewStats(hud.build))}</p> : null}
+      {stats && live(api) ? <p className="text-muted">{describeStats(hud.build, api.previewStats(hud.build))}</p> : null}
     </div>
   );
 }
