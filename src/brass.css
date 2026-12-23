@@ -312,7 +312,8 @@ main[data-look] canvas.bg-ink {
 }
 
 /* --- The upgrade picker --- */
-[data-look] .b-shelf {
+/* The brass frame round any card; b-shelf is the picker's, which also widens with its cards. */
+[data-look] :is(.b-shelf, .b-case) {
   border: 3px solid transparent;
   border-radius: 0.75rem;
   background:
@@ -844,6 +845,44 @@ main[data-look] canvas.bg-ink {
   height: 1.125rem;
 }
 
+/* --- Pause and settings: the lamp turned low over one small card; switches light the marks at their ends --- */
+.b-still {
+  background:
+    radial-gradient(ellipse 70% 9rem at 50% 0, rgb(var(--b-glow) / 0.22), transparent) padding-box,
+    linear-gradient(var(--b-ink), var(--b-ink)) padding-box,
+    var(--b-frame) border-box !important;
+}
+[data-look] [data-brass] .b-menu {
+  background: var(--b-raised);
+  border: 1px solid var(--b-line);
+  border-radius: 0.5rem;
+  color: var(--b-text);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.07);
+  scale: none;
+}
+[data-look] [data-brass] .b-menu-gold {
+  background: var(--b-plate);
+  border-color: var(--b-plate-edge);
+  color: var(--b-plate-text);
+  box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
+}
+[data-look] [data-brass] .b-menu:active {
+  transform: translateY(1px);
+}
+[data-look] [data-brass] .b-menu-mark {
+  background: transparent;
+  border: 1px solid var(--b-edge);
+}
+[data-look] [data-brass] .b-menu-gold .b-menu-mark {
+  background: var(--b-plate-text);
+  border: 0;
+}
+[data-look] [data-brass] .b-menu[data-on] .b-menu-mark {
+  background: var(--b-lamp);
+  border-color: var(--b-lamp);
+  box-shadow: 0 0 7px 1px rgb(var(--b-glow) / 0.75);
+}
+
 /* --- Pointing at things: only where there's a pointer (a tap would leave it stuck) --- */
 @media (hover: hover) {
   [data-look] .b-btn:hover:not(:disabled, [aria-disabled="true"]) {
@@ -868,6 +907,10 @@ main[data-look] canvas.bg-ink {
   [data-look] :is(.b-plan, .b-choice):not([aria-pressed="true"], [aria-checked="true"], .b-plan-row):hover {
     border-color: var(--b-edge);
   }
+  [data-look] [data-brass] .b-menu:not(.b-menu-gold, :disabled):hover {
+    background: var(--b-panel-2);
+    border-color: var(--b-edge);
+  }
   [data-look] .b-fit[data-state="buy"]:hover {
     background: var(--b-raised);
     border-color: var(--b-seed);
@@ -888,6 +931,9 @@ main[data-look] canvas.bg-ink {
     transition: none;
     transform: none;
   }
+  [data-look] [data-brass] .b-menu:active {
+    transform: none;
+  }
   [data-look] .b-art[data-fresh],
   .b-ghost,
   .b-ghost .b-pick,
@@ -902,7 +948,7 @@ main[data-look] canvas.bg-ink {
 [data-low] .b-rail {
   background-image: none;
 }
-[data-low] :is(.b-btn, .b-gold, .b-meter, .b-shelf) {
+[data-low] :is(.b-btn, .b-gold, .b-meter, .b-shelf, .b-case) {
   box-shadow: none;
 }
 [data-low] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick) {
