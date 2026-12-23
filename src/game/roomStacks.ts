@@ -9,7 +9,7 @@
  * it; each named slot draws its painting once the file is listed in DELIVERED, and the kit's code until then.
  */
 import { CELL, type World } from "./engine";
-import { addArt, fitImage, paintingPattern, ready, registerScene, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
+import { addArt, fitImage, ready, registerScene, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
 import { contactShadow, loosePage, lyingBook } from "./roomProps.ts";
 import {
   BRASS,
@@ -222,7 +222,7 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   // The balustrade along the front, and the columns at the four corners.
   const front = slot(art, "balustrade");
   if (front) {
-    const pat = paintingPattern(ctx, front);
+    const pat = ctx.createPattern(front, "repeat");
     if (pat) {
       pat.setTransform(new DOMMatrix().translate(0, H).scale(b / front.naturalHeight));
       ctx.fillStyle = pat;

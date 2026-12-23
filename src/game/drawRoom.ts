@@ -180,25 +180,6 @@ function kitArt(): Art {
 
 export const ready = (img: HTMLImageElement | undefined): img is HTMLImageElement => !!img && img.complete && img.naturalWidth > 0;
 
-const copies = new WeakMap<HTMLImageElement, HTMLCanvasElement>();
-/**
- * A painting as a repeating fill, for a room's cached layers. On a phone it is made from a canvas copy, kept: Chrome
- * can hold up the whole frame decoding a painting again when a pattern is made straight from it (see tilePattern in
- * draw.ts). Desktops keep the painting itself, to the pixel.
- */
-export function paintingPattern(ctx: CanvasRenderingContext2D, img: HTMLImageElement | HTMLCanvasElement): CanvasPattern | null {
-  if (!phoneBoard || !(img instanceof HTMLImageElement)) return ctx.createPattern(img, "repeat");
-  let c = copies.get(img);
-  if (!c) {
-    c = document.createElement("canvas");
-    c.width = img.naturalWidth;
-    c.height = img.naturalHeight;
-    c.getContext("2d")!.drawImage(img, 0, 0);
-    copies.set(img, c);
-  }
-  return ctx.createPattern(c, "repeat");
-}
-
 // --- The cache. ---
 
 /**
