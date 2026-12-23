@@ -22,7 +22,7 @@ import {
   type World,
 } from "@/game/engine";
 import { useRef, type CSSProperties, type ReactNode } from "react";
-import { RotateCw, Droplet, Flame, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
+import { RotateCw, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
 import { victoryAction } from "@/game/keys";
 import { loseLine, winLine } from "@/game/keeperVoice";
 import { tone } from "@/game/audio";
@@ -390,12 +390,12 @@ const UPGRADE_PAINTED: Partial<Record<UpgradeId, string>> = {
   seeds: asset("sprites/shot-seed.webp"),
   vial: asset("sprites/sig-flask.webp"),
   distill: asset("sprites/sig-cauldron.webp"),
+  rapid: asset("sprites/upgrade-rapid.webp"),
+  sticky: asset("sprites/upgrade-sticky.webp"),
 };
 
 /** A drawn mark for upgrades that aren't one tower's and have no painting yet. */
 const UPGRADE_GLYPH: Partial<Record<UpgradeId, LucideIcon>> = {
-  rapid: Flame,
-  sticky: Droplet,
   electric: Zap,
   caliber: Weight,
   splatter: Sparkles,
