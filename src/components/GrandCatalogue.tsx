@@ -469,7 +469,7 @@ function ShelvesTab({ hud }: { hud: Hud }) {
                       aria-pressed={active}
                       title={shown.name}
                       onClick={() => setPicked(a.id)}
-                      className={`relative h-16 w-[1.625rem] shrink-0 outline-offset-1 transition-transform hover:-translate-y-0.5 motion-reduce:transition-none sm:w-7 ${
+                      className={`relative h-16 w-[1.625rem] min-w-0 scroll-mt-32 outline-offset-1 transition-transform hover:-translate-y-0.5 motion-reduce:transition-none sm:w-7 ${
                         active ? "-translate-y-1 drop-shadow-[0_0_6px_rgba(230,195,106,0.9)]" : ""
                       }`}
                     >
