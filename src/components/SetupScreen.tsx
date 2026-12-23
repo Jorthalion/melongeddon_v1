@@ -110,7 +110,7 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
                   {/* Their own colours: the hair and the clothes are the difference. */}
                   <img src={keeperPortrait(hero, hud.keepers[hero.id].xp)} alt="" className="b-face-art" />
                   <span className="flex min-w-0 flex-1 flex-col items-center px-0.5 pt-1.5 pb-1.5 text-center">
-                    <span className={`font-display text-[0.8125rem] leading-tight font-semibold tracking-tight text-balance sm:max-md:text-[0.6875rem] ${on ? "text-gold" : ""}`}>{hero.name}</span>
+                    <span className={`font-display text-[0.8125rem] leading-tight font-semibold tracking-tight text-balance max-[359px]:text-xs max-[359px]:tracking-[-0.06em] sm:max-md:text-xs sm:max-md:tracking-tighter ${on ? "text-gold" : ""}`}>{hero.name}</span>
                     <span className="mt-0.5 hidden font-display text-xs leading-tight text-balance text-muted italic md:block">{hero.title}</span>
                     <span className="mt-auto flex flex-wrap items-center justify-center gap-1 pt-1">
                       <kbd data-keycap className="hidden rounded border border-line bg-ink px-1 font-sans text-[0.6875rem] leading-4 text-muted sm:block">{i + 1}</kbd>
@@ -129,7 +129,7 @@ function WhoPage({ api, onGesture }: { api: GameApi; onGesture: () => void }) {
               {lockNote}
             </p>
             {/* Locked keepers point somewhere: the Grand Catalogue, over Setup. */}
-            <button type="button" className="min-h-8 text-sm text-gold underline decoration-gold/50 underline-offset-2 hover:decoration-gold touch:min-h-11" onClick={() => openCatalogue()}>
+            <button type="button" className="b-inset min-h-8 text-sm text-gold underline decoration-gold/50 underline-offset-2 hover:decoration-gold touch:min-h-11" onClick={() => openCatalogue()}>
               <FragmentIcon className="mr-1 h-4" />
               {hud.fragments} fragment{hud.fragments === 1 ? "" : "s"}, Grand Catalogue
             </button>

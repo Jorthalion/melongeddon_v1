@@ -26,10 +26,10 @@ export const BRASS = {
 
 /**
  * For <main>: which materials the room calls for (before a night it's always lamplight), and whether a weak phone
- * goes without the trimmings.
+ * goes without the trimmings. data-still: Settings' "Reduce motion" (which starts as the system's own preference).
  */
 export function brassLook(world: World, night = true) {
-  return { "data-look": night && world.hud.map === "meridian" ? "corporate" : "lamplight", "data-low": lowMode() ? "" : undefined };
+  return { "data-look": night && world.hud.map === "meridian" ? "corporate" : "lamplight", "data-low": lowMode() ? "" : undefined, "data-still": world.reduced ? "" : undefined };
 }
 
 /** Seeds: the money. */
@@ -84,6 +84,9 @@ export function TowerArt({ kind, lit, locked = false, className = "" }: { kind: 
     </span>
   );
 }
+
+/** Where a phone's card may break a one-word name (a hyphen shows only if it does). */
+const SOFT_BREAK: Record<string, string> = { Bookworm: "Book\u00adworm", Boomerang: "Boom\u00aderang", Quackmission: "Quack\u00admission", Catalogue: "Cata\u00adlogue", Trebuchet: "Trebu\u00adchet", Telescope: "Tele\u00adscope", Underlings: "Under\u00adlings", Cauldron: "Caul\u00addron" };
 
 /**
  * A tower to build. "row": the wide layout's column, picture at the left. "tile": the bar under the board.
@@ -154,11 +157,13 @@ export function TowerCard({
         </span>
       </button>
     );
+  // Long names break in two at a sensible place. Upright, on a screen too narrow for one line, the name takes the numbers' line.
+  const narrow = name.length > 11 ? "max-[429px]:hidden" : name.length > 10 ? "max-[389px]:hidden" : name.length > 8 ? "max-[359px]:hidden" : "";
   return (
-    <button {...button} className={`min-h-11 min-w-0 px-0.5 py-0.5 text-center ${look}`}>
+    <button {...button} className={`min-h-11 min-w-0 py-0.5 text-center ${look}`}>
       <TowerArt {...art} className="h-8 [@media(max-height:370px)]:h-7" />
-      <span className="block truncate text-xs leading-tight font-semibold tracking-tight">{name}</span>
-      {stat != null ? <span className="block truncate text-xs leading-tight">{stat}</span> : null}
+      <span className={`block text-xs leading-tight font-semibold ${name.length > 7 ? "tracking-[-0.055em]" : "tracking-tight"}`}>{SOFT_BREAK[name] ?? name}</span>
+      {stat != null ? <span className={`block truncate text-xs leading-tight tracking-tight ${narrow}`}>{stat}</span> : null}
       <span className="flex justify-center"><Price price={price} lit={!dim} className={`leading-tight ${stat != null ? "text-xs" : "text-[0.8125rem]"}`} /></span>
     </button>
   );

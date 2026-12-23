@@ -79,7 +79,7 @@ export function GameHeader({
   const gesture = onGesture;
   const toggleMute = onMute;
   return (
-    <header data-board-controls data-brass className={`b-head flex items-center justify-between gap-2 border-b border-line px-2 py-2 touch:py-1 sm:gap-3 sm:px-4 sm:py-3 ${wide ? "sm:px-6" : ""}`}>
+    <header data-board-controls data-brass inert={api.world.hud.phase === "coldopen"} className={`b-head flex items-center justify-between gap-2 border-b border-line px-2 py-2 touch:py-1 sm:gap-3 sm:px-4 sm:py-3 ${wide ? "sm:px-6" : ""}`}>
       <div className={`flex min-w-0 items-center gap-2 ${inRun ? "max-lg:hidden" : ""}`}>
         {/* During a night the title needs the room the controls use, so it comes back only on wide screens. */}
         <BookOpen className={`size-5 shrink-0 text-gold ${inRun ? "hidden lg:block" : ""}`} aria-hidden="true" />
@@ -175,7 +175,7 @@ export function GameHeader({
                 type="button"
                 aria-label="Slow down"
                 disabled={hud.speed <= 0.5}
-                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
+                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg"
                 onClick={() => {
                   gesture();
                   api.nudgeSpeed(-1);
@@ -199,7 +199,7 @@ export function GameHeader({
                 type="button"
                 aria-label="Speed up"
                 disabled={hud.speed >= 3}
-                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg disabled:opacity-40"
+                className="touch:hidden grid size-7 min-[400px]:size-8 md:size-11 b-btn place-items-center rounded-lg border border-line/70 text-lg"
                 onClick={() => {
                   gesture();
                   api.nudgeSpeed(1);
@@ -400,7 +400,7 @@ export function BuildFooter({
           type="button"
           aria-disabled={held}
           title="Space: start the wave (works any time between waves)"
-          className={`${BRASS.buttonGold} min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink ${held ? "opacity-45" : ""}`}
+          className={`${BRASS.buttonGold} min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink`}
           onClick={() => {
             gesture();
             if (!held) tone(320, 0.08, "triangle", 0.04);
@@ -604,12 +604,15 @@ function whyText(read: PreviewStats) {
 }
 
 /** The build card's one-line number: damage (and pace and reach, on wider screens), marked where upgrades moved it. */
-export function CardStat({ kind, read }: { kind: TowerKind; read: PreviewStats }) {
+export function CardStat({ kind, read, short = false }: { kind: TowerKind; read: PreviewStats; /** A phone's narrow card. */ short?: boolean }) {
+  if (short && kind === "geese") return <>Shoves {CANNON.geeseShove / CELL}t</>;
+  if (short && kind === "pamphlet") return <>A straight</>;
+  if (short && kind === "driver") return <>Blinks one</>;
   if (kind === "geese") return <>Throws back {CANNON.geeseShove / CELL} tiles</>;
   if (kind === "gourdgate") return <>Holds {CANNON.gateHold}s</>;
   if (kind === "pamphlet") return <>Ratios a straight</>;
   if (kind === "driver") return <>Blinks one back</>;
-  if (read.dmg <= 0 || PASSIVE.includes(kind) || kind === "flask" || kind === "copycat") return <>No damage</>;
+  if (read.dmg <= 0 || PASSIVE.includes(kind) || kind === "flask" || kind === "copycat") return <>{short ? "No dmg" : "No damage"}</>;
   const dmg = Number.isInteger(read.dmg) ? String(read.dmg) : read.dmg.toFixed(1);
   const reachMoved = Math.abs(read.range - read.base.range) > 1e-6 && read.range < 900;
   if (kind === "scales")
@@ -826,13 +829,17 @@ export function InspectorNumbers({
   tower,
   read,
   column,
+  wrap = column,
 }: {
   api: GameApi;
   tower: World["towers"][number];
   read: ReturnType<typeof towerReadout>;
   column: boolean;
+  /** Whole lines, however many: for a panel that scrolls. */
+  wrap?: boolean;
 }) {
-  const clip = column ? "" : "truncate";
+  const clip = wrap ? "" : "truncate";
+  const tight = wrap && !column ? "leading-[1.15]" : "mt-0.5";
   const what =
     tower.kind === "copycat"
       ? tower.copy
@@ -848,11 +855,11 @@ export function InspectorNumbers({
       <span className="hidden sm:block">
         <Label>Does</Label>
       </span>
-      <p className={`mt-0.5 text-[0.8125rem] text-parchment sm:mt-1 sm:text-sm ${clip}`} title={what}>
+      <p className={`${tight} text-[0.8125rem] text-parchment sm:mt-1 sm:text-sm ${clip}`} title={what}>
         {what}
       </p>
       {TOWER_LINE[tower.kind] && column ? <p className="text-[0.8125rem] text-muted italic">{TOWER_LINE[tower.kind]}</p> : null}
-      <p className={`mt-0.5 text-[0.8125rem] text-muted ${clip}`}>
+      <p className={`${tight} text-[0.8125rem] text-muted ${clip}`}>
         <ReachNote reach={reach} />
         <NightTally tally={tally} />
         {tower.mods.length ? <span className="text-gold"> · {tower.mods.map((id) => fittingName(tower.kind === "copycat" && tower.copy ? tower.copy.kind : tower.kind, id)).join(", ")}</span> : null}
@@ -872,17 +879,18 @@ function DragonButtons({ api, towerId, onGesture }: { api: GameApi; towerId: num
     return { fromHoard, fromSeeds: cost - fromHoard };
   };
   const btn =
-    "h-9 cursor-pointer rounded-lg border border-[#8fc0ff] bg-[#8fc0ff]/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40";
+    "b-act h-9 cursor-pointer rounded-lg border border-[#8fc0ff] bg-[#8fc0ff]/10 px-2 text-[0.8125rem] text-parchment";
   if (tower.kind === "bombard") {
     const roost = api.roostOf(towerId);
     if (!roost || roost.next == null) return null;
     const { fromHoard, fromSeeds } = split(DRAGON.roostFeed);
+    const why = hud.roostFed ? "Already fed: once between waves. " : hud.phase !== "prep" ? "Only between waves. " : hud.seeds < fromSeeds ? "Not enough seeds. " : "";
     return (
       <button
         type="button"
         className={btn}
-        disabled={hud.phase !== "prep" || hud.roostFed || hud.seeds < fromSeeds}
-        title={`One more wave of growth (once between waves). ${roost.grown} grown; the next stage at ${roost.next}. Costs ${DRAGON.roostFeed}: ${fromHoard} from the Hoard, ${fromSeeds} seeds.`}
+        disabled={why !== ""}
+        title={`${why}One more wave of growth (once between waves). ${roost.grown} grown; the next stage at ${roost.next}. Costs ${DRAGON.roostFeed}: ${fromHoard} from the Hoard, ${fromSeeds} seeds.`}
         onClick={() => {
           onGesture();
           api.feedRoost();
@@ -904,7 +912,7 @@ function DragonButtons({ api, towerId, onGesture }: { api: GameApi; towerId: num
       title={
         offer.partner == null
           ? offer.why
-          : `Merge with ${theName(TOWERS[tower.kind].name)} beside it into one Great tower (${DRAGON.greatDmg}× damage, +${Math.round((DRAGON.greatRange - 1) * 100)}% reach). Costs ${offer.cost}: ${fromHoard} from the Hoard, ${fromSeeds} seeds.`
+          : `${hud.seeds < fromSeeds ? "Not enough seeds. " : ""}Merge with ${theName(TOWERS[tower.kind].name)} beside it into one Great tower (${DRAGON.greatDmg}× damage, +${Math.round((DRAGON.greatRange - 1) * 100)}% reach). Costs ${offer.cost}: ${fromHoard} from the Hoard, ${fromSeeds} seeds.`
       }
       onClick={() => {
         onGesture();
@@ -931,9 +939,9 @@ export function DigButtons({ api, onGesture, row = false, side = false, inPanel 
         <button
           key={f.id}
           type="button"
-          title={f.title}
+          title={f.off ? `You have all your stacks. ${f.title}` : f.title}
           disabled={f.off}
-          className={`h-9 touch:h-11 cursor-pointer rounded-lg border border-gold bg-gold/10 px-2 text-[0.8125rem] text-parchment disabled:cursor-not-allowed disabled:opacity-40 ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""} ${side ? "phoneland:flex-auto phoneland:px-0.5" : ""}`}
+          className={`b-act h-9 touch:h-11 cursor-pointer rounded-lg border border-gold bg-gold/10 px-2 text-[0.8125rem] text-parchment ${row ? "touch:max-sm:flex-auto touch:max-sm:px-1" : ""} ${side ? "phoneland:flex-auto phoneland:px-0.5" : ""}`}
           onClick={() => {
             onGesture();
             tone(320, 0.08, "triangle", 0.04);
@@ -999,9 +1007,9 @@ export function TowerButtons({
             })}
             <button
               type="button"
-              title="Set it off now: every fruit in the ring is thrown back"
+              title={`${api.world.hud.phase !== "combat" ? "Only during a wave. " : ""}Set it off now: every fruit in the ring is thrown back`}
               disabled={api.world.hud.phase !== "combat"}
-              className="b-gold h-9 cursor-pointer rounded-lg bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-2 text-[0.8125rem] font-semibold text-ink disabled:cursor-not-allowed disabled:opacity-40"
+              className="b-gold h-9 cursor-pointer rounded-lg bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] px-2 text-[0.8125rem] font-semibold text-ink"
               onClick={() => {
                 onGesture();
                 api.engage();
@@ -1014,9 +1022,9 @@ export function TowerButtons({
         {tower.kind === "pamphlet" && legsTouching(boardLegs(api.world), tower.c, tower.r).length > 1 ? (
           <button
             type="button"
-            title="Watch the other straight beside this tile (between waves)"
+            title={`${api.world.hud.phase !== "prep" ? "Only between waves. " : ""}Watch the other straight beside this tile (between waves)`}
             disabled={api.world.hud.phase !== "prep"}
-            className="h-9 rounded-lg border border-brass px-2 text-[0.8125rem] disabled:cursor-not-allowed disabled:opacity-40"
+            className="b-act h-9 rounded-lg border border-brass px-2 text-[0.8125rem]"
             onClick={() => {
               onGesture();
               api.otherStraight();
@@ -1181,7 +1189,7 @@ export function ObjectionButton({ api, onGesture }: { api: GameApi; onGesture: (
       aria-disabled={!ready}
       title={ready ? `Objection! Throw back what's at the door (O). ${hud.objections} left this wave.` : why}
       className={`${ready ? "b-gold" : "b-btn"} touch-hit relative grid h-7 min-[400px]:h-8 touch:h-10 touch:max-[359px]:h-9 md:h-11 place-items-center rounded-lg border px-2 max-[399px]:px-1.5 text-[0.8125rem] font-semibold ${
-        ready ? "border-gold bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-ink" : "border-line/70 text-muted opacity-50"
+        ready ? "border-gold bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-ink" : "border-line/70 text-muted"
       }`}
       onClick={() => {
         onGesture();
