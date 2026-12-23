@@ -1231,3 +1231,457 @@ export function parquetMaterial(key = "lib:parquet", size = 192): HTMLCanvasElem
       }
   });
 }
+
+// --- Grand-hall pieces: a herringbone floor, a carpet let into it, deep bookcase walls, lit doorways, rugs, pools. ---
+
+/**
+ * A whole floor of walnut herringbone, `w` x `h` px, painted once at 1.5x: every block its own tone, with broad
+ * drifts of lighter and darker timber running through it, so nothing repeats across a room. Blocks are laid at 45°.
+ */
+export function herringboneFloor(key = "lib:herringbone", w = 768, h = 480): HTMLCanvasElement | null {
+  const S = 1.5;
+  return texture(key, w * S, h * S, (g) => {
+    g.scale(S, S);
+    g.fillStyle = "#1c100a";
+    g.fillRect(0, 0, w, h);
+    const rand = rng(1893);
+    const W = 9;
+    const L = 36;
+    const k = Math.SQRT1_2;
+    const reach = (w + h) * k;
+    // Broad, slow drifts of tone, so one part of the hall is never quite the colour of the next.
+    const drift = (x: number, y: number) => Math.sin(x * 0.011 + 1.3) * Math.sin(y * 0.017 + 0.4) * 0.07 + Math.sin(x * 0.031 - y * 0.023) * 0.035;
+    g.transform(k, k, -k, k, h * 0.5, -h * 0.5);
+    // Sorted into a few tones and filled a tone at a time: thousands of blocks, a couple of dozen fills.
+    const TONES = 14;
+    const tones: number[][] = Array.from({ length: TONES }, () => []);
+    const grain: number[] = [];
+    const edge: number[] = [];
+    const block = (u: number, v: number, bw: number, bh: number, lit: number) => {
+      const mu = u + bw / 2;
+      const mv = v + bh / 2;
+      const x = (mu - mv) * k + h * 0.5;
+      const y = (mu + mv) * k - h * 0.5;
+      if (x < -16 || y < -16 || x > w + 16 || y > h + 16) return;
+      const odd = rand();
+      const t = lit + drift(x, y) + (rand() - 0.5) * 0.11 + (odd < 0.05 ? -0.09 : odd > 0.96 ? 0.08 : 0);
+      tones[Math.max(0, Math.min(TONES - 1, Math.round((t - 0.72) / 0.034)))].push(u, v, bw - 0.55, bh - 0.55);
+      // One streak of grain, and light along the block's upper edge.
+      if (bw > bh) {
+        grain.push(u + rand() * 6, v + 2 + rand() * 5, bw * (0.5 + rand() * 0.3), 0.6);
+        edge.push(u, v, bw - 0.55, 0.7);
+      } else {
+        grain.push(u + 2 + rand() * 5, v + rand() * 6, 0.6, bh * (0.5 + rand() * 0.3));
+        edge.push(u, v, 0.7, bh - 0.55);
+      }
+    };
+    for (let t = -Math.ceil(reach / W); t < (reach * 2) / W; t++)
+      for (let n = -Math.ceil(reach / L); n < reach / L + 1; n++) {
+        const u = t * W + n * 2 * L;
+        block(u, t * W, L, W, 0.98);
+        block(u + L, (t + 1) * W - L, W, L, 0.9);
+      }
+    const fill = (color: string, r: number[]) => {
+      g.fillStyle = color;
+      g.beginPath();
+      for (let i = 0; i < r.length; i += 4) g.rect(r[i], r[i + 1], r[i + 2], r[i + 3]);
+      g.fill();
+    };
+    tones.forEach((r, i) => {
+      const t = 0.72 + i * 0.034;
+      fill(`rgb(${Math.round(56 * t)},${Math.round(36 * t)},${Math.round(25 * t)})`, r);
+    });
+    fill("rgba(14,7,3,0.2)", grain);
+    fill("rgba(255,214,160,0.04)", edge);
+  });
+}
+
+/** The floor's border: a wide plank strake inside the walls between fine brass lines, mitred, a brass star at each corner. */
+export function floorBorder(ctx: CanvasRenderingContext2D, w: number, h: number, band = 13, seed = 7) {
+  const at = 4;
+  walnut(ctx, at, at, w - at * 2, band, seed, true, 0.8);
+  walnut(ctx, at, h - at - band, w - at * 2, band, seed + 1, true, 0.8);
+  walnut(ctx, at, at + band, band, h - (at + band) * 2, seed + 2, false, 0.8);
+  walnut(ctx, w - at - band, at + band, band, h - (at + band) * 2, seed + 3, false, 0.8);
+  ctx.strokeStyle = "rgba(10,5,2,0.55)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let x = 74; x < w - 20; x += 70) {
+    ctx.moveTo(x, at);
+    ctx.lineTo(x, at + band);
+    ctx.moveTo(x - 22, h - at - band);
+    ctx.lineTo(x - 22, h - at);
+  }
+  for (let y = 62; y < h - 20; y += 70) {
+    ctx.moveTo(at, y);
+    ctx.lineTo(at + band, y);
+    ctx.moveTo(w - at - band, y + 18);
+    ctx.lineTo(w - at, y + 18);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(190,146,72,0.42)";
+  ctx.lineWidth = 0.9;
+  ctx.strokeRect(at, at, w - at * 2, h - at * 2);
+  ctx.strokeRect(at + band, at + band, w - (at + band) * 2, h - (at + band) * 2);
+  for (const x of [at + band / 2, w - at - band / 2])
+    for (const y of [at + band / 2, h - at - band / 2]) {
+      ctx.fillStyle = WALNUT.deep;
+      ctx.fillRect(x - band / 2, y - band / 2, band, band);
+      star(ctx, x, y, band * 0.42, "rgba(196,152,78,0.6)");
+    }
+}
+
+/** A small eight-pointed inlaid star. */
+function star(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, color: string) {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  for (let i = 0; i < 16; i++) {
+    const a = (i / 16) * Math.PI * 2;
+    const q = i % 2 ? r * 0.4 : i % 4 ? r * 0.72 : r;
+    if (i) ctx.lineTo(x + Math.cos(a) * q, y + Math.sin(a) * q);
+    else ctx.moveTo(x + q, y);
+  }
+  ctx.fill();
+}
+
+/**
+ * Lets a runner into the floor instead of on it: call after drawRunner. A walnut kerb with a fine brass line runs
+ * round it just outside its edge, and the kerb's shadow falls on the pile inside the gold edging, deeper on the side
+ * nearer the back wall. The gold edge itself is left as it is: it shows the route.
+ */
+export function insetRunner(ctx: CanvasRenderingContext2D, world: World, frame: Frame) {
+  const pts = routeLine(world, frame);
+  if (!pts) return;
+  const end = pts.length - 1;
+  ctx.save();
+  ctx.lineJoin = "miter";
+  for (const side of [1, -1]) {
+    const line = (off: number) => offsetLine(pts, side * (C / 2 + off));
+    ctx.strokeStyle = "#1a0e08";
+    ctx.lineWidth = 5.6;
+    strokeLine(ctx, line(2.8));
+    ctx.strokeStyle = WALNUT.mid;
+    ctx.lineWidth = 3.6;
+    strokeLine(ctx, line(2.6));
+    ctx.strokeStyle = "rgba(150,98,58,0.55)";
+    ctx.lineWidth = 0.7;
+    strokeLine(ctx, line(4));
+    // The kerb's shadow on the carpet: two soft passes, only where the kerb stands above and to the left of it.
+    const inner = offsetLine(pts, side * (C / 2 - 4));
+    for (let i = 0; i < end; i++) {
+      const a = pts[i];
+      const b = pts[i + 1];
+      const across = Math.abs(b.x - a.x) > Math.abs(b.y - a.y);
+      const shady = across ? inner[i].y < a.y : inner[i].x < a.x;
+      ctx.strokeStyle = `rgba(16,2,6,${shady ? 0.3 : 0.12})`;
+      for (const wide of shady ? [2, 5] : [2]) {
+        ctx.lineWidth = wide;
+        ctx.beginPath();
+        ctx.moveTo(inner[i].x, inner[i].y);
+        ctx.lineTo(inner[i + 1].x, inner[i + 1].y);
+        ctx.stroke();
+      }
+    }
+  }
+  ctx.restore();
+}
+
+/** A quiet corner piece for the runner (drawRunner's `corner`): the crimson field, a mitred gold line, one small lozenge. */
+export function plainRunnerCorner(key = "lib:runner-corner", field = "#6c1620"): HTMLCanvasElement | null {
+  return texture(key, C * 2, C * 2, (g) => {
+    g.scale(2, 2);
+    g.fillStyle = "#3e0a12";
+    g.fillRect(0, 0, C, C);
+    g.fillStyle = field;
+    g.fillRect(13, 13, C - 26, C - 26);
+    const rand = rng(77);
+    for (let i = 0; i < 260; i++) {
+      g.fillStyle = rand() < 0.6 ? "rgba(28,2,8,0.14)" : "rgba(200,90,100,0.07)";
+      g.fillRect(rand() * C, rand() * C, 1.5 + rand() * 2, 0.8);
+    }
+    g.strokeStyle = "rgba(214,170,92,0.6)";
+    g.lineWidth = 0.8;
+    g.strokeRect(6.5, 6.5, C - 13, C - 13);
+    g.strokeStyle = "rgba(214,170,92,0.4)";
+    g.strokeRect(13, 13, C - 26, C - 26);
+    star(g, C / 2, C / 2, 7, "rgba(214,170,92,0.62)");
+  });
+}
+
+/**
+ * A deep bay of a two-storey bookcase wall, its face towards us: an arched head, `rows` shelves set well back between
+ * splayed cheeks that catch the light on one side, and a panelled cupboard below. `lit` (0 to 1) warms the books.
+ */
+export function deepBay(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, rows = 3, lit = 0) {
+  const base = Math.max(7, Math.round(h * 0.2));
+  const oh = h - base;
+  walnut(ctx, x, y, w, h, seed, false, 0.72);
+  const ix = x + 5;
+  const iw = w - 10;
+  const rise = 6;
+  const opening = (grow: number) => {
+    ctx.beginPath();
+    ctx.moveTo(ix - grow, y + oh);
+    ctx.lineTo(ix - grow, y + 3 + rise - grow);
+    ctx.quadraticCurveTo(ix + iw / 2, y + 3 - rise * 0.6 - grow, ix + iw + grow, y + 3 + rise - grow);
+    ctx.lineTo(ix + iw + grow, y + oh);
+    ctx.closePath();
+  };
+  // The cheeks: the wall's thickness, dark on the left, catching the lamps on the right.
+  ctx.save();
+  opening(3);
+  ctx.clip();
+  const cheek = ctx.createLinearGradient(ix - 3, 0, ix + iw + 3, 0);
+  cheek.addColorStop(0, "#0b0503");
+  cheek.addColorStop(0.5, "#0b0503");
+  cheek.addColorStop(1, "#5a3822");
+  ctx.fillStyle = cheek;
+  ctx.fillRect(x, y, w, oh);
+  ctx.restore();
+  ctx.save();
+  opening(0);
+  ctx.clip();
+  ctx.fillStyle = "#0c0604";
+  ctx.fillRect(ix, y, iw, oh);
+  const rowH = (oh - 4) / rows;
+  for (let i = 0; i < rows; i++) {
+    const foot = y + 4 + rowH * (i + 1) - 1.4;
+    shelfBooks(ctx, ix + 0.5, ix + iw - 0.5, foot, rowH - 2.8, seed * 31 + i * 7, i > 0);
+    ctx.fillStyle = WALNUT.light;
+    ctx.fillRect(ix, foot, iw, 1.3);
+    ctx.fillStyle = "rgba(0,0,0,0.5)";
+    ctx.fillRect(ix, foot + 1.3, iw, 0.8);
+  }
+  // Depth: shade under the head and in from the left cheek, then what light reaches the books.
+  const top = ctx.createLinearGradient(0, y, 0, y + oh);
+  top.addColorStop(0, "rgba(5,2,2,0.82)");
+  top.addColorStop(0.5, "rgba(5,2,2,0.28)");
+  top.addColorStop(1, "rgba(5,2,2,0.12)");
+  ctx.fillStyle = top;
+  ctx.fillRect(ix, y, iw, oh);
+  const side = ctx.createLinearGradient(ix, 0, ix + 9, 0);
+  side.addColorStop(0, "rgba(5,2,2,0.7)");
+  side.addColorStop(1, "rgba(5,2,2,0)");
+  ctx.fillStyle = side;
+  ctx.fillRect(ix, y, 9, oh);
+  if (lit > 0) {
+    ctx.globalCompositeOperation = "overlay";
+    ctx.fillStyle = `rgba(255,190,110,${(0.4 * lit).toFixed(3)})`;
+    ctx.fillRect(ix, y, iw, oh);
+  }
+  ctx.restore();
+  // The arch's lit moulding.
+  ctx.strokeStyle = "rgba(176,120,74,0.75)";
+  ctx.lineWidth = 0.9;
+  ctx.beginPath();
+  ctx.moveTo(ix - 3.4, y + oh);
+  ctx.lineTo(ix - 3.4, y + rise);
+  ctx.quadraticCurveTo(ix + iw / 2, y - rise * 0.6 - 0.4, ix + iw + 3.4, y + rise);
+  ctx.lineTo(ix + iw + 3.4, y + oh);
+  ctx.stroke();
+  // The cupboard: a ledge, then two raised panels with brass knobs.
+  walnut(ctx, x - 0.5, y + oh, w + 1, base, seed + 5, true, 0.95);
+  ctx.fillStyle = WALNUT.edge;
+  ctx.fillRect(x - 0.5, y + oh, w + 1, 1.2);
+  for (const k of [0, 1]) {
+    const px = x + 3 + k * (w / 2 - 1);
+    const pw = w / 2 - 5;
+    ctx.fillStyle = "rgba(8,4,2,0.5)";
+    ctx.fillRect(px, y + oh + 3, pw, base - 5);
+    ctx.fillStyle = WALNUT.mid;
+    ctx.fillRect(px + 0.8, y + oh + 3.8, pw - 1.6, base - 6.4);
+    ctx.fillStyle = BRASS.light;
+    ctx.fillRect(k ? px + 1.6 : px + pw - 2.6, y + oh + base / 2, 1, 1.2);
+  }
+}
+
+/** A tall arched window at midnight between bookcases: deep blue glass in small leads, a few stars, a pale moonlit sill. */
+export function midnightWindow(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) {
+  walnut(ctx, x, y, w, h, seed, false, 0.72);
+  const ix = x + 6;
+  const iw = w - 12;
+  const foot = y + h - 9;
+  const head = () => {
+    ctx.beginPath();
+    ctx.moveTo(ix, foot);
+    ctx.lineTo(ix, y + 15);
+    ctx.quadraticCurveTo(ix + 1, y + 6, ix + iw / 2, y + 2);
+    ctx.quadraticCurveTo(ix + iw - 1, y + 6, ix + iw, y + 15);
+    ctx.lineTo(ix + iw, foot);
+    ctx.closePath();
+  };
+  ctx.save();
+  head();
+  ctx.clip();
+  const sky = ctx.createLinearGradient(0, y, 0, foot);
+  sky.addColorStop(0, "#141c3c");
+  sky.addColorStop(1, "#3c4e7e");
+  ctx.fillStyle = sky;
+  ctx.fillRect(ix, y, iw, h);
+  const rand = rng(seed);
+  ctx.fillStyle = "rgba(226,234,255,0.8)";
+  for (let i = 0; i < 6; i++) ctx.fillRect(ix + rand() * iw, y + 5 + rand() * (h * 0.5), 0.8, 0.8);
+  ctx.strokeStyle = "rgba(12,9,14,0.75)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let d = -h; d < iw + h; d += 6.5) {
+    ctx.moveTo(ix + d, y);
+    ctx.lineTo(ix + d + h * 0.6, foot);
+    ctx.moveTo(ix + d, y);
+    ctx.lineTo(ix + d - h * 0.6, foot);
+  }
+  ctx.stroke();
+  ctx.fillStyle = "#1c100a";
+  ctx.fillRect(ix + iw / 2 - 0.9, y, 1.8, h);
+  ctx.restore();
+  ctx.strokeStyle = WALNUT.light;
+  ctx.lineWidth = 2.2;
+  head();
+  ctx.stroke();
+  ctx.strokeStyle = "rgba(190,146,72,0.5)";
+  ctx.lineWidth = 0.6;
+  head();
+  ctx.stroke();
+  walnut(ctx, x - 0.5, foot, w + 1, h - (foot - y), seed + 5, true, 0.95);
+  ctx.fillStyle = "rgba(170,186,226,0.55)";
+  ctx.fillRect(ix - 2, foot, iw + 4, 1.2);
+}
+
+/** A pier standing out from a bookcase wall: a fluted shaft on a tall plinth, its shadow falling on the bay to its right. */
+export function wallPier(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number) {
+  const s = ctx.createLinearGradient(x + w, 0, x + w + 11, 0);
+  s.addColorStop(0, "rgba(4,2,1,0.6)");
+  s.addColorStop(1, "rgba(4,2,1,0)");
+  ctx.fillStyle = s;
+  ctx.fillRect(x + w, y, 11, h);
+  walnut(ctx, x, y, w, h, seed, false, 1.25);
+  for (let i = 1; i < 4; i++) {
+    ctx.fillStyle = "rgba(10,5,3,0.5)";
+    ctx.fillRect(x + (w * i) / 4 - 0.6, y + 10, 1, h - 22);
+    ctx.fillStyle = "rgba(255,214,160,0.13)";
+    ctx.fillRect(x + (w * i) / 4 + 0.4, y + 10, 0.6, h - 22);
+  }
+  walnut(ctx, x - 2, y, w + 4, 6, seed + 1, true, 1.35);
+  ctx.fillStyle = BRASS.mid;
+  ctx.fillRect(x - 2, y + 6, w + 4, 1.3);
+  walnut(ctx, x - 1.5, y + h - 11, w + 3, 11, seed + 2, true, 1.05);
+  ctx.fillStyle = BRASS.dark;
+  ctx.fillRect(x - 1.5, y + h - 11, w + 3, 0.9);
+}
+
+/**
+ * A pool of lamplight painted into the floor (static): it lights the wood, so the grain comes up warm, instead of
+ * hanging over it like haze. Squashed a little, as light falls on a floor seen from above and in front.
+ */
+export function lampPool(ctx: CanvasRenderingContext2D, x: number, y: number, r: number, a: number, rgb = "255,176,92") {
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.scale(1, 0.8);
+  for (const [mode, k] of [
+    ["overlay", 1],
+    ["lighter", 0.14],
+  ] as const) {
+    ctx.globalCompositeOperation = mode;
+    const g = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
+    g.addColorStop(0, `rgba(${rgb},${(a * k).toFixed(3)})`);
+    g.addColorStop(0.35, `rgba(${rgb},${(a * k * 0.66).toFixed(3)})`);
+    g.addColorStop(0.7, `rgba(${rgb},${(a * k * 0.2).toFixed(3)})`);
+    g.addColorStop(1, `rgba(${rgb},0)`);
+    ctx.fillStyle = g;
+    ctx.fillRect(-r, -r, r * 2, r * 2);
+  }
+  ctx.restore();
+}
+
+/** A worn rug marking out a reading or working area: a deep field in `field`, two borders, a lozenge, short fringes. */
+export function areaRug(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, seed: number, field = "#1f3230", border = "#6a5434") {
+  ctx.fillStyle = "rgba(4,2,1,0.35)";
+  roundRect(ctx, x - 1.5, y - 0.5, w + 3, h + 3, 2);
+  ctx.fill();
+  ctx.strokeStyle = "rgba(196,178,140,0.45)";
+  ctx.lineWidth = 0.7;
+  ctx.beginPath();
+  for (let yy = y + 2; yy < y + h; yy += 2.4) {
+    ctx.moveTo(x - 2.6, yy);
+    ctx.lineTo(x, yy);
+    ctx.moveTo(x + w, yy);
+    ctx.lineTo(x + w + 2.6, yy);
+  }
+  ctx.stroke();
+  ctx.fillStyle = field;
+  ctx.fillRect(x, y, w, h);
+  ctx.strokeStyle = border;
+  ctx.lineWidth = 2.2;
+  ctx.strokeRect(x + 3, y + 3, w - 6, h - 6);
+  ctx.lineWidth = 0.6;
+  ctx.strokeRect(x + 6.5, y + 6.5, w - 13, h - 13);
+  const rand = rng(seed);
+  for (let i = 0; i < (w * h) / 45; i++) {
+    ctx.fillStyle = rand() < 0.6 ? "rgba(8,6,6,0.2)" : "rgba(210,196,160,0.07)";
+    ctx.fillRect(x + rand() * (w - 3), y + rand() * (h - 1), 1.5 + rand() * 2.5, 0.8);
+  }
+}
+
+/**
+ * A grand doorway through a side wall, seen from above and in front: carved jambs that step out into the room under
+ * brass caps, each with a small lit lantern. `open`: a bright corridor beyond (a way in); otherwise a panelled reveal
+ * for a door that stands in front of it (a way out), its lanterns on the wall where the door doesn't hide them.
+ */
+export function grandDoorway(ctx: CanvasRenderingContext2D, side: -1 | 1, wallX: number, depth: number, y0: number, y1: number, open: boolean) {
+  const outer = wallX + side * depth;
+  const lo = Math.min(wallX, outer);
+  if (open) {
+    const g = ctx.createLinearGradient(outer, 0, wallX, 0);
+    g.addColorStop(0, "rgba(255,206,134,0.8)");
+    g.addColorStop(1, "rgba(214,128,58,0.16)");
+    ctx.fillStyle = g;
+    ctx.fillRect(lo, y0, depth, y1 - y0);
+  } else {
+    walnut(ctx, lo, y0, depth, y1 - y0, 811, false, 0.7);
+    ctx.fillStyle = "rgba(5,2,1,0.5)";
+    ctx.fillRect(lo, y0, depth, y1 - y0);
+    ctx.strokeStyle = "rgba(168,128,60,0.35)";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(lo + 3.5, y0 + 5, depth - 7, y1 - y0 - 10);
+  }
+  const into = -side;
+  const jut = open ? 13 : 1;
+  const jx = into > 0 ? lo - 1 : wallX - jut;
+  const jw = depth + jut + 1;
+  for (const [y, far] of [
+    [y0 - 12, true],
+    [y1, false],
+  ] as const) {
+    ctx.fillStyle = "rgba(4,2,1,0.5)";
+    ctx.fillRect(jx + (into > 0 ? 0 : -2), y + 2, jw + 2, 13);
+    walnut(ctx, jx, y, jw, 12, 820 + (far ? 1 : 5), true, 1.45);
+    ctx.strokeStyle = "rgba(10,5,3,0.5)";
+    ctx.lineWidth = 0.8;
+    ctx.strokeRect(jx + 3, y + 3, jw - 6, 6);
+    // Brass along the edge that faces the way through, and a cap on the end that stands in the room.
+    ctx.fillStyle = BRASS.light;
+    ctx.fillRect(jx, far ? y + 10.8 : y, jw, 1.3);
+    const cx = into > 0 ? wallX + jut - 5 : wallX + side * (open ? 5 - jut : depth / 2);
+    ctx.fillStyle = BRASS.dark;
+    roundRect(ctx, cx - 6, y - 0.5, 12, 13, 2);
+    ctx.fill();
+    ctx.fillStyle = BRASS.mid;
+    roundRect(ctx, cx - 5, y + 0.5, 10, 11, 1.5);
+    ctx.fill();
+    ctx.fillStyle = "#ffe2a4";
+    ctx.beginPath();
+    ctx.arc(cx, y + 6, 2.7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = BRASS.dark;
+    ctx.lineWidth = 0.7;
+    ctx.stroke();
+    ctx.save();
+    ctx.globalCompositeOperation = "lighter";
+    const glow = ctx.createRadialGradient(cx, y + 6, 1, cx, y + 6, 17);
+    glow.addColorStop(0, "rgba(255,190,100,0.36)");
+    glow.addColorStop(1, "rgba(255,170,80,0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(cx - 17, y - 11, 34, 34);
+    ctx.restore();
+  }
+}
