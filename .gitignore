@@ -3,3 +3,4 @@ dist
 *.log
 sim-results
 release
+.art-checks
