@@ -392,6 +392,9 @@ const UPGRADE_PAINTED: Partial<Record<UpgradeId, string>> = {
   distill: asset("sprites/sig-cauldron.webp"),
   rapid: asset("sprites/upgrade-rapid.webp"),
   sticky: asset("sprites/upgrade-sticky.webp"),
+  electric: asset("sprites/upgrade-electric.webp"),
+  caliber: asset("sprites/upgrade-caliber.webp"),
+  splatter: asset("sprites/upgrade-splatter.webp"),
 };
 
 /** A drawn mark for upgrades that aren't one tower's and have no painting yet. */
