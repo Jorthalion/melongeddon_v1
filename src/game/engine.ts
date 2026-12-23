@@ -5175,7 +5175,9 @@ export function createWorld(
           ? "Karl came up the chute anyway. The chute still closed."
           : world.hud.night === "siege"
             ? "The geese have gone home. The cats say it was their idea."
-            : "The library holds.";
+            : world.hud.map === "meridian"
+              ? "Every fruit is accounted for. Nobody will sign the incident report."
+              : "The library holds.";
       world.hud.log = paid ? `${world.hud.blurb} The Reserve Desk pays out ${paid}.` : world.hud.blurb;
       recordWave();
       finishNight(true);

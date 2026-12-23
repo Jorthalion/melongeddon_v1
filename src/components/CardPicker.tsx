@@ -219,7 +219,7 @@ export function CardOverlay({
         {hudPhase === "victory" ? (
           <EndCard
             won
-            title={hud.night === "overflow" ? "The chute holds." : hud.night === "siege" ? "The courtyard holds." : "The stacks hold."}
+            title={hud.night === "overflow" ? "The chute holds." : hud.night === "siege" ? "The courtyard holds." : hud.map === "meridian" ? "Division 17 holds." : "The stacks hold."}
             body={`${hud.blurb}${hud.night === "overflow" ? ` Absurdity ${hud.absurdity}.` : ""} ${winLine(hud.hero ?? "mynxi", hud.map, hud.lives >= hud.maxLives)}`}
             action={victoryAction(hud.night)}
             unlocks={hud.newUnlocks}
