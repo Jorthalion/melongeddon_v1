@@ -104,7 +104,7 @@ const fresh = (): Notes => ({
   mods: new WeakMap(), base: new Map(), waiting: new Map(), glows: [], anim: 0,
 });
 
-/** CSS px per world px, and whether the board is drawn phone-small. */
+/** CSS px per world px, and whether this is a phone's board. */
 let scale = 1;
 let small = false;
 
@@ -122,7 +122,7 @@ export function beginFeedback(ctx: Ctx, world: World, phone: boolean) {
   const m = typeof ctx.getTransform === "function" ? ctx.getTransform() : null;
   const css = m && canvas?.clientWidth && canvas.width ? (m.a * canvas.clientWidth) / canvas.width : 1;
   scale = css > 0 && Number.isFinite(css) ? css : 1;
-  small = phone || scale < 0.62;
+  small = phone;
 
   let n = notes.get(world);
   // A clock that went back is another night (or a resumed one): start over.
