@@ -1,3 +1,4 @@
+import { useOnScreen } from "@/lib/onScreen";
 import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { asset } from "@/lib/asset";
@@ -260,7 +261,7 @@ export function HowToPlay() {
         href={GUIDE_URL}
         target="_blank"
         rel="noopener"
-        className="mb-3 block rounded-md border border-gold/60 bg-ink/40 px-3 py-2 text-center font-semibold text-gold hover:bg-ink/60"
+        className="b-inset mb-3 block rounded-md border border-gold/60 bg-ink/40 px-3 py-2 text-center font-semibold text-gold hover:bg-ink/60"
       >
         Read the full guide, with an index of every section ↗
       </a>
@@ -389,6 +390,7 @@ export function HowToPlay() {
  * when the screen is too narrow for either side.
  */
 function MenuHint({ text, rect }: { text: string; rect: DOMRect }) {
+  const box = useOnScreen<HTMLDivElement>();
   const width = 256;
   const gap = 14;
   const right = window.innerWidth - rect.right >= width + gap + 8;
@@ -401,6 +403,7 @@ function MenuHint({ text, rect }: { text: string; rect: DOMRect }) {
       : { left: Math.max(8, Math.min(rect.left, window.innerWidth - Math.min(width, rect.width) - 8)), bottom: window.innerHeight - rect.top + 8, width: Math.min(width, rect.width) };
   return createPortal(
     <div
+      ref={box}
       role="tooltip"
       data-menu-hint
       style={style}

@@ -1,3 +1,4 @@
+import { useOnScreen } from "@/lib/onScreen";
 import { useState } from "react";
 import { createPortal } from "react-dom";
 import { Check, ChevronDown, Lock, Wrench, X } from "lucide-react";
@@ -26,6 +27,7 @@ function FittingCard({ api, kind, hovered, got, price }: { api: ScreenProps["api
     change("Between shots", before.interval, after.interval, (n) => `${n.toFixed(2)}s`),
     change("Goes through", before.pierce ?? 0, after.pierce ?? 0, (n) => `${n} fruit`),
   ].filter((c): c is { label: string; text: string } => c != null);
+  const box = useOnScreen<HTMLDivElement>();
   const WIDTH = 288;
   const side = rect.left >= WIDTH + 16;
   const style: React.CSSProperties = side
@@ -33,6 +35,7 @@ function FittingCard({ api, kind, hovered, got, price }: { api: ScreenProps["api
     : { left: Math.max(8, Math.min(rect.left, window.innerWidth - WIDTH - 8)), bottom: window.innerHeight - rect.top + 8, width: WIDTH };
   return createPortal(
     <div
+      ref={box}
       role="tooltip"
       data-fitting-card
       {...brassLook(api.world)}

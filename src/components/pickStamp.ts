@@ -34,7 +34,7 @@ export function stampPick(index: number, take: () => void) {
     ghost.className = "b-ghost";
     ghost.inert = true;
     ghost.setAttribute("aria-hidden", "true");
-    for (const a of ["data-look", "data-low"]) if (look.hasAttribute(a)) ghost.setAttribute(a, look.getAttribute(a)!);
+    for (const a of ["data-look", "data-low", "data-still"]) if (look.hasAttribute(a)) ghost.setAttribute(a, look.getAttribute(a)!);
     Object.assign(ghost.style, { left: `${at.x}px`, top: `${at.y}px`, width: `${at.width}px`, height: `${at.height}px` });
     ghost.append(picture);
     document.querySelector(".b-ghost")?.remove();

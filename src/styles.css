@@ -87,11 +87,6 @@
     animation-name: checkout-left;
   }
 }
-@media (prefers-reduced-motion: reduce) {
-  .checkout-slide {
-    animation: none;
-  }
-}
 
 /* Scrollbars: a brass rail on a dark, recessed track, to match the gilded frames (Catalogue, How to play,
    Settings). Chromium and Safari use the ::-webkit-scrollbar parts; Chrome ignores those once
