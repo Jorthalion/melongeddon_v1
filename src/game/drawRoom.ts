@@ -155,12 +155,15 @@ const KIT_SRC: Partial<Record<string, string>> = {
   spine7: "sprites/cat-spine-7.webp",
   spine8: "sprites/cat-spine-8.webp",
 };
+/** The shared sprites and the kit's in one list, made once (both lists are filled once and keep their images). */
+let merged: { from: Art; all: Art } | null = null;
 /**
  * A scene's painted files (public/sprites/...), by name. Only files that exist should be listed: each listed
  * name is requested once, and a prop with no loaded painting draws its placeholder instead.
  */
 export function addArt(entries: Record<string, string>) {
   Object.assign(KIT_SRC, entries);
+  merged = null;
 }
 const kit: Art = {};
 function kitArt(): Art {
@@ -179,21 +182,73 @@ export const ready = (img: HTMLImageElement | undefined): img is HTMLImageElemen
 
 // --- The cache. ---
 
+/**
+ * The art a cached layer was painted with: every name its painter asked for, and whether that painting was there.
+ * The layer is painted again when one of those arrives, and not for the hundreds of others (towers, fruit, other
+ * rooms), which used to repaint the whole room one after another while a slow connection brought them in.
+ */
+export type Asked = Map<string, boolean>;
+
+/** `art`, noting in `asked` each name read from it. */
+export function noteArt(art: Art, asked: Asked): Art {
+  return new Proxy(art, {
+    get(from, name) {
+      const img = (from as Record<PropertyKey, HTMLImageElement | undefined>)[name];
+      if (typeof name === "string" && !asked.get(name)) asked.set(name, ready(img));
+      return img;
+    },
+  });
+}
+
+/** Whether a painting that was missing when the layer was painted has loaded since. */
+export function artArrived(asked: Asked, art: Art): boolean {
+  for (const [name, had] of asked) if (!had && ready(art[name])) return true;
+  return false;
+}
+
 interface Cache {
   key: string;
+  asked: Asked;
   scale: number;
+  /** The floor's own scale: after a pinch it is repainted a frame before the layer over it. */
+  underScale: number;
   under: HTMLCanvasElement;
   over: HTMLCanvasElement;
 }
 const caches = new WeakMap<World, Cache>();
 
+/**
+ * After a pinch only the layers' sharpness changes, so they are repainted one a frame and not all in one: the old
+ * ones are already being stretched, and one more frame of that can't be seen, but a frame twice as long can.
+ */
+let sharpened = false;
+/** Whether this frame may repaint a layer just to sharpen it (the first to ask, each frame). Cleared by drawRoomLive. */
+export function maySharpen(): boolean {
+  if (sharpened) return false;
+  sharpened = true;
+  return true;
+}
+/** The frame's room layers are drawn: the next one may sharpen again. */
+export function endSharpen() {
+  sharpened = false;
+}
+
 const cells = (keys: Iterable<string>) => [...keys].map((k) => k.split(",").map(Number) as [number, number]);
 
-function cacheKey(world: World, art: Art) {
-  let loaded = 0;
-  for (const img of Object.values(art)) if (ready(img)) loaded++;
+/** A set of tiles as text, worked out once per set: the engine puts a new set in place and never changes one. */
+const cellText = new WeakMap<Set<string>, string>();
+function cellKey(set: Set<string>) {
+  let text = cellText.get(set);
+  if (text === undefined) {
+    text = [...set].sort().join(";");
+    cellText.set(set, text);
+  }
+  return text;
+}
+
+function cacheKey(world: World) {
   const stage = roomScene(world)?.damage?.(world) ?? 0;
-  return [world.hud.map, world.reduced ? "still" : "moving", lowMode() ? "low" : "high", stage, world.w, world.h, [...world.pathCells].sort().join(";"), [...world.shelfCells].sort().join(";"), loaded, world.hud.cosmetics?.carpet ?? ""].join("|");
+  return [world.hud.map, world.reduced ? "still" : "moving", lowMode() ? "low" : "high", stage, world.w, world.h, cellKey(world.pathCells), cellKey(world.shelfCells), world.hud.cosmetics?.carpet ?? ""].join("|");
 }
 
 /** Set by MelonGame: whether the phone layout is up. Phones are short of graphics memory; desktops keep their old drawing to the pixel. */
@@ -314,15 +369,28 @@ const now = () => (typeof performance !== "undefined" ? performance.now() : Date
 
 function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, art: Art): Cache | null {
   if (typeof document === "undefined") return null;
-  const key = cacheKey(world, art);
+  const key = cacheKey(world);
   const scale = layerScale(ctx, world);
   const had = caches.get(world);
-  if (had && had.key === key && had.scale === scale) return had;
-  const p = paintFor(world, art);
+  const same = had && had.key === key && !artArrived(had.asked, art);
+  if (same && had.scale === scale && had.underScale === scale) return had;
+  // Only the scale is new: the floor this frame, the rest the next.
+  const apart = Boolean(same && phoneBoard);
+  if (had && apart && !maySharpen()) return had;
+  const asked: Asked = apart ? had!.asked : new Map();
+  const p = paintFor(world, noteArt(art, asked));
   const f = scene.frame ?? NO_FRAME;
-  const under = layer(had?.under, world, scale, f);
-  scene.floor(under.ctx, p);
-  if (ownsCarpet(world)) scene.runner?.(under.ctx, p);
+  let floor = had?.under;
+  if (!apart || had!.underScale !== scale) {
+    const under = layer(floor, world, scale, f);
+    scene.floor(under.ctx, p);
+    if (ownsCarpet(world)) scene.runner?.(under.ctx, p);
+    floor = under.c;
+    if (had && apart) {
+      had.underScale = scale;
+      return had;
+    }
+  }
   const over = layer(had?.over, world, scale, f);
   const path = cells(world.pathCells);
   if (scene.carpet) {
@@ -343,13 +411,14 @@ function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, a
   scene.architecture?.(over.ctx, p);
   scene.props(over.ctx, p, cells(world.shelfCells));
   scene.shade?.(over.ctx, p);
-  const next = { key, scale, under: under.c, over: over.c };
+  const next = { key, asked, scale, underScale: scale, under: floor!, over: over.c };
   caches.set(world, next);
   return next;
 }
 
 function withKit(art: Art): Art {
-  return { ...art, ...kitArt() };
+  if (merged?.from !== art) merged = { from: art, all: { ...art, ...kitArt() } };
+  return merged.all;
 }
 
 /** Layer 1: the floor (in place of the tiled floor). */
@@ -368,6 +437,7 @@ export function drawRoomStatic(ctx: CanvasRenderingContext2D, world: World, scen
 
 /** Layers 6 and 7: lights and ambient animation, each frame, under the gameplay. */
 export function drawRoomLive(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, sprites: Art) {
+  endSharpen();
   const start = now();
   const p = paintFor(world, withKit(sprites));
   const lights = scene.lights?.(world) ?? [];
@@ -498,6 +568,7 @@ const EXT_STEP = 48;
 const EXT_MAX = 720;
 interface ExtCache {
   key: string;
+  asked: Asked;
   t: number;
   b: number;
   scale: number;
@@ -520,7 +591,7 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
   if (!ext.t && !ext.b) return;
   const art = withKit(sprites);
   let scale = Math.min(lowMode() ? 1 : 2, layerScale(ctx, world));
-  const key = cacheKey(world, art);
+  const key = cacheKey(world);
   const f = roomFrame(world);
   const x0 = -f.l;
   const w = world.w + f.l + f.r;
@@ -531,8 +602,9 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
     ext.b = Math.max(ext.b, cache.b);
     if (cache.key === key) scale = Math.max(scale, cache.scale);
   }
-  if (!cache || cache.key !== key || cache.t !== ext.t || cache.b !== ext.b || cache.scale !== scale) {
-    const p = paintFor(world, art);
+  if (!cache || cache.key !== key || cache.t !== ext.t || cache.b !== ext.b || artArrived(cache.asked, art) || (cache.scale !== scale && (!phoneBoard || !scene || maySharpen()))) {
+    const asked: Asked = new Map();
+    const p = paintFor(world, noteArt(art, asked));
     const paint = (y0: number, h: number, old: HTMLCanvasElement | null | undefined) => {
       if (h <= 0) return null;
       const c = old ?? document.createElement("canvas");
@@ -549,7 +621,7 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
       g.restore();
       return c;
     };
-    cache = { key, t: ext.t, b: ext.b, scale, top: paint(-f.t - ext.t, ext.t, cache?.top), bottom: paint(world.h + f.b, ext.b, cache?.bottom) };
+    cache = { key, asked, t: ext.t, b: ext.b, scale, top: paint(-f.t - ext.t, ext.t, cache?.top), bottom: paint(world.h + f.b, ext.b, cache?.bottom) };
     extCaches.set(world, cache);
   }
   if (cache.top) ctx.drawImage(cache.top, x0, -f.t - ext.t, w, ext.t);
