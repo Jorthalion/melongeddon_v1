@@ -1007,7 +1007,8 @@ main[data-look] canvas.bg-ink {
 
 @media (prefers-reduced-motion: reduce) {
   [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit),
-  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit):is(:hover, :active) {
+  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit):is(:hover, :active),
+  [data-look] .b-face:not([aria-checked="true"]):hover {
     transition: none;
     transform: none;
   }
@@ -1031,7 +1032,7 @@ main[data-look] canvas.bg-ink {
 [data-low] :is(.b-btn, .b-gold, .b-meter, .b-shelf, .b-case) {
   box-shadow: none;
 }
-[data-low] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick) {
+[data-low] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit, .b-plan, .b-choice) {
   transition: none;
 }
 [data-low] .b-art[data-fresh] {
