@@ -894,6 +894,75 @@ main[data-look] canvas.bg-ink {
   background: linear-gradient(180deg, var(--b-chosen), var(--b-panel) 75%);
 }
 
+/* --- The end of a night: the keeper in lamplight, or with the lamp out --- */
+.b-end {
+  display: grid;
+  gap: 0.75rem 1.25rem;
+}
+.b-end-art {
+  width: 100%;
+  height: clamp(7rem, 24vh, 13rem);
+  object-fit: cover;
+  object-position: center 15%;
+  border: 2px solid var(--b-line);
+  border-radius: 0.5rem;
+  filter: grayscale(0.85) brightness(0.55);
+}
+.b-end-actions {
+  position: sticky;
+  bottom: -1rem;
+  margin: 0 -1rem -1rem;
+  padding: 0.625rem 1rem 1rem;
+  border-top: 1px solid var(--b-line);
+}
+.b-end[data-won] .b-end-art {
+  border-color: var(--b-lamp);
+  box-shadow: 0 0 26px rgb(var(--b-glow) / 0.45);
+  filter: none;
+}
+@media (min-width: 37rem) {
+  .b-end {
+    grid-template: "art text" 1fr "art actions" auto / minmax(0, 2fr) minmax(0, 3fr);
+  }
+  .b-end-art {
+    grid-area: art;
+    height: 100%;
+    max-height: 26rem;
+  }
+  .b-end-text {
+    grid-area: text;
+  }
+  [data-look] .b-end-actions {
+    position: static;
+    grid-area: actions;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+  }
+}
+@media (orientation: landscape) and (max-height: 31.25rem) {
+  .b-end {
+    /* What the card, its frame and the two rows of buttons leave for the portrait. */
+    --h: calc(100vh - 9.5rem);
+    gap: 0.5rem 0.875rem;
+    grid-template: "art text" var(--h) "actions text" 1fr / 14.5rem minmax(0, 1fr);
+    align-items: start;
+  }
+  .b-end-art {
+    /* Both rows, so it stays with the buttons as the text scrolls. */
+    grid-area: 1 / 1 / 3 / 2;
+    position: sticky;
+    top: 0;
+    height: var(--h);
+  }
+  [data-look] .b-end-actions {
+    position: sticky;
+    bottom: auto;
+    top: calc(var(--h) + 0.5rem);
+  }
+}
+
 /* --- Pointing at things: only where there's a pointer (a tap would leave it stuck) --- */
 @media (hover: hover) {
   [data-look] .b-btn:hover:not(:disabled, [aria-disabled="true"]) {
