@@ -52,13 +52,25 @@ export function TitleScreen({
   const menuRef = useRef<HTMLDivElement>(null);
   /** The menu button under the pointer (or keyboard focus), and the line that says what it does. */
   const [hint, setHint] = useState<{ text: string; rect: DOMRect } | null>(null);
-  const hintFor = (text: string) => (el: HTMLElement | null) => setHint(el ? { text, rect: el.getBoundingClientRect() } : null);
+  /** Set while the menu takes focus by itself: that doesn't pop a hint over the painting. */
+  const quiet = useRef(false);
+  const hintFor = (text: string) => (el: HTMLElement | null) => {
+    if (quiet.current) return;
+    if (!el) return setHint(null);
+    // Level with its button, but outside the whole menu: it never covers the entry beside it.
+    const at = el.getBoundingClientRect();
+    const menu = menuRef.current?.getBoundingClientRect() ?? at;
+    setHint({ text, rect: new DOMRect(menu.x, at.y, menu.width, at.height) });
+  };
   useEffect(() => {
     if (view !== "menu") setHint(null);
   }, [view]);
   // Focus the main button whenever the menu shows, so Enter starts and arrows have a place to begin.
   useEffect(() => {
-    if (view === "menu") startRef.current?.focus({ preventScroll: true });
+    if (view !== "menu") return;
+    quiet.current = true;
+    startRef.current?.focus({ preventScroll: true });
+    quiet.current = false;
   }, [view]);
   // Esc on a sub-card returns to the menu.
   useEffect(() => {
@@ -69,19 +81,24 @@ export function TitleScreen({
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [view]);
-  // Up / Down move between the menu buttons, wrapping at the ends.
+  // The arrows move between the menu buttons in order, wrapping at the ends.
   const onMenuKey = (e: ReactKeyboardEvent) => {
-    if (e.key !== "ArrowDown" && e.key !== "ArrowUp") return;
+    if (!["ArrowDown", "ArrowUp", "ArrowRight", "ArrowLeft"].includes(e.key)) return;
     const items = [...(menuRef.current?.querySelectorAll("button") ?? [])];
     if (!items.length) return;
     e.preventDefault();
     const at = items.indexOf(document.activeElement as HTMLButtonElement);
-    const step = e.key === "ArrowDown" ? 1 : -1;
+    const step = e.key === "ArrowDown" || e.key === "ArrowRight" ? 1 : -1;
     items[(at < 0 ? 0 : at + step + items.length) % items.length].focus();
   };
+  // The smaller entries stand two to a row; with an odd number the first has a row to itself.
+  const odd = (3 + (onTutorial ? 1 : 0) + (onInstall ? 1 : 0) + (onQuit ? 1 : 0)) % 2 === 1;
+  const line = "px-1 text-center text-xs leading-snug text-parchment";
   return (
-    <div className="absolute inset-0 z-20 bg-black">
-      <img src={asset("sprites/screen-title.webp")} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />
+    <div className="b-title absolute inset-0 z-20 overflow-hidden">
+      {/* Phones hang it twice: one copy fills the screen, the other shows the whole name (brass.css). */}
+      <Painting className="b-title-back" />
+      <Painting />
       {/* The gilded title (a Restricted Section cosmetic): gold trim around the whole screen. */}
       {gilded ? (
         <div
@@ -89,15 +106,15 @@ export function TitleScreen({
           aria-hidden="true"
         />
       ) : null}
-      <div className="absolute top-[43%] left-1/2 w-[min(20.5rem,74vw)] -translate-x-1/2">
+      <div className="b-title-menu">
         {view === "menu" ? (
-          <div ref={menuRef} className="flex flex-col gap-2.5" role="group" aria-label="Main menu" onKeyDown={onMenuKey}>
+          <div ref={menuRef} data-brass className="b-case flex max-h-full flex-col gap-2 overflow-x-hidden overflow-y-auto p-3 tiny:gap-1.5 tiny:p-2" role="group" aria-label="Main menu" onKeyDown={onMenuKey}>
             {resume ? (
               <>
                 <MenuButton gold ref={startRef} onClick={resume.onResume} onHint={hintFor("Pick the night up where you left it.")}>
                   {resume.label}
                 </MenuButton>
-                <p className="-mt-1 rounded bg-black/55 px-2 py-1 text-center text-xs leading-snug text-[#f4ead8]">{resume.detail}</p>
+                <p className={line}>{resume.detail}</p>
               </>
             ) : null}
             <MenuButton
@@ -114,7 +131,7 @@ export function TitleScreen({
             >
               {resume ? "Start it fresh" : saved ? "Continue" : "Start"}
             </MenuButton>
-            <p className="-mt-1 rounded bg-black/55 px-2 py-1 text-center text-xs leading-snug text-[#f4ead8]">
+            <p className={line}>
               {summary}
               {note ? <span className="mt-0.5 block text-gold">{note}</span> : null}
             </p>
@@ -125,7 +142,7 @@ export function TitleScreen({
                 </MenuButton>
                 <button
                   type="button"
-                  className="-mt-1 rounded bg-black/55 px-2 py-1 text-xs text-[#f4ead8] underline underline-offset-2"
+                  className="rounded px-2 py-1 text-xs text-parchment underline underline-offset-2 touch:min-h-11"
                   onClick={guide.onSkip}
                   onPointerEnter={(e) => e.pointerType === "mouse" && hintFor(SKIP_HINT)(e.currentTarget)}
                   onPointerLeave={() => setHint(null)}
@@ -140,43 +157,46 @@ export function TitleScreen({
                 New night
               </MenuButton>
             )}
-            <MenuButton
-              onClick={() => {
-                onCatalogue?.();
-                setView("catalogue");
-              }}
-              onHint={hintFor(
-                "The library is in pieces. Spend the Catalogue Fragments you earn from nights and achievements to restore its rooms, and each room opens something for good: a new map, keeper, bookmark, keeper tower or look.",
-              )}
-            >
-              Grand Catalogue
-            </MenuButton>
             {catalogueNote ? (
-              <p className="-mt-1 rounded bg-black/55 px-2 py-1 text-center text-xs leading-snug text-gold" role="status">
+              <p className="px-1 text-center text-xs leading-snug text-gold" role="status">
                 {catalogueNote}
               </p>
             ) : null}
-            {onTutorial ? (
-              <MenuButton onClick={onTutorial} onHint={hintFor("Play Mynxi's guided first night again, with her lessons.")}>
-                Tutorial
+            <div className="grid grid-cols-2 gap-2 tiny:gap-1.5">
+              <MenuButton
+                small={odd ? "wide" : true}
+                onClick={() => {
+                  onCatalogue?.();
+                  setView("catalogue");
+                }}
+                onHint={hintFor(
+                  "The library is in pieces. Spend the Catalogue Fragments you earn from nights and achievements to restore its rooms, and each room opens something for good: a new map, keeper, bookmark, keeper tower or look.",
+                )}
+              >
+                Grand Catalogue
               </MenuButton>
-            ) : null}
-            <MenuButton onClick={() => setView("howto")} onHint={hintFor("A quick reference: controls, the tower tabs, keepers, nights and rooms.")}>
-              How to play
-            </MenuButton>
-            <MenuButton onClick={() => setView("settings")} onHint={hintFor("Sound, music, game speed, reduced motion and showing the tips again.")}>
-              Settings
-            </MenuButton>
-            {onInstall ? (
-              <MenuButton onClick={onInstall} onHint={hintFor("Install Melongeddon so it opens in its own window and plays offline.")}>
-                Install app
+              {onTutorial ? (
+                <MenuButton small onClick={onTutorial} onHint={hintFor("Play Mynxi's guided first night again, with her lessons.")}>
+                  Tutorial
+                </MenuButton>
+              ) : null}
+              <MenuButton small onClick={() => setView("howto")} onHint={hintFor("A quick reference: controls, the tower tabs, keepers, nights and rooms.")}>
+                How to play
               </MenuButton>
-            ) : null}
-            {onQuit ? (
-              <MenuButton onClick={onQuit} onHint={hintFor("Close the game. Your progress is saved.")}>
-                Quit
+              <MenuButton small onClick={() => setView("settings")} onHint={hintFor("Sound, music, game speed, reduced motion and showing the tips again.")}>
+                Settings
               </MenuButton>
-            ) : null}
+              {onInstall ? (
+                <MenuButton small onClick={onInstall} onHint={hintFor("Install Melongeddon so it opens in its own window and plays offline.")}>
+                  Install app
+                </MenuButton>
+              ) : null}
+              {onQuit ? (
+                <MenuButton small onClick={onQuit} onHint={hintFor("Close the game. Your progress is saved.")}>
+                  Quit
+                </MenuButton>
+              ) : null}
+            </div>
           </div>
         ) : null}
         {view === "menu" && hint ? <MenuHint text={hint.text} rect={hint.rect} /> : null}
@@ -200,6 +220,17 @@ export function TitleScreen({
           ) : null}
         </div>
       ) : null}
+    </div>
+  );
+}
+
+/** The title painting. Its doorway was left dark for the menu; where the menu stands elsewhere, more library shows through it. */
+function Painting({ className = "" }: { className?: string }) {
+  const src = asset("sprites/screen-title.webp");
+  return (
+    <div className={`b-title-art ${className}`} aria-hidden="true">
+      <img src={src} alt="" className="block w-full max-w-none" />
+      <div className="b-title-door" style={{ backgroundImage: `url("${src}")` }} />
     </div>
   );
 }
@@ -373,7 +404,7 @@ function MenuHint({ text, rect }: { text: string; rect: DOMRect }) {
       role="tooltip"
       data-menu-hint
       style={style}
-      className="pointer-events-none fixed z-50 rounded-md border border-[#d7b56a]/70 bg-[#100c0e]/94 px-3 py-2 text-sm leading-snug text-[#f4ead8] shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
+      className="pointer-events-none fixed z-50 rounded-md border border-[#a07a3e] bg-[#1d1311] px-3 py-2 text-sm leading-snug text-[#f7ead0] shadow-[0_6px_18px_rgba(0,0,0,0.55)]"
     >
       {text}
     </div>,

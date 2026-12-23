@@ -41,7 +41,7 @@ test("Meridian changes materials only: no second set of parts", () => {
 });
 
 test("Meridian's violet is only up during its own night; everything before a night is lamplight", () => {
-  assert.match(src("components/MelonGame.tsx"), /phase !== "poster" \? brassLook\(api\.world, inRun\) : \{\}/);
+  assert.match(src("components/MelonGame.tsx"), /\{\.\.\.brassLook\(api\.world, inRun\)\}/);
   assert.match(src("components/brass.tsx"), /night && world\.hud\.map === "meridian" \? "corporate" : "lamplight"/);
 });
 

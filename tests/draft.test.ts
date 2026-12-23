@@ -323,6 +323,23 @@ test("a full Acquisitions run reaches victory after 21 waves", () => {
   assert.ok(hud.drafted.length > 2, "the lineup grew");
 });
 
+test("winning in the Meridian Nexus doesn't say the library holds", () => {
+  const api = createWorld(() => {});
+  api.openSetup();
+  api.chooseNight("draft");
+  api.chooseMap("meridian");
+  api.chooseHero("mynxi");
+  api.beginNight();
+  const hud = api.world.hud;
+  assert.equal(hud.map, "meridian");
+  for (let n = 0; n < MIDNIGHT_WAVES && hud.phase !== "victory"; n++) {
+    clearWave(api);
+    if (hud.phase === "upgrade") takeBoth(api);
+  }
+  assert.equal(hud.phase, "victory");
+  assert.equal(hud.blurb, "Every fruit is accounted for. Nobody will sign the incident report.");
+});
+
 test("Vaelithra's later towers join the pool only once her ladder opens them", () => {
   const base = { runLevel: 10, lockedTowers: [] as TowerKind[], heavyOpen: true };
   const ladder = (vaelOpen: number, allTricks = false) =>
