@@ -6,6 +6,7 @@ import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from 
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawRoomBeyond, drawWorld } from "@/game/draw";
+import { feedbackAsked, setFeedback } from "@/game/drawFeedback";
 import { roomFrame, setPhoneBoard } from "@/game/drawRoom";
 import { isMusicOn, isMuted, playSfx, setMusicDucked, setMusicPhase, setMusicOn, setMuted, tone, unlockAudio } from "@/game/audio";
 import { useHotkeys } from "@/components/hotkeys";
@@ -179,6 +180,8 @@ export function MelonGame() {
     if (!ctx) return;
     let raf = 0;
     const touchScreen = coarsePointer();
+    // Combat feedback prototypes (drawFeedback.ts): `?feedback=mortar,aim` while developer mode is on; off otherwise.
+    const asked = feedbackAsked(window.location.search);
     let last = performance.now();
     let acc = 0;
     const frame = (now: number) => {
@@ -238,6 +241,7 @@ export function MelonGame() {
       ctx.beginPath();
       ctx.rect(-area.f.l, -area.f.t, area.w, area.h);
       ctx.clip();
+      setFeedback(api.world.hud.dev ? asked : [], api.statsOf);
       drawWorld(ctx, api.world);
       ctx.restore();
       if (api.world.hud.left !== leftSeen.current) {

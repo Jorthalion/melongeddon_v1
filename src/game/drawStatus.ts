@@ -13,6 +13,7 @@
 import { COMBO } from "./rules.ts";
 import type { World } from "./engine.ts";
 import { asset } from "../lib/asset.ts";
+import { markScale } from "./drawFeedback.ts";
 
 /** Painted overlays: the ice block and the flame tongues. Until one loads (or with no DOM, in tests) the code drawing shows. */
 const FX: { ice?: HTMLImageElement; flames?: HTMLImageElement } = {};
@@ -759,6 +760,7 @@ export function drawStatusAbove(ctx: CanvasRenderingContext2D, e: Enemy, look: S
   const r = e.r;
   const { x, y } = e;
   const t = look.motion.animated ? anim : 0.37;
+  const big = markScale();
   const dir = faceLeft ? -1 : 1;
   ctx.save();
   for (const p of look.particles) {
@@ -857,11 +859,11 @@ export function drawStatusAbove(ctx: CanvasRenderingContext2D, e: Enemy, look: S
           const sy = y - r - 7 + Math.sin(a) * 3;
           if (p.kind === "stunstar") {
             ctx.fillStyle = STATUS_COLOR.stun;
-            star(ctx, sx, sy, 3.6, 1.6);
+            star(ctx, sx, sy, 3.6 * big, 1.6 * big);
             ctx.fill();
           } else {
             ctx.fillStyle = "#c9b2ec";
-            ctx.font = "bold 10px sans-serif";
+            ctx.font = `bold ${10 * big}px sans-serif`;
             ctx.textAlign = "center";
             ctx.textBaseline = "middle";
             ctx.fillText(i % 2 ? "♫" : "♪", sx, sy);
@@ -871,7 +873,7 @@ export function drawStatusAbove(ctx: CanvasRenderingContext2D, e: Enemy, look: S
         case "zzz": {
           // Little z's drifting up and away.
           ctx.fillStyle = `rgba(214,200,250,${0.95 * (1 - ph)})`;
-          ctx.font = `bold ${7 + Math.round(ph * 5)}px sans-serif`;
+          ctx.font = `bold ${(7 + Math.round(ph * 5)) * big}px sans-serif`;
           ctx.textAlign = "center";
           ctx.textBaseline = "middle";
           ctx.fillText("z", x + dir * (r * 0.5 + ph * 9), y - r - 2 - ph * 12);
@@ -952,7 +954,7 @@ export function drawStatusAbove(ctx: CanvasRenderingContext2D, e: Enemy, look: S
 function pipShape(ctx: CanvasRenderingContext2D, shape: PipShape, x: number, y: number, s: number) {
   switch (shape) {
     case "snowflake":
-      ctx.lineWidth = 1.2;
+      ctx.lineWidth = 1.2 * Math.max(1, s / 3.7);
       ctx.beginPath();
       for (let i = 0; i < 3; i++) {
         const a = (i / 3) * Math.PI;
@@ -988,7 +990,7 @@ function pipShape(ctx: CanvasRenderingContext2D, shape: PipShape, x: number, y: 
       ctx.fill();
       break;
     case "worm":
-      ctx.lineWidth = 1.6;
+      ctx.lineWidth = 1.6 * Math.max(1, s / 3.7);
       ctx.beginPath();
       ctx.moveTo(x - s, y);
       ctx.quadraticCurveTo(x - s * 0.5, y - s, x, y);
@@ -1009,7 +1011,7 @@ function pipShape(ctx: CanvasRenderingContext2D, shape: PipShape, x: number, y: 
       ctx.fill();
       break;
     case "swirl":
-      ctx.lineWidth = 1.3;
+      ctx.lineWidth = 1.3 * Math.max(1, s / 3.7);
       ctx.beginPath();
       for (let i = 0; i <= 20; i++) {
         const a = (i / 20) * Math.PI * 3.2;
@@ -1034,13 +1036,15 @@ function pipShape(ctx: CanvasRenderingContext2D, shape: PipShape, x: number, y: 
 
 /** Pips under the fruit: a shape and colour per effect, most important first, with the stack count. */
 export function drawStatusPips(ctx: CanvasRenderingContext2D, e: Enemy, look: StatusLook) {
-  const pips = look.pips;
-  if (!pips.length) return;
-  const { pipR, pipGap } = STATUS_LOOK;
-  const x0 = e.x - (pips.length * pipGap) / 2;
-  const y = e.y + e.r + 7;
+  if (look.pips.length) drawPipRow(ctx, e.x, e.y + e.r + 7, look.pips, STATUS_LOOK.pipR, STATUS_LOOK.pipGap);
+}
+
+/** One row of pips centred on (cx, y), each `pipR` in radius. */
+export function drawPipRow(ctx: CanvasRenderingContext2D, cx: number, y: number, pips: Pip[], pipR: number, pipGap: number) {
+  const x0 = cx - (pips.length * pipGap) / 2;
+  const k = pipR / STATUS_LOOK.pipR;
   ctx.save();
-  ctx.font = "bold 7px sans-serif";
+  ctx.font = `bold ${7 * k}px sans-serif`;
   ctx.textAlign = "center";
   ctx.textBaseline = "middle";
   pips.forEach((p, i) => {
@@ -1055,7 +1059,7 @@ export function drawStatusPips(ctx: CanvasRenderingContext2D, e: Enemy, look: St
     if (p.n > 1) {
       ctx.fillStyle = "rgba(20,14,18,0.9)";
       ctx.beginPath();
-      ctx.arc(x + pipR - 0.5, y + pipR - 1, 3.2, 0, Math.PI * 2);
+      ctx.arc(x + pipR - 0.5, y + pipR - 1, 3.2 * k, 0, Math.PI * 2);
       ctx.fill();
       ctx.fillStyle = "#f3e2c4";
       ctx.fillText(String(p.n), x + pipR - 0.5, y + pipR - 0.6);

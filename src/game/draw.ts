@@ -13,10 +13,31 @@ import {
   drawStatusGround,
   drawStatusMarks,
   drawStatusPips,
+  drawPipRow,
   statusLook,
   tintedSprite,
   type Body,
+  type Pip,
 } from "./drawStatus.ts";
+import {
+  aimedFruit,
+  beginFeedback,
+  drawAimBrackets,
+  drawAimLine,
+  drawGuard,
+  drawHoneyFeet,
+  drawImpacts,
+  drawLandings,
+  drawLob,
+  drawMuzzles,
+  drawUpgrades,
+  feedback,
+  feedbackKick,
+  layPips,
+  pipsToShow,
+  plainFleck,
+  type PipRow,
+} from "./drawFeedback.ts";
 import { BUILD_ANIM, BUILD_FRAME, BUILD_SHEETS } from "./buildAnims.ts";
 import { ENEMY_ANIM, ENEMY_FRAME, ENEMY_SHEETS } from "./enemyAnims.ts";
 import { POP_ANIM, POP_FRAME, POP_SHEETS } from "./popAnims.ts";
@@ -351,6 +372,7 @@ function drawPopGhosts(ctx: CanvasRenderingContext2D, now: number) {
 
 /** How far a turning barrel is kicked back along its aim (px), just after a shot. */
 function recoil(motion: TowerMotion) {
+  if (feedback.aim) return feedbackKick(motion.since);
   const RECOIL = 0.16;
   return motion.since < RECOIL ? (1 - motion.since / RECOIL) * 3.5 : 0;
 }
@@ -459,6 +481,7 @@ function tilePattern(ctx: CanvasRenderingContext2D, img: HTMLImageElement): Canv
 
 export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   watchWorld(world);
+  beginFeedback(ctx, world, onPhoneBoard());
   const shake = world.shake;
   const ox = shake ? (Math.random() - 0.5) * shake : 0;
   const oy = shake ? (Math.random() - 0.5) * shake : 0;
@@ -776,12 +799,16 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   // Status trails on the carpet (scorch, drips, honey prints, frost), under the fruit.
   const statusOpts = beginStatusFrame(ctx);
   if (STATUS_LOOK.on) drawStatusMarks(ctx, world);
+  if (feedback.mortar) drawLandings(ctx, world);
 
   // Galls last, so a rider is never hidden under the pumpkin walking behind its host.
   const band = isBand(world);
   // The selected tower's current target (a Copycat aims through its copy): a thin gold ring.
   const picked = world.towers.find((t) => t.id === world.hud.selected);
-  const aimedAt = picked ? (picked.kind === "copycat" ? picked.copy?.aimAt : picked.aimAt) : undefined;
+  const aimedAt = feedback.aim ? aimedFruit(world)?.e.id : picked ? (picked.kind === "copycat" ? picked.copy?.aimAt : picked.aimAt) : undefined;
+  // Where a point on a rounded carpet is drawn, and the pip rows kept for after the last fruit (feedback looks).
+  const drawnSpot = (p: { x: number; y: number }) => (band ? (roundedSpot(world.points, p.x, p.y) ?? p) : p);
+  const pipRows: PipRow<Pip>[] = [];
   // Fruit that just popped, under the living ones; then note where each painted fruit is, for its own pop.
   drawPopGhosts(ctx, world.anim);
   const seenNow = new Map<object, EnemyLast>();
@@ -792,7 +819,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     if (drawn) ctx.translate(drawn.x - e.x, drawn.y - e.y);
     // What its statuses look like (drawStatus.ts): body, particles, ground, pips, motion.
     const sl = STATUS_LOOK.on ? statusLook(e, world, statusOpts) : null;
-    if (aimedAt === e.id) {
+    if (aimedAt === e.id && !feedback.aim) {
       ctx.save();
       ctx.strokeStyle = "rgba(230,195,106,0.95)";
       ctx.lineWidth = 1.5;
@@ -904,6 +931,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     const drawnR = sprite ? ((painted && look ? LOOK_H[look] : (UNIT_H as Record<string, number>)[e.kind]) ?? e.r * 2.4) * 0.42 : e.r;
     const se = drawnR === e.r ? e : { ...e, r: drawnR };
     if (sl) drawStatusGround(ctx, se, sl, world.anim);
+    if (feedback.status) drawHoneyFeet(ctx, e, drawnR);
     ctx.save();
     if (sl) applyStatusMotion(ctx, se, sl, world.anim);
     const stretch = sl?.extras.stretch ? STATUS_LOOK.stretch : 0;
@@ -992,7 +1020,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
       ctx.arc(e.x, e.y, e.r + 4, 0, Math.PI * 2);
       ctx.stroke();
     }
-    if (e.guard === "rind" && e.shell > 0) {
+    if (feedback.status) drawGuard(ctx, e, drawnR);
+    else if (e.guard === "rind" && e.shell > 0) {
       ctx.strokeStyle = "rgba(243,226,196,0.9)";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -1074,9 +1103,18 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
     if (sl) {
       drawStatusAbove(ctx, se, sl, world.anim, faceLeft);
-      drawStatusPips(ctx, se, sl);
+      if (!feedback.status) drawStatusPips(ctx, se, sl);
+      else {
+        const at = drawnSpot(e);
+        const pips = pipsToShow(sl.pips);
+        if (pips.length) pipRows.push({ x: at.x, y: at.y + drawnR + 7, pips });
+      }
     } else drawPips(ctx, e);
     ctx.restore();
+  }
+  if (pipRows.length) {
+    const laid = layPips(pipRows);
+    for (const row of laid.rows) drawPipRow(ctx, row.x, row.y, row.pips, laid.r, laid.gap);
   }
 
   // Gone and killed (not leaked): it pops.
@@ -1344,6 +1382,14 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     }
   }
 
+  if (feedback.aim) {
+    // Over the whole crowd, so a fruit walking in front never hides it.
+    const aimed = world.enemies.find((e) => e.id === aimedAt);
+    if (aimed) drawAimBrackets(ctx, { ...aimed, ...drawnSpot(aimed) }, aimed.r * 1.25);
+    drawAimLine(ctx, world, drawnSpot);
+    drawMuzzles(ctx, world);
+  }
+
   // A room's lamps falling on the towers near them (drawRoom.ts).
   if (scene) drawRoomOnTowers(ctx, world, scene);
 
@@ -1467,6 +1513,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   }
 
   for (const s of world.shots) {
+    if (feedback.mortar && ready(art.shotMortar) && drawLob(ctx, world, s, (x, y, size, rot) => blit(ctx, art.shotMortar!, x, y, size, rot))) continue;
     // A ki blast's painting carries its own trail and glow.
     if (!(s.splashChill && ready(art.ki))) shotTrail(ctx, s.x, s.y, s.tx, s.ty, shotColor(s.element, s.orange));
     if (s.element === "potion" || s.element === "vial") {
@@ -1604,7 +1651,10 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
 
   for (const b of world.brawls) drawBrawl(ctx, b, world.anim);
 
+  if (feedback.impact) drawImpacts(ctx, world, drawnSpot);
+
   for (const b of world.bits) {
+    if (plainFleck(b.color)) continue;
     ctx.globalAlpha = Math.max(0, b.life / b.max);
     ctx.fillStyle = b.color;
     ctx.beginPath();
@@ -1630,6 +1680,8 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     } else ctx.fillText(f.text, f.x, f.y);
     ctx.globalAlpha = 1;
   }
+
+  if (feedback.upgrade) drawUpgrades(ctx, world);
 
   // Vaelithra's Lights Out: the board goes dark for a quarter of a second.
   if ((world.lightsOut ?? 0) > 0) {
