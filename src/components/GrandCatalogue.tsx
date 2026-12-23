@@ -209,7 +209,7 @@ function RoomsTab({
   // Sent here from something locked: scroll to its room.
   const focusRef = useRef<HTMLElement | null>(null);
   useEffect(() => {
-    focusRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    focusRef.current?.scrollIntoView({ block: "center", behavior: document.querySelector("[data-still]") ? "auto" : "smooth" });
   }, [focus]);
   const target = focus ? ROOM[focus] : null;
   // Up / Down move between the room cards' buttons, like the title menu.

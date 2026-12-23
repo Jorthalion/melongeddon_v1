@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Crosshair, Gavel, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 import { BOARDS, CANNON, GUIDE_HOLDS, TARGET_HINT, TARGET_LABEL, TOWERS, groupOf, groupsFor, tabKinds, towerReadout } from "@/game/engine";
 import { chipsFor } from "@/game/chips";
@@ -95,6 +95,22 @@ function WaveButton({ api, onGesture, className = "" }: { api: GameApi; onGestur
   );
 }
 
+/** Esc closes what's open here first, before the game hears it and opens the menu. */
+function useEscape(close: (() => void) | null) {
+  const latest = useRef(close);
+  latest.current = close;
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape" || !latest.current || document.querySelector("[role=dialog]")) return;
+      e.preventDefault();
+      e.stopPropagation();
+      latest.current();
+    };
+    window.addEventListener("keydown", onKey, true);
+    return () => window.removeEventListener("keydown", onKey, true);
+  }, []);
+}
+
 /** What's coming, looked at again a few times a second while a wave runs. Null when switched off in Settings. */
 function useComingUp(api: GameApi) {
   const [on, setOn] = useState(waveBarOn);
@@ -169,6 +185,7 @@ function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, c
 
 /** The coming-up list, in the build area: warnings first, then every kind; tap one for its card. */
 function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => void; onClose: () => void }) {
+  useEscape(onClose);
   const up = useComingUp(api);
   const [open, setOpen] = useState<number | null>(null);
   if (!up) return null;
@@ -347,7 +364,7 @@ function Objection({ api, onGesture, className = "" }: PartProps) {
       look={why ? "plain" : "gold"}
       label={why ? `Objection! ${why}` : `Objection! ${hud.objections} left this wave`}
       aria-disabled={Boolean(why)}
-      className={`${why ? "opacity-50" : ""} ${className}`}
+      className={className}
       onClick={() => {
         onGesture();
         api.objection();
@@ -408,8 +425,8 @@ function BuildArea(props: PhoneHudProps & { side: boolean }) {
               key={id}
               kind={id}
               name={SHORT_NAME[id]}
-              stat={side ? undefined : <CardStat kind={id} read={card.read} />}
-              price={card.label}
+              stat={side ? undefined : <CardStat kind={id} read={card.read} short />}
+              price={typeof card.label === "string" ? card.label.replace("upgraded", "upg.") : card.label}
               on={card.on}
               dim={card.dim}
               locked={card.locked}
@@ -427,6 +444,7 @@ function BuildArea(props: PhoneHudProps & { side: boolean }) {
 function Inspector({ api, onGesture, side }: { api: GameApi; onGesture: () => void; side: boolean }) {
   const hud = api.world.hud;
   const [aiming, setAiming] = useState(false);
+  useEscape(aiming ? () => setAiming(false) : null);
   const tower = api.world.towers.find((t) => t.id === hud.selected);
   if (!tower) return null;
   const aim = api.targetOf(tower.id);
@@ -474,7 +492,7 @@ function Inspector({ api, onGesture, side }: { api: GameApi; onGesture: () => vo
             {side ? aimButton : null}
             <TowerButtons api={api} onGesture={onGesture} tower={tower} column />
           </div>
-          <InspectorNumbers api={api} tower={tower} read={read} column={side} />
+          <InspectorNumbers api={api} tower={tower} read={read} column={side} wrap />
         </div>
       )}
     </PhonePanel>
@@ -484,12 +502,19 @@ function Inspector({ api, onGesture, side }: { api: GameApi; onGesture: () => vo
 /** The last thing the game said, or the picked tower's numbers when there's room for both. */
 function Log({ api, lines, stats = false }: { api: GameApi; lines: string; stats?: boolean }) {
   const hud = api.world.hud;
+  const said = (
+    <p className={lines} role="status">
+      {hud.log}
+    </p>
+  );
+  if (!stats) return <div className={`min-h-0 overflow-hidden ${PHONE.small}`}>{said}</div>;
+  // The box takes the room that's left; the note in it stops at a whole line (brass.css) and scrolls.
   return (
-    <div className={`min-h-0 ${stats ? `overflow-y-auto overscroll-contain ${PHONE.note} b-note-rail` : "overflow-hidden"} ${PHONE.small}`}>
-      <p className={lines} role="status">
-        {hud.log}
-      </p>
-      {stats && live(api) ? <p className="text-muted">{describeStats(hud.build, api.previewStats(hud.build))}</p> : null}
+    <div className={`b-note-box min-h-0 flex-1 ${PHONE.small}`}>
+      <div className={`overflow-y-auto overscroll-contain ${PHONE.note} b-note-rail`}>
+        {said}
+        {live(api) ? <p className="text-muted">{describeStats(hud.build, api.previewStats(hud.build))}</p> : null}
+      </div>
     </div>
   );
 }
@@ -589,7 +614,7 @@ export function PhoneBottom(props: PhoneHudProps & { lesson: boolean; tips: Reac
       </div>
       {props.lesson ? null : (
         <PhonePanel className="px-2 py-0.5">
-          <Log api={api} lines="h-4 truncate text-parchment" />
+          <Log api={api} lines="line-clamp-2 h-[2lh] text-parchment" />
         </PhonePanel>
       )}
     </footer>

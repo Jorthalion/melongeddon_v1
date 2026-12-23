@@ -109,11 +109,30 @@ main[data-look] canvas.bg-ink {
   border-radius: 0.375rem;
   padding: 0.25rem 0.5rem;
 }
-/* In a sideways phone's rail, where every line counts: tighter, and it scrolls. */
-[data-look] .b-note-rail {
-  min-height: 1.25rem;
-  padding-block: 0.125rem;
+/* In a sideways phone's rail the note gets what's left, never under two lines, and ends at a whole line; the rest scrolls. */
+.b-note-box {
+  container-type: size;
+  min-height: calc(2lh + 0.25rem);
+}
+[data-look] :is(.b-note-box, .b-note-rail) {
   line-height: 1.2;
+}
+[data-look] .b-note-rail {
+  padding-block: 0.125rem;
+  max-height: 100%;
+  max-height: calc(round(down, 100cqh - 0.25rem, 1lh) + 0.25rem);
+}
+@media (max-height: 345px) {
+  [data-phone-rail="left"] {
+    gap: 2px;
+    padding-block: 3px !important;
+  }
+  [data-phone-rail="left"] > .b-panel:first-child {
+    padding-block: 0;
+  }
+  [data-phone-rail="left"] > .b-panel:first-child .leading-tight {
+    line-height: 1.1;
+  }
 }
 [data-look] .b-tip {
   background: var(--b-panel);
@@ -166,13 +185,6 @@ main[data-look] canvas.bg-ink {
   border-radius: 0.5rem;
   color: var(--b-plate-text);
   box-shadow: 0 2px 4px rgb(0 0 0 / 0.5);
-}
-[data-look] .b-gold:is(:disabled, [aria-disabled="true"]) {
-  background: var(--b-raised);
-  border-color: var(--b-line);
-  color: var(--b-muted);
-  box-shadow: none;
-  opacity: 1;
 }
 [data-look] :is(.b-btn, .b-gold):active:not(:disabled, [aria-disabled="true"]) {
   transform: translateY(1px);
@@ -1330,27 +1342,56 @@ main[data-look] canvas.bg-ink {
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit),
-  [data-look] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit):is(:hover, :active),
-  [data-look] .b-face:not([aria-checked="true"]):hover {
-    transition: none;
-    transform: none;
-  }
-  [data-look] [data-brass] .b-menu:active {
-    transform: none;
-  }
-  [data-look] .b-art[data-fresh],
-  .b-ghost,
-  .b-ghost .b-pick,
-  .b-ghost .b-pick[data-taken],
-  .b-stamp {
-    animation: none;
-  }
-  .b-ghost .b-pick:not([data-taken]) {
-    opacity: 0.25;
-  }
+/* --- Reduced motion --- */
+/* One switch for every menu, card and stamp: the game's own setting, which starts as the system's preference. */
+[data-still],
+[data-still] :is(*, ::before, ::after) {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
 }
+[data-still] :is(.b-btn, .b-tab, .b-gold, .b-card, .b-pick, .b-face, .b-fit, .b-menu):is(:hover, :active) {
+  transform: none !important;
+  scale: none !important;
+}
+[data-still].b-ghost .b-pick:not([data-taken]) {
+  opacity: 0.25;
+}
+
+/* --- Keyboard focus --- */
+/* A lamplight ring with a dark gap; inside the edge where neighbours or a scrolling list would cut it off. */
+[data-look] :focus-visible {
+  outline: 3px solid var(--b-lamp);
+  outline-offset: 2px;
+  scroll-margin-bottom: 0.75rem;
+}
+[data-look] [role="dialog"]:focus-visible {
+  outline: none;
+}
+[data-look] :is(.b-tab, .b-card, .b-choice, .b-plan, .b-fit, .b-face, summary):focus-visible,
+[data-look] :is([data-board-controls], [data-phone-over] aside) .touch-hit:focus-visible,
+[data-look] [data-phone-over] aside :focus-visible,
+[data-look] .b-inset:focus-visible,
+[data-look][data-phone] [data-board-controls] :focus-visible {
+  outline-offset: -3px;
+}
+[data-look][data-phone] [data-board-controls] .b-gold:focus-visible {
+  outline-color: var(--b-plate-text);
+  outline-offset: -6px;
+}
+
+/* --- Can't be pressed now --- */
+/* Flat, hatched and dashed, with words as easy to read as ever: a shape, not only a dimmer colour. */
+[data-look] :is(.b-btn, .b-gold, .b-act, .b-menu):is(:disabled, [aria-disabled="true"]),
+[data-look] [data-brass] .b-menu:disabled {
+  background: repeating-linear-gradient(135deg, rgb(255 255 255 / 0.07) 0 2px, transparent 2px 8px), var(--b-ink);
+  border: 1px dashed var(--b-edge);
+  color: var(--b-muted);
+  box-shadow: none;
+  opacity: 1;
+  cursor: not-allowed;
+}
+
 [data-low] .b-rail {
   background-image: none;
 }

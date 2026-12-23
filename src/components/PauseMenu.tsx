@@ -47,6 +47,7 @@ export function PauseMenu({
             <div className="mt-4 flex flex-col gap-2.5 tiny:mt-3 phoneland:grid phoneland:grid-cols-2">
               <MenuButton gold onClick={() => { onGesture(); api.closeMenu(); }}>
                 Resume
+                <span data-keycap className="ml-2 hidden font-sans text-xs font-normal tracking-normal opacity-80 sm:inline">Esc</span>
               </MenuButton>
               <MenuButton onClick={() => { onGesture(); api.menuSettings(true); }}>Settings</MenuButton>
               {hud.dev && (hud.phase === "prep" || hud.phase === "combat") ? (

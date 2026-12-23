@@ -23,7 +23,7 @@ import {
 } from "@/game/engine";
 import { useRef, type CSSProperties, type ReactNode } from "react";
 import { RotateCw, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
-import { victoryAction } from "@/game/keys";
+import { offersReplay, victoryAction } from "@/game/keys";
 import { loseLine, winLine } from "@/game/keeperVoice";
 import { tone } from "@/game/audio";
 import { Dialog } from "@/components/Dialog";
@@ -233,7 +233,7 @@ export function CardOverlay({
               else api.restartNight();
             }}
             more={[
-              ...(hud.night === "endless" ? [] : [{ label: "Play again", run: api.restartNight }]),
+              ...(offersReplay(hud.night) ? [{ label: "Play again", run: api.restartNight }] : []),
               { label: "Change setup", run: api.reset },
               { label: "Title", run: api.toTitle },
             ]}

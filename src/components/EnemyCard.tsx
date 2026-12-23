@@ -1,3 +1,4 @@
+import { useOnScreen } from "@/lib/onScreen";
 import { useEffect, useState } from "react";
 import { describeEnemy, type EnemyInfo } from "@/game/enemyInfo";
 import { effectColor } from "@/game/drawStatus";
@@ -75,6 +76,7 @@ export function EnemyCard({ api, hover, boxW }: { api: GameApi; hover: EnemyHove
     const t = window.setInterval(() => setTick((n) => n + 1), 150);
     return () => window.clearInterval(t);
   }, []);
+  const box = useOnScreen<HTMLDivElement>();
   const e = api.world.enemies.find((f) => f.id === hover.id && f.hp > 0);
   if (!e) return null;
   const info = describeEnemy(e, api.world);
@@ -87,6 +89,7 @@ export function EnemyCard({ api, hover, boxW }: { api: GameApi; hover: EnemyHove
   const left = Math.max(8, Math.min(flip ? hover.x - 16 - cardW : hover.x + 16, areaW - cardW - 8));
   return (
     <div
+      ref={box}
       role="tooltip"
       data-brass
       className="b-panel pointer-events-none absolute z-20 w-[17rem] max-w-[calc(100%-1rem)] rounded-lg border border-brass/70 bg-ink/95 px-3 py-2 text-left shadow-xl"

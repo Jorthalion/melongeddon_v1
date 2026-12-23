@@ -16,6 +16,11 @@ export function victoryAction(night: Hud["night"]): string {
   return "Play again";
 }
 
+/** Does the victory card want a second, smaller "Play again"? Only when its main button does something else. */
+export function offersReplay(night: Hud["night"]): boolean {
+  return victoryAction(night) !== "Play again";
+}
+
 
 /** The board's phases, where Space is always the game's key (start the wave, or pause). */
 const BOARD_PHASES: Array<Hud["phase"]> = ["prep", "combat", "consequence"];

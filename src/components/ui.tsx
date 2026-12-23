@@ -94,7 +94,7 @@ export function MenuButton({
       onFocus={onHint ? (e) => e.currentTarget.matches(":focus-visible") && onHint(e.currentTarget) : undefined}
       onBlur={onHint ? () => onHint(null) : undefined}
       data-on={on ? "" : undefined}
-      className={`group ${small ? "b-menu-small " : ""}${small === "wide" ? "col-span-2 " : ""}${gold ? "b-menu b-menu-gold" : "b-menu"} ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed opacity-45"}`}
+      className={`group ${small ? "b-menu-small " : ""}${small === "wide" ? "col-span-2 " : ""}${gold ? "b-menu b-menu-gold" : "b-menu"} ${face} ${live ? `${motion} ${hover}` : "cursor-not-allowed"}`}
     >
       <span className={`b-menu-mark pointer-events-none absolute top-1/2 left-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
       <span className={`b-menu-mark pointer-events-none absolute top-1/2 right-3 size-1.5 -translate-y-1/2 rotate-45 ${mark}`} />
