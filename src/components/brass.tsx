@@ -161,7 +161,7 @@ export function TowerCard({
   const narrow = name.length > 11 ? "max-[429px]:hidden" : name.length > 10 ? "max-[389px]:hidden" : name.length > 8 ? "max-[359px]:hidden" : "";
   return (
     <button {...button} className={`min-h-11 min-w-0 py-0.5 text-center ${look}`}>
-      <TowerArt {...art} className="h-8 [@media(max-height:370px)]:h-7" />
+      <TowerArt {...art} className="h-8 [@media(max-height:380px)]:h-[1.6875rem]" />
       <span className={`block text-xs leading-tight font-semibold ${name.length > 7 ? "tracking-[-0.055em]" : "tracking-tight"}`}>{SOFT_BREAK[name] ?? name}</span>
       {stat != null ? <span className={`block truncate text-xs leading-tight tracking-tight ${narrow}`}>{stat}</span> : null}
       <span className="flex justify-center"><Price price={price} lit={!dim} className={`leading-tight ${stat != null ? "text-xs" : "text-[0.8125rem]"}`} /></span>
