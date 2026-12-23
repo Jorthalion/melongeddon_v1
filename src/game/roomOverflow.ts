@@ -20,8 +20,15 @@ const C = CELL;
  */
 // Painted but held back (each keeps its code placeholder until it's redone; see ART_SLOTS.md in the notes):
 //   alcove: a gothic facade behind drawn bars and an arc, not a bookshelf, and too tall for the wall band;
-//   entry-arch: a flat grey placeholder with brackets, no doorway in it.
-const DELIVERED: string[] = ["floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "pillar", "ledge-front"];
+//   entry-arch: a flat grey placeholder with brackets, no doorway in it;
+//   book-floating-1 to 3 and pages: painted at an angle, so flat on the floor they read as gold pickups.
+const DELIVERED: string[] = [
+  "floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "pillar", "ledge-front",
+  // Cut from the owner's asset sheets of December 22; the floors are re-laid from painted boards, toned to floor-1.
+  "floor-2", "floor-3", "floor-4",
+  "bookcase-soaked", "bookcase-collapsed", "desk-returns", "chair-broken", "bucket", "crate", "candles",
+  "books-soaked-1", "books-soaked-2", "books-soaked-3", "grate",
+];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */
 const slot = (art: Art, name: string) => (ready(art[`ovf:${name}`]) ? art[`ovf:${name}`] : undefined);
@@ -1317,8 +1324,12 @@ function props(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number
     if (key === "1,8" && take("1,8", "2,8")) {
       ground(2 * C, 8.5 * C, 2 * C, C * 0.8);
       const img = slot(art, "bookcase-collapsed");
-      if (img) paintedProp(ctx, img, 2 * C, 8.5 * C, 2 * C - 4, C);
-      else toppledCase(ctx, art, 1 * C + 4, 8.45 * C, 2 * C - 8, 51);
+      if (img) {
+        // The painted case is upright, so what fell out of it fills the second tile.
+        const fell = slot(art, "books-soaked-2");
+        if (fell) paintedProp(ctx, fell, 2.52 * C, 8.62 * C, C * 0.92, C * 0.7);
+        paintedProp(ctx, img, 1.52 * C, 8.5 * C - 5, C + 6, C + 10);
+      } else toppledCase(ctx, art, 1 * C + 4, 8.45 * C, 2 * C - 8, 51);
       continue;
     }
     done.add(key);
