@@ -210,10 +210,28 @@ interface Cache {
   key: string;
   asked: Asked;
   scale: number;
+  /** The floor's own scale: after a pinch it is repainted a frame before the layer over it. */
+  underScale: number;
   under: HTMLCanvasElement;
   over: HTMLCanvasElement;
 }
 const caches = new WeakMap<World, Cache>();
+
+/**
+ * After a pinch only the layers' sharpness changes, so they are repainted one a frame and not all in one: the old
+ * ones are already being stretched, and one more frame of that can't be seen, but a frame twice as long can.
+ */
+let sharpened = false;
+/** Whether this frame may repaint a layer just to sharpen it (the first to ask, each frame). Cleared by drawRoomLive. */
+export function maySharpen(): boolean {
+  if (sharpened) return false;
+  sharpened = true;
+  return true;
+}
+/** The frame's room layers are drawn: the next one may sharpen again. */
+export function endSharpen() {
+  sharpened = false;
+}
 
 const cells = (keys: Iterable<string>) => [...keys].map((k) => k.split(",").map(Number) as [number, number]);
 
@@ -354,13 +372,25 @@ function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, a
   const key = cacheKey(world);
   const scale = layerScale(ctx, world);
   const had = caches.get(world);
-  if (had && had.key === key && had.scale === scale && !artArrived(had.asked, art)) return had;
-  const asked: Asked = new Map();
+  const same = had && had.key === key && !artArrived(had.asked, art);
+  if (same && had.scale === scale && had.underScale === scale) return had;
+  // Only the scale is new: the floor this frame, the rest the next.
+  const apart = Boolean(same && phoneBoard);
+  if (had && apart && !maySharpen()) return had;
+  const asked: Asked = apart ? had!.asked : new Map();
   const p = paintFor(world, noteArt(art, asked));
   const f = scene.frame ?? NO_FRAME;
-  const under = layer(had?.under, world, scale, f);
-  scene.floor(under.ctx, p);
-  if (ownsCarpet(world)) scene.runner?.(under.ctx, p);
+  let floor = had?.under;
+  if (!apart || had!.underScale !== scale) {
+    const under = layer(floor, world, scale, f);
+    scene.floor(under.ctx, p);
+    if (ownsCarpet(world)) scene.runner?.(under.ctx, p);
+    floor = under.c;
+    if (had && apart) {
+      had.underScale = scale;
+      return had;
+    }
+  }
   const over = layer(had?.over, world, scale, f);
   const path = cells(world.pathCells);
   if (scene.carpet) {
@@ -381,7 +411,7 @@ function ensure(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, a
   scene.architecture?.(over.ctx, p);
   scene.props(over.ctx, p, cells(world.shelfCells));
   scene.shade?.(over.ctx, p);
-  const next = { key, asked, scale, under: under.c, over: over.c };
+  const next = { key, asked, scale, underScale: scale, under: floor!, over: over.c };
   caches.set(world, next);
   return next;
 }
@@ -407,6 +437,7 @@ export function drawRoomStatic(ctx: CanvasRenderingContext2D, world: World, scen
 
 /** Layers 6 and 7: lights and ambient animation, each frame, under the gameplay. */
 export function drawRoomLive(ctx: CanvasRenderingContext2D, world: World, scene: RoomScene, sprites: Art) {
+  endSharpen();
   const start = now();
   const p = paintFor(world, withKit(sprites));
   const lights = scene.lights?.(world) ?? [];
@@ -571,7 +602,7 @@ export function drawRoomExtension(ctx: CanvasRenderingContext2D, world: World, s
     ext.b = Math.max(ext.b, cache.b);
     if (cache.key === key) scale = Math.max(scale, cache.scale);
   }
-  if (!cache || cache.key !== key || cache.t !== ext.t || cache.b !== ext.b || cache.scale !== scale || artArrived(cache.asked, art)) {
+  if (!cache || cache.key !== key || cache.t !== ext.t || cache.b !== ext.b || artArrived(cache.asked, art) || (cache.scale !== scale && (!phoneBoard || !scene || maySharpen()))) {
     const asked: Asked = new Map();
     const p = paintFor(world, noteArt(art, asked));
     const paint = (y0: number, h: number, old: HTMLCanvasElement | null | undefined) => {

@@ -10,7 +10,7 @@ registerHooks({
     return next(spec.startsWith(".") && !/\.[a-z]+$/.test(spec) ? `${spec}.ts` : spec, ctx);
   },
 });
-const { artArrived, noteArt } = await import("../src/game/drawRoom.ts");
+const { artArrived, endSharpen, maySharpen, noteArt } = await import("../src/game/drawRoom.ts");
 
 const image = (loaded: boolean) => ({ complete: loaded, naturalWidth: loaded ? 64 : 0 }) as HTMLImageElement;
 
@@ -30,4 +30,14 @@ test("a room's layer is painted again when a painting it asked for arrives, and 
   asked.set("lamp", true);
   art.rug = image(true);
   assert.equal(artArrived(asked, art), true, "one added to the list later counts too");
+});
+
+test("after a pinch, one layer is sharpened a frame", () => {
+  endSharpen();
+  assert.equal(maySharpen(), true);
+  assert.equal(maySharpen(), false, "the second one waits");
+  assert.equal(maySharpen(), false);
+  endSharpen();
+  assert.equal(maySharpen(), true, "for the next frame");
+  endSharpen();
 });
