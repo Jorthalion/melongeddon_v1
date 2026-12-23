@@ -8,7 +8,7 @@
  * is listed in DELIVERED, and a code placeholder until then.
  */
 import { CARPET_DYE, CELL, type World } from "./engine";
-import { addArt, blob, fitImage, ready, registerScene, rng, roundRect, texture, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
+import { addArt, blob, fitImage, paintingPattern, ready, registerScene, rng, roundRect, texture, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
 import { bookStack, bookcase, brokenChair, bucket, contactShadow, crate, grate, loosePage, lyingBook, openBook, paintedProp, toppledCase } from "./roomProps.ts";
 import { BRASS, bookcaseBay, castShadow, doorway, freestandingCase, walnut, type Dir } from "./roomLibrary.ts";
 
@@ -261,7 +261,7 @@ function paintedFloor(ctx: CanvasRenderingContext2D, W: number, H: number, tiles
  * gloss and reflections of the painting without its one big repeat.
  */
 function relaidFloor(ctx: CanvasRenderingContext2D, W: number, H: number, img: HTMLImageElement) {
-  const pattern = ctx.createPattern(img, "repeat");
+  const pattern = paintingPattern(ctx, img);
   if (!pattern) return codeBoards(ctx, W, H);
   const rand = rng(1701);
   const k = 0.5;
@@ -663,7 +663,7 @@ function runner(ctx: CanvasRenderingContext2D, p: RoomPaint): boolean {
   // Each straight run, its weave running along it, cut on the diagonal where it meets the next.
   // The painted runner if it's in; until then the embroidered one painted in code (never the plain shared weave).
   const straight = slot(art, "runner") ?? embroideredRunner();
-  const pattern = straight ? ctx.createPattern(straight, "repeat") : null;
+  const pattern = straight ? paintingPattern(ctx, straight) : null;
   for (let i = 0; i < pts.length - 1; i++) {
     const a = pts[i];
     const b = pts[i + 1];
@@ -906,7 +906,7 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   const entryTop = 2 * C - 5;
   const entryBottom = 3 * C + 5;
   if (side) {
-    const pat = ctx.createPattern(side, "repeat");
+    const pat = paintingPattern(ctx, side);
     if (pat) {
       pat.setTransform(new DOMMatrix().translate(-l, 0).scale(l / side.naturalWidth));
       ctx.fillStyle = pat;
@@ -931,7 +931,7 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   // The low front ledge.
   const ledge = slot(art, "ledge-front");
   if (ledge) {
-    const pat = ctx.createPattern(ledge, "repeat");
+    const pat = paintingPattern(ctx, ledge);
     if (pat) {
       pat.setTransform(new DOMMatrix().translate(0, H).scale(b / ledge.naturalHeight));
       ctx.fillStyle = pat;
@@ -1049,7 +1049,7 @@ function wallDepth(ctx: CanvasRenderingContext2D, x0: number, y0: number, w: num
 function backWall(ctx: CanvasRenderingContext2D, art: Art, x0: number, y0: number, w: number, h: number, stage = 0) {
   const panel = slot(art, "wall-back");
   if (panel) {
-    const pat = ctx.createPattern(panel, "repeat");
+    const pat = paintingPattern(ctx, panel);
     if (pat) {
       pat.setTransform(new DOMMatrix().translate(0, y0).scale(h / panel.naturalHeight));
       ctx.fillStyle = pat;
