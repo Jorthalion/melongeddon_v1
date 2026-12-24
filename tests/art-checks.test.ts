@@ -27,7 +27,7 @@ test("every sprite is the size and kind its slot expects", () => {
 
 test("each room's delivered paintings are in its folder", () => {
   const rooms = roomArt();
-  assert.deepEqual(rooms.map((r) => r.room).sort(), ["meridian", "overflow", "stacks"]);
+  assert.deepEqual(rooms.map((r) => r.room).sort(), ["annex", "meridian", "overflow", "stacks"]);
   assert.ok(rooms.find((r) => r.room === "overflow")!.delivered.length > 15);
   for (const r of rooms) for (const slot of r.delivered) assert.ok(existsSync(join(SPRITES, r.dir, `${slot}.webp`)), `${r.dir}/${slot}.webp`);
 });
