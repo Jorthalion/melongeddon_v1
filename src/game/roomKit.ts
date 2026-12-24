@@ -464,34 +464,37 @@ function seat(g: G, world: World, pal: Pal) {
 /** Tiles beside a slanted carpet that show and take nothing. */
 export const kerbCells = (world: World) => new Set([...world.vergeCells].filter((k) => !world.pathCells.has(k) && !world.shelfCells.has(k)));
 /**
- * The tiles a slanted carpet half-covers, which take no tower ("Too close to the carpet"): paved with the kerb's own
- * stones, so the refused tile is seen to belong to the carpet's edge and not to the open floor.
+ * The tiles a slanted carpet half-covers, which take no tower ("Too close to the carpet"): the kerb's stones carry on
+ * over them, sunk halfway into the floor, with one fine line where the refused tiles end and the open floor begins.
  */
 function vergeKerb(g: G, world: World, pal: Pal) {
-  const cells = [...kerbCells(world)].map((k) => k.split(",").map(Number));
-  if (!cells.length) return;
+  const on = kerbCells(world);
+  if (!on.size) return;
+  const cells = [...on].map((k) => k.split(",").map(Number));
+  const joined = (c: number, r: number) => on.has(`${c},${r}`) || world.pathCells.has(`${c},${r}`);
   g.save();
-  for (const [m, css] of [
-    [5, "rgba(0,0,0,0.16)"],
-    [2.5, "rgba(0,0,0,0.3)"],
-  ] as const) {
-    g.fillStyle = css;
-    g.beginPath();
-    for (const [c, r] of cells) g.rect(c * C - m, r * C - m, C + m * 2, C + m * 2);
-    g.fill();
-  }
+  g.globalAlpha = 0.6;
   for (const [c, r] of cells) {
-    const x = c * C;
-    const y = r * C;
-    courses(g, x, y, C, C, [pal.mid, pal.mid, pal.light], pal.dark, 12, 24, c * 31 + r * 7, 0.1);
-    g.fillStyle = "rgba(6,5,8,0.24)";
-    g.fillRect(x, y, C, C);
-    g.strokeStyle = pal.edge;
-    g.globalAlpha = 0.55;
-    g.lineWidth = 1.2;
-    g.strokeRect(x + 0.6, y + 0.6, C - 1.2, C - 1.2);
-    g.globalAlpha = 1;
+    courses(g, c * C, r * C, C, C, [pal.mid, pal.mid, pal.light], pal.dark, 16, 32, c * 31 + r * 7, 0.08);
+    g.fillStyle = "rgba(6,5,8,0.3)";
+    g.fillRect(c * C, r * C, C, C);
   }
+  const edge = (css: string, a: number, w: number, inset: number) => {
+    g.strokeStyle = css;
+    g.globalAlpha = a;
+    g.lineWidth = w;
+    g.beginPath();
+    for (const [c, r] of cells) {
+      const [x0, y0, x1, y1] = [c * C + inset, r * C + inset, (c + 1) * C - inset, (r + 1) * C - inset];
+      if (!joined(c, r - 1)) g.moveTo(x0, y0), g.lineTo(x1, y0);
+      if (!joined(c, r + 1)) g.moveTo(x0, y1), g.lineTo(x1, y1);
+      if (!joined(c - 1, r)) g.moveTo(x0, y0), g.lineTo(x0, y1);
+      if (!joined(c + 1, r)) g.moveTo(x1, y0), g.lineTo(x1, y1);
+    }
+    g.stroke();
+  };
+  edge("#000", 0.45, 2.4, 0);
+  edge(pal.edge, 0.5, 1, 1.4);
   g.restore();
 }
 
