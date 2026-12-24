@@ -118,6 +118,12 @@ export interface RoomScene {
    * the board or the frame. Background only: keep it darker and quieter the further it is from the board.
    */
   extension?(ctx: CanvasRenderingContext2D, p: RoomPaint, ext: { t: number; b: number }): void;
+  /** Made by the shared kit (roomKit.ts): it has no paintings of its own, and `?rooms=classic` turns it off. */
+  kit?: boolean;
+  /** Its light is all in lights(): draw.ts leaves the board's old single pool off. */
+  ownLight?: boolean;
+  /** Keep the classic furniture pictures on the blocked tiles (drawn between the floor and the carpet). */
+  classicShelves?: (world: World) => boolean;
 }
 
 const scenes: Partial<Record<MapId, RoomScene>> = {};
@@ -127,9 +133,23 @@ export function registerScene(map: MapId, scene: RoomScene) {
   scenes[map] = scene;
 }
 
+let classic: boolean | null = null;
+/** `?rooms=classic` on the address: the 17 boards of the shared kit as they were before it, for comparing. */
+function classicRooms(): boolean {
+  if (classic === null) {
+    try {
+      classic = new URLSearchParams(globalThis.location?.search ?? "").get("rooms") === "classic";
+    } catch {
+      classic = false;
+    }
+  }
+  return classic;
+}
+
 /** This board's scene, or null for a board that keeps the classic look. */
 export function roomScene(world: World): RoomScene | null {
-  return scenes[world.hud.map] ?? null;
+  const scene = scenes[world.hud.map] ?? null;
+  return scene?.kit && classicRooms() ? null : scene;
 }
 
 /** The walls round this board (zero for a board without a scene). */
