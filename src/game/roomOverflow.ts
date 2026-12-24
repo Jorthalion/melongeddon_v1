@@ -20,8 +20,9 @@ const C = CELL;
  * names not listed are never requested and draw their placeholder.
  */
 // Painted but held back (each keeps its code placeholder until it's redone; see ART_SLOTS.md in the notes):
-//   alcove: a gothic facade behind drawn bars and an arc, not a bookshelf, and too tall for the wall band;
-//   entry-arch: a flat grey placeholder with brackets, no doorway in it;
+//   (alcove: repainted December 24 and switched on below)
+//   entry-arch: repainted December 24 as a real doorway, but at 24 px wide it reads less clearly than the drawn
+//     way in with its lit piers, so it stays off;
 //   book-floating-1 to 3 and pages: painted at an angle, so flat on the floor they read as gold pickups.
 const DELIVERED: string[] = [
   "floor-1", "pump", "pump-flywheel", "wall-back", "wall-side", "window", "pillar", "ledge-front",
@@ -29,6 +30,10 @@ const DELIVERED: string[] = [
   "floor-2", "floor-3", "floor-4",
   "bookcase-soaked", "bookcase-collapsed", "desk-returns", "chair-broken", "bucket", "crate", "candles",
   "books-soaked-1", "books-soaked-2", "books-soaked-3", "grate",
+  // Painted water from the owner, December 24, colour taken down by a fifth at Astra's request: the game still adds its own reflections over them.
+  "puddle-1", "puddle-2", "puddle-3", "puddle-4",
+  // Repainted by the owner, December 24 (trial): one picture each, cut from magenta; the runner made to repeat.
+  "runner", "alcove",
 ];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */

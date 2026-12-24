@@ -7,7 +7,6 @@ type Seen = Record<string, Record<string, string>>;
 /** Meant to be so. */
 export const ACCEPTED: Seen = {
   unused: {
-    "overflow/alcove.webp": "painted but held back on purpose (see DELIVERED in roomOverflow.ts)",
     "overflow/entry-arch.webp": "painted but held back on purpose (see DELIVERED in roomOverflow.ts)",
   },
   corners: {
