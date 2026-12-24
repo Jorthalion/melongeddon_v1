@@ -653,7 +653,7 @@ export function parseSave(raw: unknown): AchievementSave {
   if (!raw || typeof raw !== "object") return out;
   const r = raw as { earned?: unknown; ledger?: Record<string, unknown> };
   if (r.earned && typeof r.earned === "object") {
-    for (const [id, at] of Object.entries(r.earned as Record<string, unknown>)) if (ACHIEVEMENT[id] && num(at)) out.earned[id] = num(at);
+    for (const [id, at] of Object.entries(r.earned as Record<string, unknown>)) if (Object.hasOwn(ACHIEVEMENT, id) && num(at)) out.earned[id] = num(at);
   }
   const l = r.ledger;
   if (l && typeof l === "object") {
@@ -679,7 +679,8 @@ export function parseSave(raw: unknown): AchievementSave {
     if (onMap || earned) out.ledger.winsByNight.overflow = Math.max(onMap, earned);
   }
   const c = raw as { fragments?: unknown; fragmentsEarned?: unknown; rooms?: unknown; migrated?: unknown; cosmetics?: Partial<Cosmetics> };
-  out.fragments = Math.floor(num(c.fragments));
+  // Far more than there are to earn: an absurd number here would swallow every later one.
+  out.fragments = Math.min(1_000_000, Math.floor(num(c.fragments)));
   out.fragmentsEarned = Math.max(out.fragments, Math.floor(num(c.fragmentsEarned)));
   out.rooms = ROOM_IDS.filter((r) => r === "stacks" || (Array.isArray(c.rooms) && c.rooms.includes(r)));
   out.migrated = c.migrated === true;

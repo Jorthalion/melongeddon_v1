@@ -104,6 +104,19 @@ function clearProgress(store: SaveStore) {
 
 const isObject = (v: unknown): v is Record<string, unknown> => v != null && typeof v === "object" && !Array.isArray(v);
 
+/**
+ * A progress save that is JSON but has a part of the wrong kind (a keeper that isn't a record, rooms that aren't a list):
+ * its loader reads that part as empty, so the next save would write over it. A part that is missing is fine.
+ */
+function badPart(key: string, save: Record<string, unknown>): boolean {
+  const wrong = (k: string, ok: (v: unknown) => boolean) => Object.hasOwn(save, k) && !ok(save[k]);
+  const count = (v: unknown) => typeof v === "number" && v >= 0;
+  if (key === CATALOGUE_KEY) return wrong("earned", isObject) || wrong("ledger", isObject) || wrong("rooms", Array.isArray) || wrong("fragments", count);
+  if (key === "melongeddon-keepers") return Object.values(save).some((r) => !isObject(r) || (Object.hasOwn(r, "xp") && !count(r.xp)));
+  if (key === "melongeddon-meta") return ["bestWave", "endlessBest", "karls", "fittings", "wins", "hardWins", "richest", "brews"].some((k) => wrong(k, count));
+  return false;
+}
+
 /** Keep a copy of these saves in BACKUP_KEY (the newest few; the same copy isn't kept twice). */
 function setAside(store: SaveStore, saves: Record<string, string>) {
   if (!Object.keys(saves).length) return;
@@ -220,12 +233,13 @@ export function migrateSaves(store: SaveStore | null = defaultStore()): MigrateR
         }
       }
     }
-    // Copy anything that isn't a save at all before the game writes over it.
+    // Copy anything that isn't a whole save before the game writes over it.
     const broken = [...JSON_KEYS, CATALOGUE_KEY].filter((k) => {
       const v = store.getItem(k);
       if (v == null) return false;
       try {
-        return !isObject(JSON.parse(v));
+        const save: unknown = JSON.parse(v);
+        return !isObject(save) || badPart(k, save);
       } catch {
         return true;
       }

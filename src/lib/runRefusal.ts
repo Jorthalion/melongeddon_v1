@@ -4,7 +4,7 @@ import { RUN_SAVE_VERSION } from "../game/engine.ts";
 /** Upgrades this version's rules wouldn't have allowed. */
 const RULES = ["an upgrade taken too often", "too many upgrades for one tower", "more upgrades than shelves", "waves cleared without their shelves"];
 /** Things this version has never heard of. */
-const UNKNOWN = ["unknown keeper", "unknown night", "unknown difficulty", "unknown room", "unknown upgrade", "unknown card", "unknown tower", "unknown tower in the lineup", "unknown fitting", "tower fittings"];
+const UNKNOWN = ["unknown keeper", "unknown night", "unknown difficulty", "unknown room", "unknown upgrade", "unknown card", "unknown tower", "unknown tower in the lineup", "unknown fitting", "tower fittings", "unknown fruit"];
 const LOCKED: Record<string, string> = {
   "a locked keeper": "Its keeper isn't unlocked here.",
   "a locked room": "Its room isn't restored here.",
