@@ -117,7 +117,7 @@ designBoard("halldoors", {
           const cx = i * s * 2 + (j % 2 ? s : 0);
           const cy = j * s;
           const v = rand();
-          g.fillStyle = j % 2 ? ["#2d2834", "#322c39", "#29242f"][Math.floor(v * 3)] : ["#3d3745", "#433c4b", "#383240"][Math.floor(v * 3)];
+          g.fillStyle = j % 2 ? ["#342e3c", "#3a3342", "#302a37"][Math.floor(v * 3)] : ["#474050", "#4e4657", "#413a4a"][Math.floor(v * 3)];
           g.beginPath();
           g.moveTo(cx - s + 0.7, cy);
           g.lineTo(cx, cy - s + 0.7);

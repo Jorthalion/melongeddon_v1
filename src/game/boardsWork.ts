@@ -13,7 +13,7 @@ const C = CELL;
 
 designBoard("archive", {
   theme: {
-    floor: (g, p) => plankFloor(g, p.world.w, p.world.h, ["#443022", "#4b3727", "#3f2d1f", "#513c29"], "#2a1c12", 19, 61),
+    floor: (g, p) => plankFloor(g, p.world.w, p.world.h, ["#312318", "#36281c", "#2d2016", "#3a2b1e"], "#2a1c12", 19, 61),
     wash: undefined,
   },
   ground(g) {
@@ -46,7 +46,7 @@ designBoard("archiveB", {
       for (let y = 0; y < p.world.h; y += 42)
         for (let x = -rand() * 60; x < p.world.w; ) {
           const l = 62 + rand() * 40;
-          g.fillStyle = ["#42454f", "#494c57", "#3d404a", "#50535f"][Math.floor(rand() * 4)];
+          g.fillStyle = ["#2d2f36", "#32343b", "#292c32", "#363841"][Math.floor(rand() * 4)];
           g.fillRect(x, y, l - 1.6, 40.4);
           g.fillStyle = "rgba(220,226,255,0.07)";
           g.fillRect(x, y, l - 1.6, 1);
@@ -75,7 +75,7 @@ designBoard("archiveB", {
 // --- The Compact Stacks: whole rows of steel shelving that roll on rails ---
 
 designBoard("compact", {
-  theme: { tile: { art: "floorCompact", dim: 0.38, size: 300, even: 1 }, wash: ["#66706e", 0.6] },
+  theme: { tile: { art: "floorCompact", dim: 0.56, size: 300, even: 1 }, wash: ["#66706e", 0.6] },
   ground(g, p) {
     for (const bay of BOARDS[p.world.hud.map].bays ?? []) {
       const x0 = bay.cols[0] * C;
