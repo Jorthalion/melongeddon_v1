@@ -5,11 +5,14 @@ import { BOARDS, CELL, createWorld, type MapId } from "../src/game/engine.ts";
 
 // The drawing files import "./engine" the way Vite resolves it; node wants the extension.
 registerHooks({ resolve: (spec, ctx, next) => next(spec === "./engine" ? "./engine.ts" : spec, ctx) });
-const { trackFloor } = await import("../src/game/roomKit.ts");
+const { kerbCells, trackFloor } = await import("../src/game/roomKit.ts");
 
 /** Every open-looking tile that refuses a tower must be one the room marks, and no marked tile may take one. */
 for (const [map, marked] of [
   ["compact", trackFloor],
+  ["greenhouse", kerbCells],
+  ["belltower", kerbCells],
+  ["courtyard", kerbCells],
 ] as const)
   test(`${map}: the floor that refuses a tower is the floor the room marks`, () => {
     const api = createWorld(() => {}, { siegeOpen: true } as Parameters<typeof createWorld>[1]);

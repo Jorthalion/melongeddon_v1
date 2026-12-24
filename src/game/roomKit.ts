@@ -461,6 +461,40 @@ function seat(g: G, world: World, pal: Pal) {
   g.restore();
 }
 
+/** Tiles beside a slanted carpet that show and take nothing. */
+export const kerbCells = (world: World) => new Set([...world.vergeCells].filter((k) => !world.pathCells.has(k) && !world.shelfCells.has(k)));
+/**
+ * The tiles a slanted carpet half-covers, which take no tower ("Too close to the carpet"): paved with the kerb's own
+ * stones, so the refused tile is seen to belong to the carpet's edge and not to the open floor.
+ */
+function vergeKerb(g: G, world: World, pal: Pal) {
+  const cells = [...kerbCells(world)].map((k) => k.split(",").map(Number));
+  if (!cells.length) return;
+  g.save();
+  for (const [m, css] of [
+    [5, "rgba(0,0,0,0.16)"],
+    [2.5, "rgba(0,0,0,0.3)"],
+  ] as const) {
+    g.fillStyle = css;
+    g.beginPath();
+    for (const [c, r] of cells) g.rect(c * C - m, r * C - m, C + m * 2, C + m * 2);
+    g.fill();
+  }
+  for (const [c, r] of cells) {
+    const x = c * C;
+    const y = r * C;
+    courses(g, x, y, C, C, [pal.mid, pal.mid, pal.light], pal.dark, 12, 24, c * 31 + r * 7, 0.1);
+    g.fillStyle = "rgba(6,5,8,0.24)";
+    g.fillRect(x, y, C, C);
+    g.strokeStyle = pal.edge;
+    g.globalAlpha = 0.55;
+    g.lineWidth = 1.2;
+    g.strokeRect(x + 0.6, y + 0.6, C - 1.2, C - 1.2);
+    g.globalAlpha = 1;
+  }
+  g.restore();
+}
+
 /** Open floor on a shelf track: not the cranks, which show themselves. */
 export function trackFloor(world: World): Set<string> {
   const cranks = new Set((BOARDS[world.hud.map].bays ?? []).map((b) => `${b.crank[0]},${b.crank[1]}`));
@@ -960,6 +994,7 @@ export function makeRoom(map: MapId, base: Theme) {
       }
       g.restore();
       keepClear(g, world);
+      if (BOARDS[map].carpet === "path") vergeKerb(g, world, t.trim);
       if (!t.runner || BOARDS[map].carpet === "path" || world.doors.length || world.exits.length) seat(g, world, t.trim);
     },
 
