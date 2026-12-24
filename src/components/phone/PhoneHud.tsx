@@ -176,7 +176,7 @@ function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, c
           </span>
         );
       })}
-      {chips.length > show && !(rail && warn) ? <span className={`shrink-0 text-muted ${PHONE.small}`}>+{chips.length - show}</span> : null}
+      {chips.length > show && !(rail && (warn || warnings.length > 0)) ? <span className={`shrink-0 text-muted ${PHONE.small}`}>+{chips.length - show}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-0.5" aria-hidden="true">
         {/* On the rail there's room for one: the unanswered triangle, else the first warning's own mark. */}
         {warnings.slice(0, rail ? (missing.length ? 0 : 1) : 2).map((w) => (
