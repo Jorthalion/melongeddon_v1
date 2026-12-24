@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { ALL_UNLOCKED, createWorld, emptyProgress, stepWorld, type TowerKind } from "../src/game/engine.ts";
+import { ALL_UNLOCKED, CELL, createWorld, emptyProgress, stepWorld, type TowerKind } from "../src/game/engine.ts";
+import { unanswered } from "../src/game/counters.ts";
 import { ADVICE_STACKS, defeatReasons } from "../src/game/defeat.ts";
 import { noteLeak, readLeakLog, type Leak } from "../src/game/leaks.ts";
 import { isFast, otherFlags, otherNotes, warningsFor } from "../src/game/warnings.ts";
@@ -125,6 +126,43 @@ test("defeat: a save without the record loads, and gives no reasons for that wav
     assert.equal(defeatReasons(next.world), null);
   }
   assert.deepEqual(readLeakLog({ wave: 2, leaks: leaks(1, {}) }), { wave: 2, leaks: leaks(1, {}) });
+});
+
+test("Juicy Explosions and Knight's Splatter: no splash for Melon cannons (or anything else they skip), splash for the cannons they reach", () => {
+  const build = (kinds: TowerKind[], upgrades: string[]) => ({ kinds: new Set(kinds), upgrades, dropsCovered: true });
+  for (const id of ["juicy", "splatter"]) {
+    assert.deepEqual(unanswered(["shell", "husk", "boxed"], build(["melon", "spitter", "hive"], [id])), ["shell", "husk", "boxed"], id);
+    assert.deepEqual(unanswered(["shell", "husk", "boxed"], build(["melon", "freeze"], [id])), [], `${id}: a Freeze cannon bursts`);
+    assert.deepEqual(unanswered(["husk"], build(["melon", "freeze"], [])), ["husk"], "not without the card");
+    const melons = why(leaks(5, { kind: "corn", guard: "husk" }), ["melon", "melon"], { hud: { upgrades: [id] } });
+    assert.match(melons.armour, /none of your 2 towers beats husks/);
+    assert.match(melons.advice, /Try a Peeler/);
+    const burst = why(leaks(5, { kind: "corn", guard: "husk" }), ["melon", "freeze", "freeze"], { hud: { upgrades: [id] } });
+    assert.deepEqual([burst.armour, burst.advice], ["", ""]);
+  }
+});
+
+test("Juicy on the board: a Melon cannon's hit doesn't burst, a Freeze cannon's does", () => {
+  const vias = (kind: TowerKind) => {
+    const api = start();
+    api.world.hud.upgrades = ["juicy"];
+    api.world.hud.seeds = 9999;
+    api.world.hud.lives = api.world.hud.maxLives = 999;
+    api.chooseBuild(kind);
+    for (let c = 1; c < 17 && api.world.towers.length < 4; c++)
+      for (let r = 1; r < 11 && api.world.towers.length < 4; r++) api.pointer((c + 0.5) * CELL, (r + 0.5) * CELL, "down"), api.dismissSelection();
+    assert.ok(api.world.towers.every((t) => t.kind === kind) && api.world.towers.length > 0);
+    api.startWave();
+    let rings = 0;
+    for (let i = 0; i < 900; i++) {
+      stepWorld(api.world, 1 / 30);
+      rings += api.world.rings.filter((x) => x.color === "226,59,74").length;
+      api.world.sfx = [];
+    }
+    return rings;
+  };
+  assert.equal(vias("melon"), 0);
+  assert.ok(vias("freeze") > 0);
 });
 
 type G = Parameters<typeof warningsFor>[0][number];

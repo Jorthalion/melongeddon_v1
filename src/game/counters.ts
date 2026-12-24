@@ -1,4 +1,5 @@
 import type { TowerKind } from "./engine.ts";
+import { upgradeAffects } from "./rules.ts";
 
 /**
  * What beats what: one table for the enemy hover card's "Beaten by" line and the Coming up bar's
@@ -10,7 +11,7 @@ export type CounterId = "shell" | "husk" | "damp" | "pit" | "boxed" | "gall" | "
 export interface BuildInfo {
   /** Tower kinds standing (a Copycat counts as what it copies). */
   kinds: ReadonlySet<TowerKind>;
-  /** Upgrade picks (Juicy Explosions and Knight's Splatter make every cannon splash). */
+  /** Upgrade picks (Juicy Explosions and Knight's Splatter make Cannon towers splash, but not the Melon cannon). */
   upgrades: readonly string[];
   /** Whether every drop point this wave uses has a tower in reach. */
   dropsCovered: boolean;
@@ -24,7 +25,7 @@ const DIRECT: TowerKind[] = ["melon", "spitter", "ballista", "reader", "scope", 
 const AREA: TowerKind[] = ["still", "organ", "bell", "stomp", "lionblade", "honey", "bombard", "geese", "lantern", "cauldron", "flask"];
 
 const any = (b: BuildInfo, list: TowerKind[]) => list.some((k) => b.kinds.has(k));
-const splash = (b: BuildInfo) => any(b, SPLASH) || b.upgrades.includes("juicy") || b.upgrades.includes("splatter");
+const splash = (b: BuildInfo) => any(b, SPLASH) || (["juicy", "splatter"] as const).some((id) => b.upgrades.includes(id) && [...b.kinds].some((k) => upgradeAffects(id, k)));
 const burn = (b: BuildInfo) => any(b, BURN);
 
 export const COUNTERS: Record<CounterId, { label: string; beats: string; /** The same in a few words. */ short: string; answers: (b: BuildInfo) => boolean }> = {
