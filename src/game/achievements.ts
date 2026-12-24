@@ -7,6 +7,7 @@
 import { ARMOURS, NATIVES, SIEGE_BOX_CATS, baseMap, DIFFICULTIES, HEROES, KEEPER_TOWERS, armourFrom, type ArmourId, type Difficulty, type DoorId, type ExitId, type HeroId, type MapId, type NightId, type TowerKind } from "./rules.ts";
 import { PICKABLE_MAPS, type MetaStats } from "./meta.ts";
 import { MAX_SLIPS, SLIPS, type SlipId } from "./slips.ts";
+import { canSaveProgress, writeKeeping } from "../lib/saves.ts";
 import { DEFAULT_COSMETICS, ROOM_IDS, START_ROOMS, legacyRooms, type Cosmetics, type RoomId } from "./catalogue.ts";
 
 /** What happened in the night being played. Reset at the start of every run; never saved. */
@@ -765,9 +766,30 @@ export function loadAchievements(meta: MetaStats): AchievementSave {
   }
 }
 
+/**
+ * Wins stored for a room, keeper or night this version doesn't count (`parseSave` leaves them out) plus any won
+ * since: without this, one win there would replace the stored count.
+ */
+function withUncountedWins(save: AchievementSave): AchievementSave {
+  const ledger = { ...save.ledger };
+  try {
+    const raw = JSON.parse(localStorage.getItem(ACHIEVEMENTS_KEY) ?? "null") as { ledger?: Record<string, unknown> } | null;
+    const known = parseSave(raw).ledger;
+    for (const by of ["winsByKeeper", "winsByMap", "winsByDifficulty", "winsByNight"] as const) {
+      const mine = { ...ledger[by] } as Record<string, number>;
+      const had = raw?.ledger?.[by] as Record<string, unknown> | undefined;
+      for (const k of Object.keys(mine)) if (!(k in known[by]) && had && Object.hasOwn(had, k)) mine[k] += num(had[k]);
+      (ledger as Record<string, unknown>)[by] = mine;
+    }
+  } catch {
+    /* nothing readable stored */
+  }
+  return { ...save, ledger };
+}
+
 export function saveAchievements(save: AchievementSave) {
   try {
-    localStorage.setItem(ACHIEVEMENTS_KEY, JSON.stringify(save));
+    writeKeeping(ACHIEVEMENTS_KEY, withUncountedWins(save), parseSave);
   } catch {
     /* achievements just won't persist */
   }
@@ -785,6 +807,7 @@ export function storedAchievements(): AchievementSave {
 
 /** Save the Grand Catalogue, merged with whatever another tab saved since `base` (see `mergeAchievements`). Returns what was saved. */
 export function saveAchievementsMerged(base: AchievementSave, ours: AchievementSave): AchievementSave {
+  if (!canSaveProgress()) return ours;
   const merged = mergeAchievements(base, ours, storedAchievements());
   saveAchievements(merged);
   return merged;
