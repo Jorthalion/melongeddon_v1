@@ -579,7 +579,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
     {
       frame: BIG,
       sky: ["#050b14", "#143040"],
-      tile: { art: "floorGreenhouse", dim: 0.24 },
+      tile: { art: "floorGreenhouse", dim: 0.42 },
       wash: ["#5c7048", 0.4],
       drift: { warm: "220,255,190", cool: "4,18,16", a: 0.4 },
       trim: IRON,
@@ -687,7 +687,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
     "rotunda",
     {
       frame: SMALL,
-      tile: { art: "floorRotunda", dim: 0.34, even: 1 },
+      tile: { art: "floorRotunda", dim: 0.16, even: 1 },
       trim: { dark: "#3a2c24", mid: "#6a5444", light: "#957a62", edge: "#d0a85a" },
       cap: "stone",
       glow: "255,204,126",
@@ -722,7 +722,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
     "halldoors",
     {
       frame: SMALL,
-      tile: { art: "floorHalldoors", dim: 0.46 },
+      tile: { art: "floorHalldoors", dim: 0.3 },
       wash: ["#5c5868", 0.4],
       drift: { warm: "240,224,255", cool: "10,6,18", a: 0.34 },
       trim: { dark: "#241c2a", mid: "#403448", light: "#62526a", edge: "#b0904e" },
@@ -759,13 +759,13 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
     "compact",
     {
       frame: SMALL,
-      tile: { art: "floorCompact", dim: 0.32, even: 1 },
+      tile: { art: "floorCompact", dim: 0.6, even: 1 },
       drift: { warm: "210,226,220", cool: "8,12,12", a: 0.28 },
       trim: STEEL,
       cap: "steel",
       glow: "206,232,226",
       exitGlow: "255,204,130",
-      runner: { hue: "#6a2430", sat: 0.92, dim: 0.06 },
+      runner: { hue: "#8c3038", sat: 0.92 },
       dark: "#070a0a",
       lamps: along(20, [0.32, 0.77], -42, { color: "206,234,228", r: 120, a: 0.24, flicker: 0 }),
       wall(g, b) {
