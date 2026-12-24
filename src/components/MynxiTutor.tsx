@@ -1,6 +1,7 @@
 import { useRef, useState } from "react";
 import { GUIDE_STEPS, GUIDE_TALK, TOWERS, type GuideStep, type Hud } from "@/game/engine";
 import { HEAVY_SEEDS, HEAVY_WAVE } from "@/game/rules";
+import { brokeLesson } from "@/game/lessons";
 import { asset } from "@/lib/asset";
 import type { GameApi } from "@/components/ui";
 
@@ -160,7 +161,8 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
 
   const step = hud.guide;
   const tip = step ? null : TIPS.find((t) => !seen.current.has(t.id) && t.when(hud, api));
-  const line = step ? LESSON[step] : tip;
+  const broke = brokeLesson(hud);
+  const line = broke ? { mood: "worried" as const, title: "Short of seeds", text: broke } : step ? LESSON[step] : tip;
   if (!line) return null;
   const talk = step != null && GUIDE_TALK.includes(step);
   const at = step ? GUIDE_STEPS.indexOf(step) : -1;
