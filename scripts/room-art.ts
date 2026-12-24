@@ -9,7 +9,7 @@
  *   painted    delivered, loaded and drawn
  *   expected   not delivered yet, so drawn by code: fine
  *   PROBLEM    delivered but didn't load, wasn't asked for or was never drawn; or a shared painting was missing
- * The other boards are checked for images that failed to load. Report: .art-checks/rooms.json. Exits 1 on a problem.
+ * A room of the shared kit (roomKit.ts) has no paintings of its own; it and the other boards are checked for images that failed to load. Report: .art-checks/rooms.json. Exits 1 on a problem.
  */
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -61,7 +61,7 @@ try {
     const settle = async () => {
       for (let i = 0; i < 400 && loaded.some((m) => !m.complete); i++) await new Promise((r) => setTimeout(r, 50));
     };
-    const out: Array<{ board: string; scene: boolean; asked: Array<[string, boolean, string]>; drawn: string[]; failed: string[] }> = [];
+    const out: Array<{ board: string; scene: boolean; kit: boolean; asked: Array<[string, boolean, string]>; drawn: string[]; failed: string[] }> = [];
     for (const map of Object.keys(BOARDS) as Array<keyof typeof BOARDS>) {
       if (only && map !== only) continue;
       const night = map === "overflow" ? "overflow" : map === "courtyard" ? "siege" : map === "meridian" ? "draft" : "midnight";
@@ -111,7 +111,7 @@ try {
         }
       }
       if (scene) Object.assign(scene, kept);
-      out.push({ board: map, scene: Boolean(scene), asked: [...asked].map(([k, [ok, src]]) => [k, ok, src]), drawn: [...drawn], failed: loaded.filter((m) => m.complete && !m.naturalWidth).map((m) => m.src) });
+      out.push({ board: map, scene: Boolean(scene), kit: Boolean(kept.kit), asked: [...asked].map(([k, [ok, src]]) => [k, ok, src]), drawn: [...drawn], failed: loaded.filter((m) => m.complete && !m.naturalWidth).map((m) => m.src) });
     }
     return out;
   }, only);
@@ -122,7 +122,7 @@ try {
     const room = rooms.find((r) => r.room === b.board);
     const drawn = new Set(b.drawn.map(name));
     for (const f of new Set(b.failed.map(name))) problems.push(`${b.board}: ${f} failed to load`);
-    if (b.scene && !room) problems.push(`${b.board} has a scene but no DELIVERED list`);
+    if (b.scene && !b.kit && !room) problems.push(`${b.board} has a scene but no DELIVERED list`);
     const own = (key: string) => (room && key.startsWith(`${room.prefix}:`) ? key.slice(room.prefix.length + 1) : null);
     const painted: string[] = [];
     const expected: string[] = [];
@@ -142,11 +142,11 @@ try {
       if (!slot && !ok) problems.push(`${b.board}: shared painting "${key}" isn't there, so the code drawing shows`);
     }
     const shared = b.asked.filter(([k, ok]) => !own(k) && ok).map(([k]) => k);
-    return { board: b.board, scene: b.scene, painted, expected, unused, shared, drawn: [...drawn].sort() };
+    return { board: b.board, scene: b.scene, kit: b.kit, painted, expected, unused, shared, drawn: [...drawn].sort() };
   });
   for (const r of report) {
-    console.log(r.scene ? `${r.board}: ${r.painted.length} slots painted, ${r.expected.length} drawn by code as expected (not delivered yet), ${r.shared.length} shared paintings` : `${r.board}: classic look, ${r.drawn.length} sprites drawn`);
-    if (r.scene || only) {
+    console.log(r.kit ? `${r.board}: drawn by the shared kit, ${r.drawn.length} sprites drawn` : r.scene ? `${r.board}: ${r.painted.length} slots painted, ${r.expected.length} drawn by code as expected (not delivered yet), ${r.shared.length} shared paintings` : `${r.board}: classic look, ${r.drawn.length} sprites drawn`);
+    if ((r.scene && !r.kit) || only) {
       if (r.painted.length) console.log(`    painted   ${r.painted.join(", ")}`);
       if (r.expected.length) console.log(`    expected  ${r.expected.join(", ")}`);
       if (r.unused.length) console.log(`    unused    ${r.unused.join(", ")} (delivered, but this layout has no place for them)`);
