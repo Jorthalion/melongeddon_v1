@@ -224,7 +224,7 @@ export function lantern(g: G, x: number, y: number, rgb: string, pal: Pal = WOOD
  * no bright plank or slab comes round again in every tile. The grain, joints and colour stay.
  */
 export function evened(key: string, img: HTMLImageElement, strength = 0.85): HTMLCanvasElement | HTMLImageElement {
-  const made = texture(`even:${key}`, img.naturalWidth, img.naturalHeight, (g) => {
+  const made = texture(`even:${key}:${strength}`, img.naturalWidth, img.naturalHeight, (g) => {
     g.drawImage(img, 0, 0);
     try {
       const W = img.naturalWidth;
