@@ -1,3 +1,4 @@
+import { artHeld } from "../lib/artHold.ts";
 import { asset } from "../lib/asset.ts";
 import { coarsePointer, lastInput } from "../lib/inputMode.ts";
 import { BOARDS, EXIT_COLOR, CANNON, FLOOR, CARPET_DYE, CELL, SIEGE, gateStrip, VERGE_NOTE, bindLeg, carpetLegs, GLOBAL_RANGE, PASSIVE, carpetInReach, reachShape, roundedSpot, roostStageFor, boardLegs, carpetInReachAll, nearestSegment, VAEL_VALUES, type TowerKind, type World } from "./engine";
@@ -245,9 +246,11 @@ const SPRITE_SRC = {
 type SpriteName = keyof typeof SPRITE_SRC;
 
 let sprites: Partial<Record<SpriteName, HTMLImageElement>> | null = null;
+const NO_SPRITES: Partial<Record<SpriteName, HTMLImageElement>> = {};
 
 function getSprites() {
   if (sprites) return sprites;
+  if (artHeld()) return NO_SPRITES;
   if (typeof window === "undefined") return {};
   sprites = {};
   for (const name of Object.keys(SPRITE_SRC) as SpriteName[]) {
