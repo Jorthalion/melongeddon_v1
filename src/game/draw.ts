@@ -49,6 +49,7 @@ import "./roomMeridian.ts";
 import "./roomBoards.ts";
 import "./boardsReading.ts";
 import "./boardsHalls.ts";
+import "./boardsWork.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
