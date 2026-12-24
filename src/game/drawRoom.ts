@@ -33,6 +33,7 @@
  *   - damage that builds up: damage(world) gives a stage, passed to every layer as p.stage;
  *   - reduced motion (p.reduced) and a low-performance mode (p.low; see roomQuality).
  */
+import { artHeld } from "../lib/artHold.ts";
 import { asset } from "../lib/asset.ts";
 import { CELL, type MapId, type World } from "./engine";
 
@@ -198,6 +199,7 @@ export function addArt(entries: Record<string, string>) {
 }
 const kit: Art = {};
 function kitArt(): Art {
+  if (artHeld()) return kit;
   if (typeof Image === "undefined") return {};
   for (const [name, src] of Object.entries(KIT_SRC)) {
     if (kit[name] || !src) continue;

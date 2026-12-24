@@ -1,6 +1,7 @@
 import { useOnScreen } from "@/lib/onScreen";
-import { useEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { holdArtFor } from "@/lib/artHold";
 import { asset } from "@/lib/asset";
 import { BOARDS, KEEPER_TOWERS, MAP_GOALS, PICKABLE_MAPS, TOWERS, TOWER_GROUPS, TOWER_TYPE, TYPE_INFO, MIDNIGHT_WAVES, WAVE_COUNT } from "@/game/engine";
 import { HOTKEY_HELP } from "@/components/hotkeys";
@@ -251,9 +252,12 @@ export function TitleScreen({
 /** The title painting. Its doorway was left dark for the menu; where the menu stands elsewhere, more library shows through it. */
 function Painting({ className = "" }: { className?: string }) {
   const src = asset("sprites/screen-title.webp");
+  const img = useRef<HTMLImageElement>(null);
+  // Before the board behind the title is first drawn, which is what asks for its pictures.
+  useLayoutEffect(() => (img.current ? holdArtFor(img.current) : undefined), []);
   return (
     <div className={`b-title-art ${className}`} aria-hidden="true">
-      <img src={src} alt="" className="block w-full max-w-none" />
+      <img ref={img} src={src} alt="" className="block w-full max-w-none" />
       <div className="b-title-door" style={{ backgroundImage: `url("${src}")` }} />
     </div>
   );
