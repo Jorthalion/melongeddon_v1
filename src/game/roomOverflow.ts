@@ -9,6 +9,7 @@
  */
 import { CARPET_DYE, CELL, type World } from "./engine";
 import { addArt, blob, fitImage, ready, registerScene, rng, roundRect, texture, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
+import { bracketLantern, doorHalo, doorStep, doorwayLight, gatePiers, litDoor } from "./roomDoors.ts";
 import { bookStack, bookcase, brokenChair, bucket, contactShadow, crate, grate, loosePage, lyingBook, openBook, paintedProp, toppledCase } from "./roomProps.ts";
 import { BRASS, bookcaseBay, castShadow, freestandingCase, walnut, type Dir } from "./roomLibrary.ts";
 
@@ -1012,8 +1013,11 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   // The way in: an opening in the left wall, dark beyond, with stone jambs.
   const arch = slot(art, "entry-arch");
   if (arch) fitImage(ctx, arch, -l / 2, (entryTop + entryBottom) / 2, l + 6, entryBottom - entryTop + 14);
-  else floodedEntry(ctx, l, entryTop, entryBottom);
-  exitSill(ctx, world);
+  else {
+    floodedEntry(ctx, l, entryTop, entryBottom);
+    gatePiers(ctx, 6, entryTop, entryBottom, { dark: "#221d22", mid: "#4c444a", light: "#7c727a", lamp: "188,214,255" });
+  }
+  doorwayLight(ctx, -l, entryTop, entryBottom, 3.4 * C, "168,198,246", 0.6);
   // The low front ledge.
   const ledge = slot(art, "ledge-front");
   if (ledge) {
@@ -1044,42 +1048,42 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
 }
 
 /**
- * What the exit door stands on (draw.ts draws the door itself over this): a worn stone sill with a brass lip, the dark
- * under it, and lamplight from the door's side spilling onto the wet floor. The entrance is cold, the exit warm.
+ * The way out, drawn over the carpet: a door the flood has not reached. It stands on a worn stone landing, sandbagged at
+ * the foot, warm light standing round its frame and a lantern on each side. The entrance is cold, the exit warm.
+ * Slot `exit` replaces the door itself (58 x 88 px); the landing, the bags and the lanterns stay the game's.
  */
-function exitSill(ctx: CanvasRenderingContext2D, world: World) {
-  const end = world.points[world.points.length - 1];
-  if (!end || world.exits.length) return;
-  const { x } = end;
-  const y = end.y + 22;
-  ctx.save();
-  ctx.globalCompositeOperation = "screen";
-  ctx.translate(x - 4, y + 2);
-  ctx.scale(1, 0.62);
-  const g = ctx.createRadialGradient(0, 0, 4, 0, 0, 84);
-  g.addColorStop(0, "rgba(255,190,108,0.36)");
-  g.addColorStop(0.45, "rgba(255,180,96,0.14)");
-  g.addColorStop(1, "rgba(255,180,96,0)");
-  ctx.fillStyle = g;
-  ctx.fillRect(-84, -84, 168, 168);
-  ctx.restore();
-  contactShadow(ctx, x - 2, y + 5, 40, 11, 0.8);
-  const stone = ctx.createLinearGradient(0, y - 4, 0, y + 5);
-  stone.addColorStop(0, "#4e4340");
-  stone.addColorStop(1, "#2a2224");
-  // Two courses, the lower one wider, so it's a step.
-  for (const [w, top, h] of [
-    [66, 1, 6],
-    [58, -4, 6],
+function wayOut(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const end = p.world.points[p.world.points.length - 1];
+  if (!end || p.world.exits.length) return;
+  const x = end.x - 2;
+  doorHalo(ctx, x, end.y - 14, 70, 90, "255,178,92", 0.56);
+  doorStep(ctx, x, end.y + 22, 60, { top: "#6b5f5c", face: "#2a2326", nose: "#c9b9a4" });
+  const door = slot(p.art, "exit") ?? p.art.door;
+  if (ready(door)) litDoor(ctx, door, x, end.y - 16, 88);
+  for (const s of [-1, 1] as const) {
+    sandbags(ctx, x + s * 31, end.y + 27, s);
+    bracketLantern(ctx, x + s * 24, end.y - 26, s, "255,190,100");
+  }
+}
+
+/** Three wet sandbags packed against the foot of a door. */
+function sandbags(ctx: CanvasRenderingContext2D, x: number, y: number, s: -1 | 1) {
+  for (const [dx, dy, w] of [
+    [-3 * s, 0, 15],
+    [6 * s, 1, 13],
+    [0, -6, 14],
   ] as const) {
-    ctx.fillStyle = "#120d0b";
-    ctx.fillRect(x - 2 - w / 2 - 0.6, y + top - 0.6, w + 1.2, h + 1.2);
-    ctx.fillStyle = stone;
-    ctx.fillRect(x - 2 - w / 2, y + top, w, h);
-    ctx.fillStyle = "rgba(255,226,180,0.3)";
-    ctx.fillRect(x - 2 - w / 2, y + top, w, 0.8);
-    ctx.fillStyle = "rgba(0,0,0,0.35)";
-    for (const dx of [0.3, 0.68]) ctx.fillRect(x - 2 - w / 2 + w * dx, y + top, 0.8, h);
+    ctx.fillStyle = "#14100c";
+    roundRect(ctx, x + dx - w / 2 - 0.8, y + dy - 4.8, w + 1.6, 9, 4);
+    ctx.fill();
+    const g = ctx.createLinearGradient(0, y + dy - 4, 0, y + dy + 4);
+    g.addColorStop(0, "#94784f");
+    g.addColorStop(1, "#4a3823");
+    ctx.fillStyle = g;
+    roundRect(ctx, x + dx - w / 2, y + dy - 4, w, 7.4, 3.4);
+    ctx.fill();
+    ctx.fillStyle = "rgba(20,14,8,0.6)";
+    ctx.fillRect(x + dx + (s * w) / 2 - s * 3, y + dy - 3, 0.9, 5.4);
   }
 }
 
@@ -2351,7 +2355,11 @@ registerScene("overflow", {
   runner,
   carpet,
   architecture,
-  props,
+  props: (ctx, p, cells) => {
+    props(ctx, p, cells);
+    wayOut(ctx, p);
+  },
+  ownExit: true,
   shade,
   lights: lightsFor,
   ambient,

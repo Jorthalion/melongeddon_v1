@@ -378,17 +378,19 @@ export function BuildFooter({
           padding is in here: a sticky box stops short of its scroller's padding, so padding there pushed it onto the tabs. */}
       <div className={column && backRoom ? "sticky top-0 z-10 flex shrink-0 items-stretch gap-2 bg-ink pt-3 phoneland:-order-2" : backRoom ? "flex shrink-0 items-stretch gap-2" : "contents"}>
       {phase === "combat" ? (
-        <div className={`flex min-h-12 shrink-0 flex-col justify-center ${column ? `${BRASS.panel} px-3 py-2` : ""} ${backRoom ? "min-w-0 flex-1" : ""}`}>
+        <div className={`flex min-h-12 shrink-0 flex-col justify-center ${column ? `${BRASS.panel} px-3 py-[3px]` : ""} ${backRoom ? "min-w-0 flex-1" : ""}`}>
           <div className={`flex items-baseline justify-between gap-3 ${column ? "flex-wrap gap-y-0.5" : ""}`}>
             {/* The wave count stays on one line; on a phone the wave's name gives way first. */}
             <p className="shrink-0 font-display text-lg leading-none font-semibold whitespace-nowrap">
               {hud.waveCount ? `Wave ${Math.min(hud.wave, hud.waveCount)}/${hud.waveCount}` : `Wave ${hud.wave}`}
             </p>
-            <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">{hud.waveName}</p>
+            {column ? null : <p className="min-w-0 flex-1 truncate text-center text-sm text-muted">{hud.waveName}</p>}
             <p className="shrink-0 text-sm">{hud.left} remaining</p>
             {hud.map === "basement" ? <WaterGauge level={hud.water} plugged={hud.plugged} /> : null}
           </div>
-          <div className="mt-2 h-1 overflow-hidden rounded-full bg-panel-2">
+          {/* The side column is too narrow for a third thing on that line: the name gets its own. */}
+          {column ? <p className="truncate text-xs leading-4 text-muted" title={hud.waveName}>{hud.waveName}</p> : null}
+          <div className={`${column ? "mt-[3px]" : "mt-2"} h-1 overflow-hidden rounded-full bg-panel-2`}>
             <div
               className="b-fill h-full bg-brass"
               style={{ width: `${hud.waveSize ? Math.min(100, ((hud.waveSize - hud.left) / hud.waveSize) * 100) : 0}%` }}
@@ -399,7 +401,7 @@ export function BuildFooter({
         <button
           type="button"
           aria-disabled={held}
-          title="Space: start the wave (works any time between waves)"
+          title={held ? "Held until this lesson is done: Mynxi's box says what to do" : "Space: start the wave (works any time between waves)"}
           className={`${BRASS.buttonGold} min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink`}
           onClick={() => {
             gesture();

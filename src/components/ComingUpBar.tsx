@@ -6,6 +6,8 @@ import { chipsFor, type Chip } from "@/game/chips";
 import { COUNTERS, countersFor, unanswered, type BuildInfo } from "@/game/counters";
 import { enemySpriteSrc } from "@/game/draw";
 import { EnemyCardBody } from "@/components/EnemyCard";
+import { MarkIcon, type MarkId } from "@/components/marks";
+import { isFast, otherFlags, otherNotes, warningsFor, type Warning } from "@/game/warnings";
 import { load, save } from "@/lib/storage";
 import type { GameApi } from "@/components/ui";
 
@@ -46,23 +48,42 @@ export function ChipPicture({ src, kind }: { src: string; kind: string }) {
 }
 
 /** A group's modifier badges: the marks the board draws on fruit, as short labels. */
-export function badges(g: WaveGroup | Chip): Array<{ text: string; title: string; tone: string }> {
-  const out: Array<{ text: string; title: string; tone: string }> = [];
-  if (g.guard === "rind") out.push({ text: "shell", title: "Shell: soaks the first 3 hits, then cracks", tone: "#f3e2c4" });
-  if (g.guard === "husk") out.push({ text: "husk", title: "Husk: freeze, slows and the Bell don't work", tone: "#e6c36a" });
-  if (g.guard === "damp") out.push({ text: "damp", title: "Damp: fire barely works", tone: "#8fbcd8" });
-  if (g.split) out.push({ text: "split", title: "Split: cracks into four melons", tone: "#f3e2c4" });
-  if (g.raw) out.push({ text: "raw", title: "Raw: the first burn bakes it into bread", tone: "#e8b56a" });
-  if (g.pit) out.push({ text: "pit", title: "Stone: splash, fire and puddles barely touch it", tone: "#b0a896" });
-  if (g.gall) out.push({ text: "gall", title: "A gall rides behind it and heals it", tone: "#6fbf4a" });
-  if (g.borrower) out.push({ text: "seeds", title: "A borrower takes seeds at the door", tone: "#e6c36a" });
-  if (g.chute) out.push({ text: "↩ chute", title: "Up the chute: comes in at the door and walks back", tone: "#8fbcd8" });
-  if (g.siege === "para") out.push({ text: "drop", title: "Paratrooper: lands on a drop point halfway", tone: "#d8c9a8" });
-  if (g.siege === "boxed") out.push({ text: "box", title: "Box Cat: aimed shots can't target it", tone: "#d8b98a" });
-  if ("mixed" in g && g.mixed) out.push({ text: "mixed", title: "Mixed in among the others, not in one bunch", tone: "#c4aa96" });
-  if (g.native) out.push({ text: "room", title: `${NATIVE_INFO[g.native].name}: this room's own fruit`, tone: "#8fdc6a" });
-  if (g.mini) out.push({ text: "mini", title: "Mini-boss: much less health than the finale's", tone: "#e6c36a" });
+export function badges(g: WaveGroup | Chip): Array<{ id: MarkId; text: string; title: string; tone: string }> {
+  const out: Array<{ id: MarkId; text: string; title: string; tone: string }> = [];
+  if (g.boss && !g.mini) out.push({ id: "boss", text: "boss", title: "Boss: costs 3 stacks if it gets through", tone: "#e6c36a" });
+  if (g.guard === "rind") out.push({ id: "shell", text: "shell", title: "Shell: soaks the first 3 hits, then cracks", tone: "#f3e2c4" });
+  if (g.guard === "husk") out.push({ id: "husk", text: "husk", title: "Husk: freeze, slows and the Bell don't work", tone: "#e6c36a" });
+  if (g.guard === "damp") out.push({ id: "damp", text: "damp", title: "Damp: fire barely works", tone: "#8fbcd8" });
+  if (g.split) out.push({ id: "split", text: "split", title: "Split: cracks into four melons", tone: "#f3e2c4" });
+  if (g.raw) out.push({ id: "raw", text: "raw", title: "Raw: the first burn bakes it into bread", tone: "#e8b56a" });
+  if (g.pit) out.push({ id: "pit", text: "pit", title: "Stone: splash, fire and puddles barely touch it", tone: "#b0a896" });
+  if (g.gall) out.push({ id: "gall", text: "gall", title: "A gall rides behind it and heals it", tone: "#6fbf4a" });
+  if (g.borrower) out.push({ id: "seeds", text: "seeds", title: "A borrower takes seeds at the door", tone: "#e6c36a" });
+  if (g.chute) out.push({ id: "chute", text: "↩ chute", title: "Up the chute: comes in at the door and walks back", tone: "#8fbcd8" });
+  if (g.siege === "para") out.push({ id: "para", text: "drop", title: "Paratrooper: lands on a drop point halfway", tone: "#d8c9a8" });
+  if (g.siege === "boxed") out.push({ id: "boxed", text: "box", title: "Box Cat: aimed shots can't target it", tone: "#d8b98a" });
+  if ("mixed" in g && g.mixed) out.push({ id: "mixed", text: "mixed", title: "Mixed in among the others, not in one bunch", tone: "#c4aa96" });
+  if (isFast(g)) out.push({ id: "fast", text: "fast", title: "Fast on its feet", tone: "#f3b0a0" });
+  if (g.siege === "tank") out.push({ id: "tank", text: "tank", title: "Front armour: half damage from towers ahead of it", tone: "#d8b98a" });
+  if (g.native) out.push({ id: "room", text: "room", title: `${NATIVE_INFO[g.native].name}: this room's own fruit`, tone: "#8fdc6a" });
+  if (g.mini) out.push({ id: "boss", text: "mini", title: "Mini-boss: much less health than the finale's", tone: "#e6c36a" });
   return out;
+}
+
+/** One warning: its mark, what and how many, and what beats it (left out when the "don't answer" line says it). */
+export function WarningText({ w, said = false }: { w: Warning; said?: boolean }) {
+  const tail = said ? "" : w.counter || w.does;
+  return (
+    <>
+      <MarkIcon id={w.id} />
+      <span>
+        <span className="font-semibold text-[#f2a0a8]">
+          {w.words} ×{w.count}
+        </span>
+        {tail ? <span className="text-parchment">: {tail}</span> : null}
+      </span>
+    </>
+  );
 }
 
 /** "Your towers don't answer…": between waves only, not in the tutorial's first two waves. */
@@ -153,6 +174,9 @@ export function ComingUpBar({ api }: { api: GameApi }) {
   if (!preview.groups.length && !between) return null;
 
   const missing = unansweredIn(api, preview);
+  const warnings = warningsFor(preview.groups);
+  const flags = otherFlags(preview.flags);
+  const notes = otherNotes(preview.notes);
 
   return (
     <div ref={box} data-board-controls data-brass className="relative z-20 shrink-0 border-b border-line/60 bg-ink/85 px-2 py-1 text-[0.8125rem]">
@@ -181,6 +205,7 @@ export function ComingUpBar({ api }: { api: GameApi }) {
                   type="button"
                   aria-expanded={open === i}
                   title={`${describeEnemy(fruitFromGroup(g), api.world).name} ×${g.count}${g.door ? ` · ${DOOR_NAME[g.door]}` : ""}${g.exit ? ` · out by the ${EXIT_NAME[g.exit]}` : ""}${marks.length ? ` · ${marks.map((m) => m.text).join(", ")}` : ""}`}
+                  aria-label={`${describeEnemy(fruitFromGroup(g), api.world).name} ×${g.count}${g.door ? ` · ${DOOR_NAME[g.door]}` : ""}${g.exit ? ` · out by the ${EXIT_NAME[g.exit]}` : ""}${marks.length ? ` · ${marks.map((m) => m.text).join(", ")}` : ""}`}
                   className={`touch-hit flex items-center gap-1 rounded-md border px-1 py-0.5 touch:min-h-9 ${g.boss ? "border-gold bg-chosen" : open === i ? "border-brass bg-chosen" : "border-line/70 bg-panel/70"} hover:border-brass`}
                   onClick={() => setOpen(open === i ? null : i)}
                   onPointerEnter={(e) => {
@@ -212,13 +237,16 @@ export function ComingUpBar({ api }: { api: GameApi }) {
                   {marks.length ? (
                     <span className="flex gap-0.5">
                       {marks.map((m) => (
-                        <span key={m.text} title={m.title} className="hidden rounded px-0.5 text-[0.8125rem] leading-tight sm:inline phoneland:hidden" style={{ color: m.tone, border: `1px solid ${m.tone}55` }}>
+                        <span key={m.text} title={m.title} className="hidden items-center gap-0.5 rounded px-0.5 text-[0.8125rem] leading-tight sm:inline-flex phoneland:hidden" style={{ color: m.tone, border: `1px solid ${m.tone}55` }}>
+                          <MarkIcon id={m.id} className="size-3" />
                           {m.text}
                         </span>
                       ))}
-                      {/* Phones: one dot per mark; the card has the detail. */}
+                      {/* Narrow screens: one picture per mark (never colour alone); the card has the detail. */}
                       {marks.map((m) => (
-                        <span key={`${m.text}-dot`} className="size-1.5 rounded-full sm:hidden phoneland:block" style={{ backgroundColor: m.tone }} aria-hidden="true" />
+                        <span key={`${m.text}-mark`} className="sm:hidden phoneland:block" style={{ color: m.tone }}>
+                          <MarkIcon id={m.id} />
+                        </span>
                       ))}
                     </span>
                   ) : null}
@@ -243,14 +271,23 @@ export function ComingUpBar({ api }: { api: GameApi }) {
           {preview.trend === "up" ? <ArrowUp className="size-3 text-flesh" aria-label="Tougher" /> : preview.trend === "down" ? <ArrowDown className="size-3 text-[#8fdc6a]" aria-label="A breather" /> : null}
         </div>
       </div>
-      {preview.flags.length || preview.notes.length || missing.length ? (
+      {warnings.length || flags.length || notes.length || missing.length ? (
         <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5">
-          {preview.flags.map((f) => (
+          {warnings.length ? (
+            <ul data-warnings className="contents" aria-label="Watch for">
+              {warnings.slice(0, 3).map((w) => (
+                <li key={w.id} className="flex items-center gap-1 rounded bg-flesh/15 px-1 text-[0.8125rem] text-[#f2a0a8]">
+                  <WarningText w={w} said={missing.some((id) => id === w.id)} />
+                </li>
+              ))}
+            </ul>
+          ) : null}
+          {flags.map((f) => (
             <span key={f} className="rounded bg-flesh/15 px-1 text-[0.8125rem] font-semibold text-[#f2a0a8]">
               {f}
             </span>
           ))}
-          {preview.notes.slice(0, 2).map((n) => (
+          {notes.slice(0, 2).map((n) => (
             <span key={n} className="hidden text-[0.8125rem] text-muted sm:inline">
               {n}
             </span>

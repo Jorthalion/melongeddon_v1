@@ -627,7 +627,7 @@ export function MelonGame() {
   const tipDock = (where: string, fit: "full" | "line" | "button") => (
     <TipOpen.Provider value={setTipOpen}>
     <TipFit.Provider value={fit}>
-      <div data-tip-dock={where} data-brass className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
+      <div data-tip-dock={where} data-brass className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "rail" ? "col-span-2 [[data-objection]+&]:col-span-1 [&>[data-tip]]:min-h-11 [&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
         <Tips api={api} tutorial={!hud.tutorial && !hud.guide} />
       </div>
     </TipFit.Provider>
@@ -705,7 +705,7 @@ export function MelonGame() {
         {phone === "portrait" ? <PhoneTop {...phoneHud} lesson={tutorOn && hud.guide != null} /> : showPlace && !phone ? <ComingUpBar api={api} /> : null}
         {showPlace && !column && !narrow && (!phone || (phone === "landscape" && tipOpen)) ? tipDock("top", phone ? "full" : "line") : null}
         {/* Mynxi's box goes above the board, not over it: the board (and any card) shrinks to fit below. */}
-        {tutorOn && !side && (!phone || showPlace) ? <MynxiTutor api={api} onGesture={gesture} small={narrow || phone != null} bar={tutorBar} /> : null}
+        {tutorOn && !side && (!phone || (showPlace && hud.workshop == null)) ? <MynxiTutor api={api} onGesture={gesture} small={narrow || phone != null} bar={tutorBar} /> : null}
         {/* Phones: the canvas lies behind the strips too; this box is the space between them, where the board is fitted. */}
         <div ref={clearRef} data-board-box className={`flex min-h-0 flex-1 flex-col ${phone ? "" : "relative"}`}>
         <canvas
@@ -782,7 +782,8 @@ export function MelonGame() {
           className="absolute right-0 bottom-0 z-20 flex flex-col"
           style={phone === "landscape" ? { top: 0, left: `calc(${rails.left}px + env(safe-area-inset-left))`, paddingRight: "env(safe-area-inset-right)" } : { top: `calc(${PHONE_TOP_ROW} + env(safe-area-inset-top))`, left: 0 }}
         >
-          {tutorOn && !showPlace ? <MynxiTutor api={api} onGesture={gesture} small bar={tutorBar} /> : null}
+          {/* Over the back room too: above its title and Close, never on them. */}
+          {tutorOn ? <MynxiTutor api={api} onGesture={gesture} small bar={tutorBar} /> : null}
           <div className="relative min-h-0 flex-1">
             {showPlace ? <BackRoomTab api={api} onGesture={gesture} /> : <CardOverlay hudPhase={phase} api={api} onGesture={gesture} />}
           </div>
