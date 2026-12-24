@@ -17,7 +17,7 @@ If GitHub Pages is switched on for this repo, the game is playable at:
 
 **https://jorthalion.github.io/melongeddon_v1/**
 
-It works in any modern browser on desktop or phone. Your progress (unlocks, best waves, last setup, settings) is saved in that browser.
+It works in any modern browser on desktop or phone. Your progress (unlocks, best waves, last setup, settings) is saved in that browser. If a night saved on your phone can't be resumed after an update, the title screen says why; your keepers, rooms and achievements are not affected.
 
 > Repo owner: Pages has to be switched on once. In the repo, open **Settings → Pages** and set **Source** to **GitHub Actions**. Then open the **Actions** tab and re-run **Deploy to GitHub Pages** (or push any commit). From then on, every push to `master` rebuilds and republishes the game automatically.
 

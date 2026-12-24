@@ -3,6 +3,7 @@
  * two perks at levels 2, 4, 6, 8 and 10. Picks can be changed on the setup screen before any
  * night, and apply from the next run.
  */
+import { canSaveProgress, writeKeeping } from "../lib/saves.ts";
 import type { Difficulty, HeroId } from "./rules.ts";
 import { HEROES, MIDNIGHT_WAVES } from "./rules.ts";
 
@@ -482,6 +483,8 @@ export function mergeProgress(base: KeeperProgress, ours: KeeperProgress, stored
 
 /** Save keeper levels, merged with whatever another tab saved since `base` (see `mergeProgress`). Returns what was saved. */
 export function saveProgressMerged(base: KeeperProgress, ours: KeeperProgress): KeeperProgress {
+  // Read-only (a newer version's saves): what this tab holds stays in this tab.
+  if (!canSaveProgress()) return ours;
   const merged = mergeProgress(base, ours, loadProgress());
   saveProgress(merged);
   return merged;
@@ -489,7 +492,7 @@ export function saveProgressMerged(base: KeeperProgress, ours: KeeperProgress): 
 
 export function saveProgress(p: KeeperProgress) {
   try {
-    localStorage.setItem(KEEPERS_KEY, JSON.stringify(p));
+    writeKeeping(KEEPERS_KEY, p, parseProgress);
   } catch {
     /* progress just won't persist */
   }

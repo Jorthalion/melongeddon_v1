@@ -38,6 +38,35 @@ export function keepRun(store: SaveStore, token: string | null, raw: string) {
   return true;
 }
 
+/**
+ * Saved nights this version can't resume, set aside when a new one takes the slot (a JSON list of saves, newest first).
+ * A later version that can read one offers it on the Title. A reset of the progress saves leaves them.
+ */
+export const RUN_ASIDE_KEY = "melongeddon-run-aside";
+const ASIDE_KEPT = 3;
+
+export function asideRuns(store: SaveStore): string[] {
+  try {
+    const list: unknown = JSON.parse(store.getItem(RUN_ASIDE_KEY) ?? "[]");
+    return Array.isArray(list) ? list.filter((x) => typeof x === "string") : [];
+  } catch {
+    return [];
+  }
+}
+
+/** Set a night aside. False: it couldn't be stored (the older ones stay as they were). */
+export function setRunAside(store: SaveStore, raw: string): boolean {
+  store.setItem(RUN_ASIDE_KEY, JSON.stringify([raw, ...asideRuns(store).filter((x) => x !== raw)].slice(0, ASIDE_KEPT)));
+  return asideRuns(store).includes(raw);
+}
+
+/** A night set aside is being played again: it leaves the list, so it can't be played twice. */
+export function takeRunBack(store: SaveStore, raw: string) {
+  const rest = asideRuns(store).filter((x) => x !== raw);
+  if (rest.length) store.setItem(RUN_ASIDE_KEY, JSON.stringify(rest));
+  else store.removeItem(RUN_ASIDE_KEY);
+}
+
 /** The night is over: drop the save, unless the slot now holds another tab's night. */
 export function dropRun(store: SaveStore, token: string | null) {
   if (!ownsRun(store, token)) return;

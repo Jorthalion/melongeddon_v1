@@ -14,7 +14,7 @@ import {
   NATIVES, NATIVE_INFO, waveQueue, trimSpawns, assignNatives, type NativeId, type QueueItem,
   SIEGE, type SiegeVariant, DOCTOR, type DigFind, theName, TheName,
 } from "./rules.ts";
-import { GUIDE_KEY } from "../lib/saves.ts";
+import { GUIDE_KEY, canSaveProgress } from "../lib/saves.ts";
 import { ELF_LINES, KEEPER_VOICE, loseLine, openingLine } from "./keeperVoice.ts";
 import { STATUS_LOOK } from "./drawStatus.ts";
 
@@ -826,6 +826,7 @@ export function readGuideDone(): boolean {
 
 export function writeGuideDone() {
   try {
+    if (!canSaveProgress()) return;
     localStorage.setItem(GUIDE_KEY, "done");
   } catch {
     /* ignore */
@@ -889,6 +890,7 @@ export function loadSetup(): Partial<SetupRecord> | null {
 
 function saveSetup(rec: SetupRecord) {
   try {
+    if (!canSaveProgress()) return;
     localStorage.setItem(SETUP_KEY, JSON.stringify(rec));
   } catch {
     /* ignore */
@@ -974,6 +976,7 @@ function readBest(key = BEST_KEY): number {
 
 function writeBest(n: number, key = BEST_KEY) {
   try {
+    if (!canSaveProgress()) return;
     // Another tab may hold a better one: keep the higher.
     localStorage.setItem(key, String(Math.max(n, readBest(key))));
   } catch {
@@ -1737,7 +1740,10 @@ export function createWorld(
   const towerKinds = new Map<number, TowerKind>();
   /** The night's achievements were checked (once per run). */
   let nightDone = false;
+  /** What a resumed night held that this version has no counter for: saved again with it. */
+  let runExtra: { top: Record<string, unknown>; vars: Record<string, unknown> } = { top: {}, vars: {} };
   const resetRunLog = () => {
+    runExtra = { top: {}, vars: {} };
     world.runLog = emptyRunLog();
     towerKinds.clear();
     nightDone = false;
@@ -7416,7 +7422,7 @@ export function createWorld(
       const { sfx: _sfx, hover: _hover, ...rest } = world;
       try {
         // `dev`: a night that had developer mode on at any point stays a developer night (see resumeRun).
-        return encodeRun({ v: RUN_SAVE_VERSION, dev: world.hud.dev, world: rest, vars: runVars() });
+        return encodeRun({ ...runExtra.top, v: RUN_SAVE_VERSION, dev: world.hud.dev, world: rest, vars: { ...runExtra.vars, ...runVars() } });
       } catch {
         return null;
       }
@@ -7461,6 +7467,9 @@ export function createWorld(
         paused: saved.hud.phase === "combat" ? true : saved.hud.paused,
       };
       const v = snap.vars as RunVars;
+      const mine = runVars();
+      const { v: _v, dev: _dev, world: _world, vars: _vars, ...top } = snap as unknown as Record<string, unknown>;
+      runExtra = { top, vars: Object.fromEntries(Object.entries(v).filter(([k]) => !(k in mine) && k !== "bellRushed")) };
       nextId = v.nextId;
       cleared = v.cleared;
       waveLost = v.waveLost;
@@ -7645,7 +7654,10 @@ export function createWorld(
       return true;
     },
     setCosmetics(c: Partial<Cosmetics>) {
-      shelfSave = { ...shelfSave, cosmetics: allowedCosmetics({ ...world.hud.cosmetics, ...c }, shelfSave.rooms) };
+      const allowed = allowedCosmetics({ ...world.hud.cosmetics, ...c }, shelfSave.rooms);
+      // Only what was picked: another choice this version doesn't know (a newer carpet) stays as saved.
+      const picked = Object.fromEntries(Object.entries(allowed).filter(([k]) => k in c));
+      shelfSave = { ...shelfSave, cosmetics: { ...shelfSave.cosmetics, ...picked } };
       applyRooms();
       saveShelves();
       notify();

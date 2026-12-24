@@ -7,8 +7,13 @@
  * - an older version (or saves with no version, from v0.5.0 and earlier, which count as 0):
  *   each migration runs in order, then the current version is stamped;
  * - a version this build can't read (garbage, or a migration fails): the progress saves are
- *   cleared and the game starts clean; preferences such as sound and speed are kept;
- * - a newer version (an older copy of the game opened after a newer one): left untouched.
+ *   copied to BACKUP_KEY, then cleared, and the game starts clean; preferences such as sound and
+ *   speed are kept;
+ * - a newer version (an older copy of the game opened after a newer one): left untouched, and no
+ *   progress is written for as long as it is newer (`canSaveProgress`).
+ *
+ * Within one version, a newer build may still save things an older one has never heard of (a keeper, a
+ * room, an achievement). Every progress save goes through `writeKeeping`, which writes those back as they were.
  *
  * To change a save layout: bump SAVE_VERSION and add MIGRATIONS[old] that rewrites the keys.
  */
@@ -31,6 +36,16 @@ export const PROGRESS_KEYS = [
   "melongeddon-run-owner",
 ] as const;
 const JSON_KEYS = ["melongeddon-meta", "melongeddon-keepers", "melongeddon-setup"];
+/** The Grand Catalogue's save: not cleared by a reset, but copied before the game writes over a broken one. */
+const CATALOGUE_KEY = "melongeddon-achievements";
+/** Saves this build couldn't read, as they were: a JSON list of SavedCopy, newest last. Never read back by itself. */
+export const BACKUP_KEY = "melongeddon-backup";
+const BACKUPS_KEPT = 5;
+export interface SavedCopy {
+  at: number;
+  version: string | null;
+  saves: Record<string, string>;
+}
 
 /** Preferences: never cleared. */
 export const PREF_KEYS = [
@@ -87,10 +102,97 @@ function clearProgress(store: SaveStore) {
   for (const k of PROGRESS_KEYS) store.removeItem(k);
 }
 
+const isObject = (v: unknown): v is Record<string, unknown> => v != null && typeof v === "object" && !Array.isArray(v);
+
+/** Keep a copy of these saves in BACKUP_KEY (the newest few; the same copy isn't kept twice). */
+function setAside(store: SaveStore, saves: Record<string, string>) {
+  if (!Object.keys(saves).length) return;
+  let copies: SavedCopy[] = [];
+  try {
+    const had: unknown = JSON.parse(store.getItem(BACKUP_KEY) ?? "[]");
+    if (Array.isArray(had)) copies = had;
+  } catch {
+    /* a broken list of copies: start a new one */
+  }
+  const same = JSON.stringify(saves);
+  if (copies.some((c) => JSON.stringify(c?.saves) === same)) return;
+  copies.push({ at: Date.now(), version: store.getItem(SAVE_VERSION_KEY), saves });
+  copies = copies.slice(-BACKUPS_KEPT);
+  // Storage full: give up older copies before this one.
+  for (; copies.length; copies.shift())
+    try {
+      return store.setItem(BACKUP_KEY, JSON.stringify(copies));
+    } catch {
+      /* try again with one copy fewer */
+    }
+}
+
+/** The saves are in a newer layout than this build knows: it must not write progress over them. */
+export function canSaveProgress(store: SaveStore | null = defaultStore()): boolean {
+  try {
+    const v = Number(store?.getItem(SAVE_VERSION_KEY) ?? 0);
+    return !(Number.isInteger(v) && v > SAVE_VERSION);
+  } catch {
+    return true;
+  }
+}
+
+/**
+ * `next`, plus everything in `raw` (what is stored now) that this build doesn't understand: whatever its own
+ * reading of `raw` (`understood`) left out. Anything it does understand is as `next` says. Lists of names are
+ * joined; other lists (perk picks) keep the entries past the end of ours.
+ */
+export function carryUnknown(raw: unknown, understood: unknown, next: unknown): unknown {
+  if (Array.isArray(raw) && Array.isArray(next)) {
+    const known = Array.isArray(understood) ? understood : [];
+    if ([...raw, ...next].some((v) => typeof v === "string")) return [...next, ...raw.filter((v) => !known.includes(v) && !next.includes(v))];
+    return [...next, ...raw.slice(Math.max(next.length, known.length))];
+  }
+  if (!isObject(raw) || !isObject(next)) return next;
+  const known = isObject(understood) ? understood : {};
+  const out: Record<string, unknown> = { ...next };
+  for (const [k, v] of Object.entries(raw)) {
+    if (k === "__proto__") continue;
+    if (Object.hasOwn(next, k)) out[k] = Object.hasOwn(known, k) ? carryUnknown(v, known[k], next[k]) : next[k];
+    else if (!Object.hasOwn(known, k)) out[k] = v;
+  }
+  return out;
+}
+
+/** Save progress under `key` without losing what a newer build stored there. `parse` is how this build reads it. */
+export function writeKeeping(key: string, next: unknown, parse: (raw: unknown) => unknown) {
+  if (!canSaveProgress()) return;
+  const plain = (v: unknown): unknown => JSON.parse(JSON.stringify(v));
+  let out = next;
+  try {
+    const raw: unknown = JSON.parse(localStorage.getItem(key) ?? "null");
+    if (isObject(raw)) out = carryUnknown(raw, plain(parse(raw)), plain(next));
+  } catch {
+    /* nothing readable there: migrateSaves has kept a copy */
+  }
+  localStorage.setItem(key, JSON.stringify(out));
+}
+
+let damaged = false;
+/** Something saved couldn't be read when the game opened (a copy is in BACKUP_KEY): the Title says so. */
+export const foundDamage = () => damaged;
+
 export function migrateSaves(store: SaveStore | null = defaultStore()): MigrateResult {
+  damaged = false;
   if (!store) return "current";
   try {
     const raw = store.getItem(SAVE_VERSION_KEY);
+    /** Every progress save as it was before anything here touched it. */
+    const before: Record<string, string> = {};
+    for (const k of [...PROGRESS_KEYS, CATALOGUE_KEY]) {
+      const v = store.getItem(k);
+      if (v != null) before[k] = v;
+    }
+    const reset = () => {
+      damaged = Object.keys(before).length > 0;
+      setAside(store, before);
+      clearProgress(store);
+    };
     const any = PROGRESS_KEYS.some((k) => store.getItem(k) != null);
     let result: MigrateResult;
     if (raw == null && !any) {
@@ -98,7 +200,7 @@ export function migrateSaves(store: SaveStore | null = defaultStore()): MigrateR
     } else {
       const from = raw == null ? 0 : Number(raw);
       if (!Number.isInteger(from) || from < 0) {
-        clearProgress(store);
+        reset();
         result = "reset";
       } else if (from > SAVE_VERSION) {
         return "newer";
@@ -113,10 +215,24 @@ export function migrateSaves(store: SaveStore | null = defaultStore()): MigrateR
           }
           result = "migrated";
         } catch {
-          clearProgress(store);
+          reset();
           result = "reset";
         }
       }
+    }
+    // Copy anything that isn't a save at all before the game writes over it.
+    const broken = [...JSON_KEYS, CATALOGUE_KEY].filter((k) => {
+      const v = store.getItem(k);
+      if (v == null) return false;
+      try {
+        return !isObject(JSON.parse(v));
+      } catch {
+        return true;
+      }
+    });
+    if (broken.length) {
+      damaged = true;
+      setAside(store, Object.fromEntries(broken.map((k) => [k, store.getItem(k)!])));
     }
     // A save that isn't valid JSON can't be read anyway: drop it so its loader starts clean.
     for (const k of JSON_KEYS) {

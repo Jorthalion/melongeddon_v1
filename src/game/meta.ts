@@ -3,6 +3,7 @@
  * A bookmark is a small perk; the player equips one per run on the setup screen.
  */
 import { shopPrice, type HeroId, type MapId, type TowerKind } from "./rules.ts";
+import { canSaveProgress, writeKeeping } from "../lib/saves.ts";
 import { openBookmarks, openMaps, openTowers, restoreText, type RoomId } from "./catalogue.ts";
 
 export type BookmarkId = "seedfund" | "sparestack" | "backroom" | "discount" | "latefee";
@@ -75,15 +76,18 @@ export const ALL_UNLOCKED: MetaStats = { bestWave: 15, endlessBest: 99, karls: 9
 const META_KEY = "melongeddon-meta";
 const PICK_KEY = "melongeddon-bookmark";
 
+function parseMeta(raw: unknown): MetaStats {
+  const out = { ...EMPTY_META };
+  for (const k of Object.keys(out) as Array<keyof MetaStats>) {
+    const v = Number((raw as Partial<MetaStats>)[k]);
+    if (Number.isFinite(v) && v > 0) out[k] = v;
+  }
+  return out;
+}
+
 export function loadMeta(): MetaStats {
   try {
-    const raw = JSON.parse(localStorage.getItem(META_KEY) ?? "{}") as Partial<MetaStats>;
-    const out = { ...EMPTY_META };
-    for (const k of Object.keys(out) as Array<keyof MetaStats>) {
-      const v = Number(raw[k]);
-      if (Number.isFinite(v) && v > 0) out[k] = v;
-    }
-    return out;
+    return parseMeta(JSON.parse(localStorage.getItem(META_KEY) ?? "{}"));
   } catch {
     return { ...EMPTY_META };
   }
@@ -107,6 +111,7 @@ export function mergeMeta(base: MetaStats, ours: MetaStats, stored: MetaStats): 
 
 /** Save lifetime stats, merged with whatever another tab saved since `base` (see `mergeMeta`). Returns what was saved. */
 export function saveMetaMerged(base: MetaStats, ours: MetaStats): MetaStats {
+  if (!canSaveProgress()) return ours;
   const merged = mergeMeta(base, ours, loadMeta());
   saveMeta(merged);
   return merged;
@@ -114,7 +119,7 @@ export function saveMetaMerged(base: MetaStats, ours: MetaStats): MetaStats {
 
 export function saveMeta(m: MetaStats) {
   try {
-    localStorage.setItem(META_KEY, JSON.stringify(m));
+    writeKeeping(META_KEY, m, parseMeta);
   } catch {
     /* progress just won't persist */
   }
@@ -131,6 +136,7 @@ export function loadPick(): BookmarkId | null {
 
 export function savePick(id: BookmarkId | null) {
   try {
+    if (!canSaveProgress()) return;
     if (id) localStorage.setItem(PICK_KEY, id);
     else localStorage.removeItem(PICK_KEY);
   } catch {
