@@ -15,8 +15,9 @@ self.addEventListener("install", (event) => {
     (async () => {
       const cache = await caches.open(CACHE);
       const list = await fetch("./precache.json", { cache: "no-store" }).then((r) => r.json());
-      await cache.addAll(list.files.map((f) => `./${f}`));
-      await cache.add("./");
+      // "no-cache": ask the server whether each file changed. The browser's own copy of a picture may be a week old
+      // (netlify.toml), and would be kept here as the new build's.
+      await cache.addAll(["", ...list.files].map((f) => new Request(`./${f}`, { cache: "no-cache" })));
       await self.skipWaiting();
     })(),
   );

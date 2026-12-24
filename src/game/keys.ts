@@ -4,7 +4,7 @@
  * applies it. The React hook in `components/hotkeys.ts` only adds DOM concerns
  * (typing in inputs, focused buttons, preventDefault).
  */
-import { BOARDS, HEROES, fittingsFor, groupOf, groupsFor, tabKinds, type Hud, type UpgradeId, type createWorld } from "./engine.ts";
+import { BOARDS, CELL, HEROES, fittingsFor, groupOf, groupsFor, tabKinds, type Hud, type UpgradeId, type createWorld } from "./engine.ts";
 
 type Api = ReturnType<typeof createWorld>;
 
@@ -68,7 +68,16 @@ export type KeyAction =
   | { type: "objection" }
   | { type: "openShop" }
   | { type: "deselect" }
-  | { type: "speed"; dir: -1 | 1 };
+  | { type: "speed"; dir: -1 | 1 }
+  | { type: "cursor"; dc: number; dr: number }
+  | { type: "useTile" };
+
+const ARROWS: Record<string, [number, number]> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+/**
+ * The tile the arrow keys last moved to, per game. Enter acts only while the board still points at that tile, so with a
+ * mouse on the board it does nothing.
+ */
+const cursors = new WeakMap<object, string>();
 
 /** Keepers in on-screen order on Setup. */
 export const KEEPER_ORDER = HEROES;
@@ -79,7 +88,7 @@ export const KEEPER_ORDER = HEROES;
  */
 export function repeats(action: KeyAction): boolean {
   // R rerolls once: a held R would spend seeds on every repeat.
-  return action.type !== "pickUpgrade" && action.type !== "reroll";
+  return action.type !== "pickUpgrade" && action.type !== "reroll" && action.type !== "useTile";
 }
 
 /**
@@ -168,6 +177,9 @@ export function keyAction(hud: Hud, key: string): KeyAction | null {
         if (key === "Escape" || key === "b") return { type: "closeShop" };
         if (digit >= 0) return digit < fittingsFor(hud.workshop).length ? { type: "pickMod", index: digit } : { type: "swallow" };
       }
+      // Arrows: point at a tile. Enter: what a click there does (build, open a tower, turn a crank).
+      if (Object.hasOwn(ARROWS, key)) return { type: "cursor", dc: ARROWS[key][0], dr: ARROWS[key][1] };
+      if (key === "Enter") return { type: "useTile" };
       const kinds = tabKinds(groupOf(hud.build), hud.map);
       const tab = groupsFor(hud.hero).findIndex((g) => g.key === key);
       if (digit >= 0 && digit < kinds.length) return { type: "build", index: digit };
@@ -302,5 +314,21 @@ export function runKeyAction(api: Api, action: KeyAction, onMute: () => void): b
     case "speed":
       api.nudgeSpeed(action.dir);
       return false;
+    case "cursor": {
+      const { hover, cols, rows } = api.world;
+      // From the tile pointed at; with none, the first press shows the middle of the board.
+      const from = hover ?? { c: Math.floor(cols / 2) - action.dc, r: Math.floor(rows / 2) - action.dr };
+      const c = Math.min(cols - 1, Math.max(0, from.c + action.dc));
+      const r = Math.min(rows - 1, Math.max(0, from.r + action.dr));
+      api.pointer((c + 0.5) * CELL, (r + 0.5) * CELL, "move");
+      cursors.set(api, `${c},${r}`);
+      return false;
+    }
+    case "useTile": {
+      const at = api.world.hover;
+      if (!at || cursors.get(api) !== `${at.c},${at.r}`) return false;
+      api.pointer((at.c + 0.5) * CELL, (at.r + 0.5) * CELL, "down");
+      return true;
+    }
   }
 }

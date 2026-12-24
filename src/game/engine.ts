@@ -14,6 +14,7 @@ import {
   NATIVES, NATIVE_INFO, waveQueue, trimSpawns, assignNatives, type NativeId, type QueueItem,
   SIEGE, type SiegeVariant, DOCTOR, type DigFind, theName, TheName,
 } from "./rules.ts";
+import { runShapeProblem } from "../lib/runShape.ts";
 import { GUIDE_KEY, canSaveProgress } from "../lib/saves.ts";
 import { ELF_LINES, KEEPER_VOICE, loseLine, openingLine } from "./keeperVoice.ts";
 import { STATUS_LOOK } from "./drawStatus.ts";
@@ -923,7 +924,7 @@ export function validateSetup(
   let map: MapId = DEFAULT_SETUP.map;
   if (night === "overflow") map = "overflow";
   else if (night === "siege") map = "courtyard";
-  else if (s.map && s.map !== "overflow" && s.map !== "courtyard" && s.map in BOARDS) {
+  else if (s.map && s.map !== "overflow" && s.map !== "courtyard" && Object.hasOwn(BOARDS, s.map)) {
     // Acquisitions-only rooms (Meridian Nexus) come back only with Acquisitions, and always open there.
     if (DRAFT_MAPS.includes(s.map)) {
       if (night === "draft") map = s.map;
@@ -931,7 +932,7 @@ export function validateSetup(
     else notes.push(`${BOARDS[s.map].name} is locked, so this starts in ${BOARDS.stacks.name}.`);
   }
   let bookmark: BookmarkId | null = null;
-  if (s.bookmark && s.bookmark in BOOKMARK) {
+  if (s.bookmark && Object.hasOwn(BOOKMARK, s.bookmark)) {
     if (have.unlocked.includes(s.bookmark)) bookmark = s.bookmark;
     else notes.push(`${BOOKMARK[s.bookmark].name} is locked, so no bookmark is equipped.`);
   }
@@ -969,7 +970,8 @@ function writePref(key: string, value: string) {
 
 function readBest(key = BEST_KEY): number {
   try {
-    return Number(localStorage.getItem(key) ?? 0) || 0;
+    const n = Number(localStorage.getItem(key) ?? 0);
+    return n > 0 && n <= 100_000 ? n : 0;
   } catch {
     return 0;
   }
@@ -6370,7 +6372,7 @@ export function createWorld(
     if (!isInt(h.maxLives) || h.maxLives < 1 || h.maxLives > 100 || !(h.lives > 0 && h.lives <= h.maxLives)) return "stacks";
     if (!(h.hoard >= 0)) return "hoard";
     if ("draftRerolls" in h && !(isInt(h.draftRerolls) && h.draftRerolls >= 0)) return "rerolls";
-    if (!isInt(v.nextId) || v.queueCursor < 0 || v.queueCursor > (v.queue as unknown[]).length) return "counters";
+    if (!isInt(v.nextId) || !isInt(v.queueCursor) || v.queueCursor < 0 || v.queueCursor > (v.queue as unknown[]).length) return "counters";
     // The perks the night started with: no more XP than the keeper has saved now.
     const xpNow = world.hud.keepers[hero as HeroId]?.xp ?? 0;
     if (!(h.xpStart >= 0 && h.xpStart <= xpNow) || h.runLevel !== levelFor(h.xpStart)) return "keeper level";
@@ -6396,6 +6398,7 @@ export function createWorld(
     if (!thinned && taken < shelves - (h.phase === "upgrade" ? 1 : 0) - 1) return "waves cleared without their shelves";
     if (!h.offer.every((u) => u && knownUpgrade((u as { id?: unknown }).id))) return "unknown card";
     if (![...h.drafted, ...h.draftOffer, ...h.builtKinds].every(knownKind)) return "unknown tower in the lineup";
+    if (!knownKind(h.build)) return "unknown tower";
     if (new Set(h.drafted).size !== h.drafted.length) return "a tower drafted twice";
     if (!h.fitted || typeof h.fitted !== "object") return "fittings";
     for (const [kind, mods] of Object.entries(h.fitted)) {
@@ -6416,8 +6419,12 @@ export function createWorld(
     }
     const tiles = towerTilesProblem(map as MapId, h.aisles, towers as Array<{ c: unknown; r: unknown; great?: { c: unknown; r: unknown } }>, v.cleared + 1);
     if (tiles) return tiles;
-    if (!Array.isArray(w.enemies) || !(w.enemies as Array<Record<string, unknown>>).every((e) => e && typeof e === "object" && Number.isFinite(e.x) && Number.isFinite(e.y))) return "fruit";
-    return "";
+    // Everything on the board and on its way, whole: one bad entry would freeze or crash the night after Resume.
+    if (h.guide != null) return "a guided night";
+    // The notes for achievements: a key an older save lacks is filled in by resumeRun, one of the wrong type isn't taken.
+    const notes = shapeProblem(Object.fromEntries(Object.entries(emptyRunLog()).filter(([k]) => k in log!)), log as Record<string, unknown>, new Set(), "runLog");
+    if (notes) return notes;
+    return runShapeProblem(w, v as unknown as Record<string, unknown>, { ...boardSize(map as MapId), cell: CELL }, (k) => typeof k === "string" && Object.hasOwn(STATS, k));
   };
 
   const api = {
@@ -7472,12 +7479,14 @@ export function createWorld(
       world.hover = null;
       world.reduced = reduced;
       world.leakLog = readLeakLog(saved.leakLog);
+      world.runLog = { ...emptyRunLog(), ...saved.runLog };
       world.hud = {
         ...world.hud,
         ...keep,
         menu: null,
         checkout: false,
         workshop: null,
+        shopRings: [],
         // Saves from before rerolls: none used yet.
         draftRerolls: saved.hud.draftRerolls ?? 0,
         // A wave comes back paused, so the player has a moment to look first.

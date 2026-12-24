@@ -128,7 +128,7 @@ export function saveMeta(m: MetaStats) {
 export function loadPick(): BookmarkId | null {
   try {
     const v = localStorage.getItem(PICK_KEY);
-    return v && v in BOOKMARK ? (v as BookmarkId) : null;
+    return v && Object.hasOwn(BOOKMARK, v) ? (v as BookmarkId) : null;
   } catch {
     return null;
   }

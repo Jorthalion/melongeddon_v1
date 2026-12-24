@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { CELL, createWorld } from "../src/game/engine.ts";
-import { keyAction, runKeyAction } from "../src/game/keys.ts";
+import { keyAction, repeats, runKeyAction } from "../src/game/keys.ts";
 
 const center = (c: number) => c * CELL + CELL / 2;
 
@@ -257,4 +257,37 @@ test("dialogs give focus back only when closed by keyboard; clicks on board cont
   assert.equal(blurAfterPointer("touch", true), true);
   assert.equal(blurAfterPointer("", true), false, "keyboard activation keeps focus");
   assert.equal(blurAfterPointer("mouse", false), false, "only board controls");
+});
+
+test("the keyboard alone: arrows point at a tile, Enter builds there, opens the tower, and S sells it", () => {
+  const api = onBoard();
+  const w = api.world;
+  press(api, "Enter");
+  assert.equal(w.towers.length, 0, "no tile picked yet");
+  press(api, "ArrowRight");
+  assert.deepEqual(w.hover, { c: w.cols / 2, r: w.rows / 2 }, "the first press shows the middle of the board");
+  for (let i = 0; i < 40; i++) press(api, "ArrowUp");
+  for (let i = 0; i < 40; i++) press(api, "ArrowLeft");
+  assert.deepEqual(w.hover, { c: 0, r: 0 }, "it stops at the edge");
+  const free = (c: number, r: number) => ![w.pathCells, w.vergeCells, w.shelfCells, w.trackCells].some((s) => s.has(`${c},${r}`));
+  while (!free(w.hover!.c, w.hover!.r)) press(api, w.hover!.c < w.cols - 1 ? "ArrowRight" : "ArrowDown");
+  press(api, "1");
+  press(api, "Enter");
+  assert.equal(w.towers.length, 1);
+  press(api, "Enter");
+  assert.equal(w.hud.selected, w.towers[0].id);
+  press(api, "s");
+  assert.equal(w.towers.length, 0);
+});
+
+test("Enter does nothing on a tile the mouse is on, and a held Enter acts once", () => {
+  const api = onBoard();
+  press(api, "ArrowRight");
+  api.pointer(center(3), center(3), "move");
+  press(api, "Enter");
+  assert.equal(api.world.towers.length, 0);
+  assert.equal(repeats({ type: "useTile" }), false);
+  assert.equal(repeats({ type: "cursor", dc: 1, dr: 0 }), true);
+  press(api, "Escape");
+  assert.equal(keyAction(api.world.hud, "ArrowUp"), null, "the pause menu's arrows are not the board's");
 });
