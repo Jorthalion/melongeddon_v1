@@ -79,6 +79,7 @@ import {
   type Ledger,
   type RunLog,
 } from "./achievements.ts";
+import { noteLeak, readLeakLog, type LeakLog } from "./leaks.ts";
 export * from "./slips.ts";
 import {
   ALL_ROOMS,
@@ -1017,6 +1018,11 @@ export interface World {
   sfx: Sfx[];
   /** What happened in this night so far, for achievements (reset every run, never saved). */
   runLog: RunLog;
+  /**
+   * What got to the door in the wave in play (or the one that ended the night), for the defeat card: notes only, nothing
+   * in the game reads them. Null when they'd be incomplete (a wave picked up from a save that kept none).
+   */
+  leakLog: LeakLog | null;
   hover: { c: number; r: number } | null;
   anim: number;
   enemies: Enemy[];
@@ -1560,6 +1566,7 @@ export function createWorld(
     reduced: false,
     sfx: [],
     runLog: emptyRunLog(),
+    leakLog: null,
   };
 
   const cue = (kind: SfxKind, tower?: TowerKind) => {
@@ -1745,6 +1752,7 @@ export function createWorld(
   const resetRunLog = () => {
     runExtra = { top: {}, vars: {} };
     world.runLog = emptyRunLog();
+    world.leakLog = null;
     towerKinds.clear();
     nightDone = false;
     world.hud.newShelves = [];
@@ -3139,6 +3147,9 @@ export function createWorld(
   const exitOfRoute = (route?: number) => world.exits[world.routeExit[route ?? 0] ?? -1];
   /** A fruit gets out: what its exit costs (the Kitchens take seeds while the purse can pay; else stacks). */
   const leakAt = (e: Enemy) => {
+    const note = noteLeak(world.leakLog, e);
+    const before = world.hud.lives;
+    const soaked0 = absorbed;
     if (e.native === "draingourd") drainPlugged = true;
     const exit = exitOfRoute(e.route);
     if (exit) world.runLog.leaksByExit[exit.id] = (world.runLog.leaksByExit[exit.id] ?? 0) + 1;
@@ -3150,7 +3161,10 @@ export function createWorld(
       cue("leak");
       return;
     }
+    if (note) note.lost = Math.min(leakOf(e), before);
     loseLife(leakOf(e), e.x, e.y, e);
+    // Ooze Clues mopped it up: no stack went.
+    if (note && world.hud.lives === before && absorbed > soaked0) note.lost = 0;
   };
   /** A Box Cat loses its box (splash, burn, a puddle, or a Reading Lamp's light): from now on it's an ordinary cat. */
   const unbox = (e: Enemy) => {
@@ -3800,6 +3814,7 @@ export function createWorld(
 
   /** A borrower at the door: takes seeds, not a stack, and pays no kill gold. */
   const borrow = (e: Enemy) => {
+    noteLeak(world.leakLog, e);
     world.runLog.borrowersAtDoor += 1;
     if (world.hud.night !== "endless" && cleared === nightLength(world.hud.night) - 1) world.runLog.borrowersOnLastWave += 1;
     const took = Math.min(world.hud.seeds, BALANCE.borrowTake);
@@ -6342,7 +6357,7 @@ export function createWorld(
     if (!("draftRerolls" in h)) skipHud.add("draftRerolls");
     const hudWhy = shapeProblem(world.hud, h, skipHud, "hud");
     if (hudWhy) return hudWhy;
-    const worldWhy = shapeProblem(world, w, new Set(["hud", "sfx", "hover", "reduced", "step"]), "world");
+    const worldWhy = shapeProblem(world, w, new Set(["hud", "sfx", "hover", "reduced", "step", "leakLog"]), "world");
     if (worldWhy) return worldWhy;
     for (const k of Object.keys(runVars())) if (!(k in v) && !RUN_VARS_OPTIONAL.has(k)) return `counter ${k} missing`;
     const varsWhy = shapeProblem(runVars(), v, new Set([...RUN_VARS_OPTIONAL].filter((k) => !(k in v))), "vars");
@@ -6677,6 +6692,7 @@ export function createWorld(
       // The same for the Dragon's Roost: one standing now grows when this wave is cleared.
       for (const roost of world.towers) if (roost.kind === "bombard") roost.roostReady = true;
       waveLost = false;
+      world.leakLog = { wave: cleared + 1, leaks: [] };
       lectureNow = lecture && lecture.waves > 0 ? lecture.kind : null;
       archiveNow = world.towers.some(published);
       reached.clear();
@@ -7455,6 +7471,7 @@ export function createWorld(
       world.sfx = [];
       world.hover = null;
       world.reduced = reduced;
+      world.leakLog = readLeakLog(saved.leakLog);
       world.hud = {
         ...world.hud,
         ...keep,

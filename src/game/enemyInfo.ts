@@ -60,7 +60,7 @@ export function fruitFromGroup(g: WaveGroup): Fruit {
 
 const KIND_NAME: Record<string, string> = { melon: "Melon", corn: "Corn", pumpkin: "Pumpkin", karl: "Karl", goose: "Honker", cat: "Private Whiskers" };
 
-function nameOf(e: Fruit) {
+export function nameOf(e: Partial<Fruit> & Pick<Fruit, "kind">) {
   if (e.matriarch) return "The Matriarch";
   if (e.general) return "General Mittens";
   if (e.gosling) return e.leader ? "Gosling (leader)" : "Gosling";
