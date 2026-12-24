@@ -627,7 +627,7 @@ export function MelonGame() {
   const tipDock = (where: string, fit: "full" | "line" | "button") => (
     <TipOpen.Provider value={setTipOpen}>
     <TipFit.Provider value={fit}>
-      <div data-tip-dock={where} data-brass className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
+      <div data-tip-dock={where} data-brass className={`relative z-20 flex shrink-0 flex-col gap-1.5 empty:hidden ${where === "side" ? "pb-2 phoneland:[&>[data-tip]~[data-tip]]:hidden" : where === "rail" ? "col-span-2 [[data-objection]+&]:col-span-1 [&>[data-tip]]:min-h-11 [&>[data-tip]~[data-tip]]:hidden" : where === "bottom" ? "px-3 pt-1.5" : "pb-1.5"}`}>
         <Tips api={api} tutorial={!hud.tutorial && !hud.guide} />
       </div>
     </TipFit.Provider>

@@ -404,6 +404,7 @@ function Objection({ api, onGesture, className = "" }: PartProps) {
       look={why ? "plain" : "gold"}
       label={why ? `Objection! ${why}` : `Objection! ${hud.objections} left this wave`}
       aria-disabled={Boolean(why)}
+      data-objection
       className={className}
       onClick={() => {
         onGesture();
@@ -544,7 +545,8 @@ function Log({ api, lines, stats = false }: { api: GameApi; lines: string; stats
   const hud = api.world.hud;
   const said = (
     <p className={lines} role="status">
-      {hud.log}
+      {/* The narrow rail: he is the keeper on screen, so his name isn't worth a line. */}
+      {stats ? hud.log.replace(/^Legal Elf: /, "") : hud.log}
     </p>
   );
   if (!stats) return <div className={`min-h-0 overflow-hidden ${PHONE.small}`}>{said}</div>;
@@ -566,30 +568,33 @@ export function PhoneLeftRail(props: PhoneHudProps & { width: number; tips: Reac
   const { api, onGesture, zoomed, onZoom, width } = props;
   const p = { api, onGesture };
   const on = live(api);
+  // The Legal Elf has one more row of buttons: everything sits closer, so his message still gets its lines.
+  const tight = api.world.hud.hero === "elf";
   return (
     <aside
       aria-label="Night"
       data-board-controls
       data-brass
       data-phone-rail="left"
-      className={`flex min-h-0 shrink-0 flex-col gap-1 overflow-x-hidden overflow-y-auto ${PHONE.rail}`}
+      className={`flex min-h-0 shrink-0 flex-col ${tight ? "gap-0.5" : "gap-1"} overflow-x-hidden overflow-y-auto ${PHONE.rail}`}
       style={{ width: `calc(${width}px + env(safe-area-inset-left))`, paddingLeft: `calc(0.25rem + env(safe-area-inset-left))`, paddingRight: "0.25rem", paddingTop: `${PAD}top))`, paddingBottom: `${PAD}bottom))` }}
     >
-      <PhonePanel className="shrink-0 px-2 py-1">
+      <PhonePanel className={`shrink-0 px-2 ${tight ? "" : "py-1"}`}>
         <Purse api={api} stacked />
       </PhonePanel>
       <WaveButton {...p} className="shrink-0" />
       {on ? <ComingUp {...props} show={1} rail className="shrink-0" /> : null}
-      <div className="grid shrink-0 grid-cols-2 gap-1">
+      <div className={`grid shrink-0 grid-cols-2 ${tight ? "gap-x-1 gap-y-0.5" : "gap-1"}`}>
         {on ? <PauseButton {...p} /> : null}
         {on ? <SpeedButton {...p} /> : null}
         <MenuButton {...p} />
         <CardButton {...p} />
         {on ? <BackRoomButton {...p} icon={width > 110} /> : null}
         {on ? <ZoomButton zoomed={zoomed} onZoom={onZoom} /> : null}
-        <Objection {...p} className="col-span-2" />
+        {/* A waiting tip shares the Objection's row, so the message line under them stays on the screen. */}
+        <Objection {...p} className="col-span-2 [&:has(+[data-tip-dock]:not(:empty))]:col-span-1" />
+        {props.tips}
       </div>
-      {props.tips}
       <Log api={api} lines="text-parchment" stats />
     </aside>
   );
