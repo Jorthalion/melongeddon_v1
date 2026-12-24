@@ -50,6 +50,8 @@ export interface RoomPaint {
   low: boolean;
   /** How far the room's damage has built up over the night: 0 (as it starts) to the scene's own top stage. */
   stage: number;
+  /** On a phone: the scale the whole board fits the screen at, whatever the zoom. */
+  fit?: number;
 }
 
 /** A particle emitter: so many motes alive at once, each born by spawn() and drawn as a soft square. */
@@ -299,8 +301,12 @@ function scaleOf(ctx: CanvasRenderingContext2D) {
   return phoneBoard ? Math.min(cap, Math.max(0.5, Math.round(s * 100) / 100)) : Math.min(cap, Math.max(1, Math.ceil(s * 2) / 2));
 }
 
-/** On a phone: the scale each board's layers are painted at, and the one the screen has been asking for since when. */
-const scales = new WeakMap<World, { scale: number; want: number; since: number }>();
+/**
+ * On a phone: the scale each board's layers are painted at, the one the screen has been asking for since when, and the
+ * smallest it has asked for (the board not zoomed in). Every night uses the same world, so a new room starts afresh:
+ * kept from the room before, its scale left Meridian's signs small and other rooms a shade off.
+ */
+const scales = new WeakMap<World, { map: string; scale: number; want: number; since: number; fit: number }>();
 /** How long a new size must hold (seconds): a pinch stretches the old layers meanwhile. */
 const SETTLE = 0.2;
 /** Layers up to this many times too big are kept: zooming out again, or turning the phone back, repaints nothing. */
@@ -309,10 +315,11 @@ function layerScale(ctx: CanvasRenderingContext2D, world: World): number {
   const want = scaleOf(ctx);
   if (!phoneBoard) return want;
   const s = scales.get(world);
-  if (!s) {
-    scales.set(world, { scale: want, want, since: 0 });
+  if (s?.map !== world.hud.map) {
+    scales.set(world, { map: world.hud.map, scale: want, want, since: 0, fit: want });
     return want;
   }
+  s.fit = Math.min(s.fit, want);
   if (s.scale >= want && s.scale <= want * KEEP) {
     s.want = s.scale;
     return s.scale;
@@ -391,7 +398,8 @@ function blitLayer(ctx: CanvasRenderingContext2D, img: HTMLCanvasElement, world:
 }
 
 function paintFor(world: World, art: Art): RoomPaint {
-  return { world, art, t: now(), reduced: Boolean(world.reduced), low: lowMode(), stage: roomScene(world)?.damage?.(world) ?? 0 };
+  const fit = phoneBoard ? scales.get(world)?.fit : undefined;
+  return { world, art, t: now(), reduced: Boolean(world.reduced), low: lowMode(), stage: roomScene(world)?.damage?.(world) ?? 0, fit };
 }
 
 const now = () => (typeof performance !== "undefined" ? performance.now() : Date.now()) / 1000;

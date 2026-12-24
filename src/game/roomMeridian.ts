@@ -513,7 +513,7 @@ function shade(ctx: Ctx, p: RoomPaint) {
     ownGlow(ctx, w, far ? 0.8 : 1);
   }
   const m = ctx.getTransform();
-  const px = signSize(Math.hypot(m.a, m.b));
+  const px = signSize(p.fit ?? Math.hypot(m.a, m.b));
   for (const w of shut) {
     barrier(ctx, world, w, 1);
     sign(ctx, w, px, 1);
@@ -759,7 +759,7 @@ function lightsUp(ctx: Ctx, p: RoomPaint, w: Wing, t: number) {
   }
   const m = ctx.getTransform();
   const gone = 1 - clamp((t - OPENING + 0.7) / 0.7);
-  if (gone > 0) sign(ctx, w, signSize(Math.hypot(m.a, m.b) + 0.25), gone, t > DROP * 0.5);
+  if (gone > 0) sign(ctx, w, signSize(p.fit ?? Math.hypot(m.a, m.b) + 0.25), gone, t > DROP * 0.5);
 }
 
 /** A light running along a new wing's carpet, from the inner door out to where the fruit will now come in. */
