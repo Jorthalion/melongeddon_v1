@@ -248,7 +248,7 @@ After the guide, the next waves show short tips. They never sit on the board: on
 
 | Action | Mouse / touch | Keyboard |
 |---|---|---|
-| Build | Pick a cannon in the build bar, tap the floor | `1`–`5` pick a cannon, then click |
+| Build | Pick a cannon in the build bar, tap the floor | `1`–`5` pick a cannon, then click; or the arrow keys pick a tile and `Enter` builds there (on a tower, it opens it) |
 | Switch build tab | Tap the tab | `Q` Damage · `W` Control · `E` Support · `R` Keeper · `T` Trick · `Y` Heavy |
 | Select a cannon | Tap it (tap again to deselect) | `Esc` deselects |
 | Sell | **Sell** in the inspector (refunds 70% of what you spent on it) | `S` |
