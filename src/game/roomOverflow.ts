@@ -34,6 +34,8 @@ const DELIVERED: string[] = [
   "puddle-1", "puddle-2", "puddle-3", "puddle-4",
   // Repainted by the owner, December 24 (trial): one picture each, cut from magenta; the runner made to repeat.
   "runner", "alcove",
+  // Lydia's candidate, December 24 (trial, not approved).
+  "book-floating-1",
 ];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`ovf:${n}`, `sprites/overflow/${n}.webp`])));
 /** A painted slot's image, if delivered and loaded. */

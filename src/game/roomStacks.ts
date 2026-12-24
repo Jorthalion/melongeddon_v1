@@ -58,7 +58,9 @@ const C = CELL;
  * Painted files that exist in public/sprites/stacks/ (name without .webp). None yet: the whole room is the kit's
  * code. Add a name when its file lands (the slots are listed in the notes' Stacks manifest).
  */
-const DELIVERED: string[] = [];
+// Lydia's candidate armchair, December 24 (trial, not approved).
+// The two after it are crops from the owner's six-piece sheet (trial, not approved).
+const DELIVERED: string[] = ["armchair", "reading-table", "desk"];
 addArt(Object.fromEntries(DELIVERED.map((n) => [`stk:${n}`, `sprites/stacks/${n}.webp`])));
 const slot = (art: Art, name: string) => (ready(art[`stk:${name}`]) ? art[`stk:${name}`] : undefined);
 
