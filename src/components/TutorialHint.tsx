@@ -1,6 +1,7 @@
 import { createContext, useContext, useState, type ReactNode } from "react";
 import { createWorld } from "@/game/engine";
 import { HOTKEY_HELP } from "@/components/hotkeys";
+import { coarsePointer } from "@/lib/inputMode";
 import { load, save } from "@/lib/storage";
 
 /** Where the tips are docked: "full" shows the whole text (the wide layout's side column); "line" one line with a "more" toggle. */
@@ -105,7 +106,7 @@ export function TutorialHint({ api }: { api: ReturnType<typeof createWorld> }) {
     body = "Tap a cannon to see its stats or sell it. Between waves, the Back room upgrades every cannon of a kind.";
   } else if (hud.phase === "prep" && hud.wave === 2) {
     title = "Mix your cannons";
-    body = `Mortars splash crowds, freeze holds, fire burns, the still slows. Keys: ${HOTKEY_HELP}.`;
+    body = `Mortars splash crowds, freeze holds, fire burns, the still slows.${coarsePointer() ? "" : ` Keys: ${HOTKEY_HELP}.`}`;
   } else if (hud.wave >= 2) {
     // Past the basics: retire the hints for good.
     save(KEY, "done");
