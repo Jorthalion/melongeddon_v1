@@ -1,11 +1,13 @@
 /**
  * Meridian Nexus, Division 17, as a room (drawRoom.ts): the night floor of a megacorporation with a dangerous
- * research division. The Main Office is polished charcoal stone and black lacquer under cold light; the Records
- * Archive is steel panels and armoured cabinets; the Potion Lab is dark resin, lit by its own vats, with something
- * growing in the containment chamber. Reinforced glass partitions stand between them.
+ * research division. The Main Office is black marble and lacquer over a view of the city; the Records Archive is
+ * steel plate, guide rails and numbered bays under a wall of cassettes; the Potion Lab is wet blue-green tile, lit
+ * by its own vats, with something growing in the containment chamber. Glass partitions stand between them. The
+ * brightest violet in the room is the runner's edge, so the route is what the eye finds first.
  *
- * A wing not open yet is the same room in the dark behind a red beam fence, its machines still glowing. When it
- * opens (between waves), its overhead lights come on bank by bank, from the door inwards. Every way in is the
+ * A wing not open yet is the same room in the dark behind a red beam fence: its machines glow, and light from next
+ * door falls through the glass. When it opens (between waves), the beams draw back into their posts, a light runs
+ * down the new carpet, and the overheads come on bank by bank from the door inwards. Every way in is the
  * same security checkpoint: red where the fruit come in now, green where they've already been through.
  *
  * The pieces are the corporate kit (roomCorporate.ts). Each named slot draws its painting once the file is listed
@@ -23,6 +25,7 @@ import {
   TEAL,
   VIOLET,
   VIOLET_RUNNER,
+  bayMark,
   beamFence,
   buttress,
   checkpoint,
@@ -30,19 +33,26 @@ import {
   cityWindow,
   containmentChamber,
   corporateRunner,
+  crest,
   deskRug,
   executiveDesk,
   executiveDoor,
+  gauge,
+  floorRail,
   glow,
   hazard,
   headerTank,
+  inlaidBorder,
   labBench,
   labFloorMaterial,
   layFloor,
+  lightPool,
   lightStrip,
   lockerWall,
   panelFloorMaterial,
   partitionTile,
+  picker,
+  pipe,
   recordsTerminal,
   runnerLook,
   sampleRack,
@@ -53,6 +63,7 @@ import {
   steel,
   stoneMaterial,
   vatBubbles,
+  vatSurface,
   wallPanel,
   wingSign,
 } from "./roomCorporate.ts";
@@ -118,6 +129,7 @@ export const FURNITURE: Array<{ piece: Piece; c: number; r: number; w: number; h
   { piece: "vat", c: 1, r: 13, w: 1, h: 1, v: 1 },
 ];
 const BREWS = [ACID, TEAL, VIOLET];
+const AMBER = "255,172,72";
 const VATS = FURNITURE.filter((f) => f.piece === "vat");
 const TERMINALS = FURNITURE.filter((f) => f.piece === "terminal");
 const CHAMBER = FURNITURE.find((f) => f.piece === "chamber")!;
@@ -234,20 +246,29 @@ function floor(ctx: Ctx, p: RoomPaint) {
     ctx.fillStyle = "#12141b";
     ctx.fillRect(c * C, 0, C, H);
   }
-  // Old spills in the lab, still faintly lit.
-  for (const [x, y, r, rgb] of [
-    [70, 480, 54, ACID],
-    [215, 250, 42, VIOLET],
-    [240, 560, 48, TEAL],
+  labMarks(ctx, H);
+  archiveMarks(ctx, H);
+  inlaidBorder(ctx, OFFICE_X + 24, 0, W - OFFICE_X - 24, H);
+  // Overhead light, lying on the floor in separate pools: white in the office, cooler in the aisles, green-blue in the lab.
+  for (const [c, r, rx, ry, rgb, a] of [
+    [17.2, 4.4, 150, 100, "236,238,255", 0.5],
+    [18.4, 8.2, 165, 110, "236,238,255", 0.42],
+    [17.6, 12.6, 150, 80, "236,238,255", 0.4],
+    [9.4, 2.2, 95, 90, "206,226,255", 0.5],
+    [9.2, 6.4, 100, 110, "206,226,255", 0.5],
+    [9.4, 11.6, 110, 90, "206,226,255", 0.5],
+    [2.6, 1.9, 120, 80, "190,255,246", 0.44],
+    [3.2, 5.6, 110, 110, "190,255,246", 0.44],
+    [2.8, 11, 130, 100, "190,255,246", 0.44],
   ] as const)
-    glow(ctx, x, y, r, rgb, 0.17);
+    lightPool(ctx, c * C, r * C, rx, ry, rgb, a);
   // The division's mark, a steel hexagon let into the stone inside the route's last turn.
   ctx.save();
   ctx.translate(18 * C, 7.9 * C);
   for (const [q, a] of [
-    [44, 0.26],
-    [38, 0.12],
-    [17, 0.2],
+    [44, 0.4],
+    [38, 0.18],
+    [17, 0.32],
   ]) {
     ctx.strokeStyle = `rgba(170,182,215,${a})`;
     ctx.lineWidth = 2;
@@ -257,15 +278,50 @@ function floor(ctx: Ctx, p: RoomPaint) {
   }
   ctx.restore();
   for (const f of FURNITURE) if (f.piece === "desk" && f.r > 0) deskRug(ctx, f.c * C, f.r * C);
-  // Polish: the windows and the overhead lights in long cold reflections.
-  for (const x of [8.2, 10.8, 14.9, 17.4, 20]) {
-    const g = ctx.createLinearGradient(x * C - 26, 0, x * C + 26, 0);
-    g.addColorStop(0, "rgba(190,210,255,0)");
-    g.addColorStop(0.5, "rgba(190,210,255,0.075)");
-    g.addColorStop(1, "rgba(190,210,255,0)");
-    ctx.fillStyle = g;
-    ctx.fillRect(x * C - 26, 0, 52, H);
-  }
+  // The marble's polish: each pane of the windows again on the floor below it, fading as it comes forward.
+  for (const [x, w] of WINDOWS)
+    for (let q = x + 3; q < x + w - 20; q += w / 3) {
+      const g = ctx.createLinearGradient(0, 0, 0, 170);
+      g.addColorStop(0, "rgba(150,166,232,0.24)");
+      g.addColorStop(1, "rgba(150,166,232,0)");
+      ctx.fillStyle = g;
+      ctx.fillRect(q, 0, w / 3 - 6, 170);
+    }
+}
+
+/** The office's windows on the city, either side of the company's mark: left edge and width. */
+const WINDOWS = [
+  [688, 126],
+  [916, 126],
+] as const;
+
+/** The archive's floor: rails for the machinery that shifts the stacks, and a painted bay round each group of them. */
+function archiveMarks(ctx: Ctx, H: number) {
+  for (const x of [8 * C + 9, 12 * C - 9]) floorRail(ctx, x, 0, H);
+  for (const [c, r, w, h, code] of [
+    [7, 3, 1, 2, "A2"],
+    [7, 6, 1, 2, "A3"],
+    [12, 5, 1, 2, "B1"],
+    [12, 9, 1, 2, "B2"],
+    [7, 0, 3, 1, "A1"],
+  ] as const)
+    bayMark(ctx, c * C - 1, r * C - 1, w * C + 2, h * C + 2, code);
+}
+
+/** The lab's floor: feed pipes along its walls, old spills still faintly lit, and the chamber's painted exclusion zone. */
+function labMarks(ctx: Ctx, H: number) {
+  for (const [x, y, r, rgb] of [
+    [70, 520, 46, ACID],
+    [240, 560, 44, TEAL],
+  ] as const)
+    glow(ctx, x, y, r, rgb, 0.15);
+  // Down the partition to its three vats, and down the outer wall to the chamber and the corner vats.
+  pipe(ctx, [[5.93 * C, -4], [5.93 * C, 6.6 * C]], 7, "#4f7f80");
+  pipe(ctx, [[7, -4], [7, 7 * C]], 8, "#6d5f96");
+  pipe(ctx, [[7, 7.9 * C], [7, H - 20]], 7, "#5f8a68");
+  const zone = { x: 2, y: 5.72 * C, w: 2.16 * C, h: 2.5 * C };
+  hazard(ctx, zone.x + zone.w, zone.y, 5, zone.h, "#b8962f");
+  hazard(ctx, zone.x, zone.y + zone.h, zone.w + 5, 5, "#b8962f");
 }
 
 function runner(ctx: Ctx, p: RoomPaint): boolean {
@@ -302,8 +358,8 @@ function architecture(ctx: Ctx, p: RoomPaint) {
       ctx.fillRect(x + 9, y + 8, 8, 32);
     }
   }
-  lightStrip(ctx, -4, 0, 2, H, VIOLET, 0.7, 8);
-  lightStrip(ctx, W + 2, 0, 2, H, VIOLET, 0.7, 8);
+  lightStrip(ctx, -4, 0, 2, H, TEAL, 0.3, 6);
+  lightStrip(ctx, W + 2, 0, 2, H, COLD, 0.35, 6);
   // The ledge at the front.
   const ledge = ctx.createLinearGradient(0, H, 0, H + b);
   ledge.addColorStop(0, "#39404f");
@@ -311,7 +367,7 @@ function architecture(ctx: Ctx, p: RoomPaint) {
   ledge.addColorStop(1, "#0d0e13");
   ctx.fillStyle = ledge;
   ctx.fillRect(-l, H, W + l + r, b);
-  lightStrip(ctx, 0, H + 5, W, 2, VIOLET, 0.6, 5);
+  lightStrip(ctx, 0, H + 5, W, 1.6, COLD, 0.32, 4);
   ctx.fillStyle = "rgba(0,0,0,0.5)";
   for (let x = 0; x < W; x += C) ctx.fillRect(x, H + 10, 2, b - 10);
 }
@@ -326,22 +382,23 @@ function backWall(ctx: Ctx, art: Art, W: number, t: number) {
     if (painted) ctx.drawImage(painted, x, top + 10, C, t - 14);
     else wallPanel(ctx, x, top + 10, C, t - 14);
   }
-  for (const [x, w, s] of [
-    [690, 84, 3],
-    [796, 128, 5],
-    [946, 92, 7],
-  ])
-    cityWindow(ctx, x, top + 16, w, 42, s);
-  lockerWall(ctx, 342, top + 15, 17, 3, 5);
-  ([ACID, VIOLET, TEAL, VIOLET] as const).forEach((rgb, i) => headerTank(ctx, 14 + i * 66, top + 16, 44, 44, rgb));
-  for (const y of [top + 11, top + 63]) steel(ctx, -FRAME.l, y, 26 + 296, 4, 1.15);
-  // Buttresses where the partitions meet the wall and between the windows.
-  for (const x of [6 * C + 13, 13 * C + 13]) buttress(ctx, x, top + 4, 22, t - 6);
-  for (const x of [778, 928]) buttress(ctx, x, top + 10, 12, t - 14, COLD);
-  lightStrip(ctx, -FRAME.l + 6, top + 4, 290, 3, VIOLET, 0.9);
+  WINDOWS.forEach(([x, w], i) => cityWindow(ctx, x, top + 12, w, 48, 3 + i * 4));
+  crest(ctx, 822, top + 11, 86, 52);
+  lockerWall(ctx, 342, top + 17, 17, 3, 5);
+  // The rail its picker runs on.
+  steel(ctx, 338, top + 10, 284, 4, 1.7);
+  // The lab's feed line behind its tanks, a gauge between each two.
+  pipe(ctx, [[-20, top + 56], [6 * C + 6, top + 56]], 8, "#5c6878");
+  ([ACID, VIOLET, TEAL, VIOLET] as const).forEach((rgb, i) => headerTank(ctx, 14 + i * 66, top + 14, 44, 48, rgb));
+  for (let i = 0; i < 3; i++) gauge(ctx, 69 + i * 66, top + 34, 6, -2.4 + i * 0.8);
+  // Buttresses where the partitions meet the wall.
+  for (const x of [6 * C + 13, 13 * C + 13]) buttress(ctx, x, top + 4, 22, t - 6, COLD);
+  lightStrip(ctx, -FRAME.l + 6, top + 4, 290, 3, TEAL, 0.75);
   lightStrip(ctx, 342, top + 4, 270, 3, COLD, 0.9);
   lightStrip(ctx, 684, top + 4, 360, 3, COLD, 1);
-  lightStrip(ctx, -FRAME.l, -4, W + FRAME.l + FRAME.r, 2.5, VIOLET, 0.95, 8);
+  // Skirting: steel, with one thin light.
+  steel(ctx, -FRAME.l, -8, W + FRAME.l + FRAME.r, 8, 0.95);
+  lightStrip(ctx, -FRAME.l, -3, W + FRAME.l + FRAME.r, 1.4, VIOLET, 0.6, 5);
 }
 
 // --- 4. Furniture and partitions, on the blocked tiles ---
@@ -432,7 +489,8 @@ function shade(ctx: Ctx, p: RoomPaint) {
   for (const w of shut) {
     // Only the next wing to open is lit from the open side; one behind it is darker still.
     const far = w !== shut[0];
-    darken(ctx, w, far ? 0.68 : 0.57);
+    darken(ctx, w, far ? 1.18 : 1);
+    if (!far) throughGlass(ctx, w, 1);
     ownGlow(ctx, w, far ? 0.8 : 1);
   }
   const m = ctx.getTransform();
@@ -452,11 +510,36 @@ function shade(ctx: Ctx, p: RoomPaint) {
   );
 }
 
-/** A wing with its lights out: a dark blue wash, thin enough that the room still shows through it. */
-function darken(ctx: Ctx, w: Wing, a: number) {
+/**
+ * A wing with its lights out: a dark blue wash, thinner by its inner wall, so the room still shows through it. `k`
+ * scales it; `x` and `wide` limit it to one bank of lights.
+ */
+function darken(ctx: Ctx, w: Wing, k: number, x = span(w).x0, wide = span(w).x1 - span(w).x0) {
   const { x0, x1 } = span(w);
-  ctx.fillStyle = `rgba(8,9,28,${a})`;
-  ctx.fillRect(x0, -FRAME.t, x1 - x0, ROWS * C + FRAME.t);
+  const g = ctx.createLinearGradient(x0, 0, x1, 0);
+  g.addColorStop(0, `rgba(7,8,26,${(0.6 * k).toFixed(3)})`);
+  g.addColorStop(1, `rgba(10,12,34,${(0.48 * k).toFixed(3)})`);
+  ctx.fillStyle = g;
+  ctx.fillRect(x, -FRAME.t, wide, ROWS * C + FRAME.t);
+}
+
+/** Light from the open room next door, falling through the partition's panes across a dark wing's floor. */
+function throughGlass(ctx: Ctx, w: Wing, k: number) {
+  const x = span(w).x1 - 20;
+  const reach = 150;
+  const g = ctx.createLinearGradient(x, 0, x - reach, 0);
+  g.addColorStop(0, `rgba(176,196,255,${(0.2 * k).toFixed(3)})`);
+  g.addColorStop(1, "rgba(176,196,255,0)");
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  for (let r = 0; r < ROWS - 2; r += 2) {
+    const y = r * C + 14;
+    ctx.moveTo(x, y);
+    ctx.lineTo(x, y + 38);
+    ctx.lineTo(x - reach, y + 38 + 66);
+    ctx.lineTo(x - reach, y + 52);
+  }
+  ctx.fill();
 }
 
 /** What still glows in a dark wing: screens on standby and lock lights, or the vats and what's in the chamber. */
@@ -515,10 +598,10 @@ function ownGlow(ctx: Ctx, w: Wing, k: number) {
 }
 
 /** The beam fence on a closed wing's inner wall, open where the fruit already come through that wall. */
-function barrier(ctx: Ctx, world: World, w: Wing, a: number) {
+function barrier(ctx: Ctx, world: World, w: Wing, a: number, cut = 0) {
   const [c, r] = w.corners[w.corners.length - 1];
   const fed = world.pathCells.has(`${c},${r}`);
-  beamFence(ctx, c * C + 5, ROWS, fed ? r : -1, a);
+  beamFence(ctx, c * C + 5, ROWS, fed ? r : -1, a, cut);
 }
 
 /**
@@ -551,8 +634,18 @@ function ambient(ctx: Ctx, p: RoomPaint) {
   if (lifting) lightsUp(ctx, p, lifting.wing, lifting.t);
   const dark = Boolean(lab) && (!wingOpen(world, lab!) || (lifting?.wing === lab && lifting!.t < DROP + BANK * 5));
   hangSpecimen(ctx, t, dark);
+  runPicker(ctx, world, p.low ? 0 : t);
   if (!p.low) {
-    if (!dark) VATS.forEach((f, i) => vatBubbles(ctx, f.c * C, f.r * C, t, i + 1));
+    // The liquids: only the kit's own vats have a surface to rock (a painted vat keeps its own).
+    if (!dark) {
+      const drawn = !slot(p.art, "vat");
+      VATS.forEach((f, i) => {
+        if (drawn) vatSurface(ctx, f.c * C, f.r * C, t, i + 1, BREWS[f.v]);
+        vatBubbles(ctx, f.c * C, f.r * C, t, i + 1);
+      });
+      // The chamber's warning light, breathing slowly at its foot.
+      glow(ctx, (CHAMBER.c + 1) * C + 10, (CHAMBER.r + 2) * C - 7, 26, AMBER, 0.32 + 0.22 * Math.sin(t * 1.4));
+    }
     // The records terminals' cursors.
     if (t % 1.2 < 0.6)
       for (const f of TERMINALS) {
@@ -572,6 +665,23 @@ function ambient(ctx: Ctx, p: RoomPaint) {
   });
 }
 
+/** The picker on the archive's back wall: every few seconds it slides to another cassette and reaches down to it. */
+function runPicker(ctx: Ctx, world: World, t: number) {
+  const archive = wingsOf(world).find((w) => !isLab(w));
+  const open = !archive || wingOpen(world, archive);
+  const lap = open ? t / 7 : 0;
+  const n = Math.floor(lap);
+  const u = lap - n;
+  const stop = (i: number) => 362 + ((i * 7 + 3) % 15) * 16.4;
+  const ease = (v: number) => v * v * (3 - 2 * v);
+  const x = stop(n) + (stop(n + 1) - stop(n)) * ease(clamp(u / 0.4));
+  const reach = Math.min(clamp((u - 0.42) / 0.14), clamp((0.96 - u) / 0.14));
+  ctx.save();
+  if (!open) ctx.globalAlpha *= 0.4;
+  picker(ctx, x, -FRAME.t + 11, 4 + ease(reach) * 13 * ((n * 5 + 1) % 3));
+  ctx.restore();
+}
+
 function hangSpecimen(ctx: Ctx, t: number, dark: boolean) {
   const at = specimenAt(CHAMBER.c * C, CHAMBER.r * C);
   specimen(ctx, at.x, at.y, t, dark);
@@ -579,7 +689,8 @@ function hangSpecimen(ctx: Ctx, t: number, dark: boolean) {
 
 /**
  * A wing coming on: the layers under this already show it open, so the dark is laid back over it and lifted a bank
- * at a time from the door inwards, while the fence dies and the sign turns green. Low mode lifts it all together.
+ * at a time from the door inwards. The beams draw back into their posts, the door's scanner turns green, a light
+ * runs down the new carpet and the sign unlocks. Low mode lifts the dark all together and runs nothing.
  */
 function lightsUp(ctx: Ctx, p: RoomPaint, w: Wing, t: number) {
   const { x0, x1 } = span(w);
@@ -587,34 +698,68 @@ function lightsUp(ctx: Ctx, p: RoomPaint, w: Wing, t: number) {
   const wide = (x1 - x0) / BANKS;
   const all = clamp((t - DROP) / (BANK * BANKS));
   if (p.low) {
-    if (all < 1) darken(ctx, w, 0.57 * (1 - all));
+    if (all < 1) darken(ctx, w, 1 - all);
   } else {
     for (let i = 0; i < BANKS; i++) {
       const k = bankLight(t, i);
       const x = x1 - (i + 1) * wide;
-      if (k < 1) {
-        ctx.fillStyle = `rgba(8,9,28,${(0.57 * (1 - k)).toFixed(3)})`;
-        ctx.fillRect(x, -FRAME.t, wide + 0.5, h);
-      }
-      // The bank's own flash of cold light as it catches.
-      const flash = clamp(1 - Math.abs(t - DROP - i * BANK - 0.22) / 0.3);
+      if (k < 1) darken(ctx, w, 1 - k, x, wide + 0.5);
+      // The bank's own tubes flaring as they catch, and their reflection in the floor.
+      const flash = clamp(1 - Math.abs(t - DROP - i * BANK - 0.22) / 0.34);
       if (flash > 0) {
-        const rgb = isLab(w) ? VIOLET : COLD;
+        const rgb = isLab(w) ? TEAL : COLD;
         const g = ctx.createLinearGradient(x, 0, x + wide, 0);
         g.addColorStop(0, `rgba(${rgb},0)`);
-        g.addColorStop(0.5, `rgba(${rgb},${(0.2 * flash).toFixed(3)})`);
+        g.addColorStop(0.5, `rgba(${rgb},${(0.26 * flash).toFixed(3)})`);
         g.addColorStop(1, `rgba(${rgb},0)`);
         ctx.fillStyle = g;
         ctx.fillRect(x, -FRAME.t, wide, h);
+        ctx.fillStyle = `rgba(255,255,255,${(0.36 * flash).toFixed(3)})`;
+        for (let r = 1; r < ROWS; r += 3) ctx.fillRect(x + wide / 2 - 1.5, r * C, 3, 1.4 * C);
       }
     }
-    if (all < 1) ownGlow(ctx, w, 1 - all);
+    if (all < 1) {
+      throughGlass(ctx, w, 1 - all);
+      ownGlow(ctx, w, 1 - all);
+    }
+    if (t > DROP) runLight(ctx, w, clamp((t - DROP) / (BANK * BANKS + 0.5)));
   }
-  const fence = 1 - clamp(t / DROP);
-  if (fence > 0) barrier(ctx, p.world, w, fence);
+  if (t < DROP) barrier(ctx, p.world, w, 1, clamp(t / DROP));
+  // The inner door, passed: one soft green breath.
+  const breath = Math.sin(clamp((t - DROP * 0.6) / 1.1) * Math.PI);
+  if (breath > 0) {
+    const [c, r] = w.corners[w.corners.length - 1];
+    glow(ctx, (c + 0.5) * C, (r + 0.5) * C, 110, GO, 0.45 * breath);
+  }
   const m = ctx.getTransform();
   const gone = 1 - clamp((t - OPENING + 0.7) / 0.7);
   if (gone > 0) sign(ctx, w, signSize(Math.hypot(m.a, m.b) + 0.25), gone, t > DROP * 0.5);
+}
+
+/** A light running along a new wing's carpet, from the inner door out to where the fruit will now come in. */
+function runLight(ctx: Ctx, w: Wing, u: number) {
+  if (u >= 1) return;
+  const pts = [...w.corners].reverse().map(([c, r]) => [(c + 0.5) * C, (r + 0.5) * C]);
+  const tail = 150;
+  let long = 0;
+  for (let i = 1; i < pts.length; i++) long += Math.abs(pts[i][0] - pts[i - 1][0]) + Math.abs(pts[i][1] - pts[i - 1][1]);
+  ctx.save();
+  ctx.lineJoin = ctx.lineCap = "round";
+  ctx.beginPath();
+  pts.forEach(([x, y], i) => ctx[i ? "lineTo" : "moveTo"](x, y));
+  // Three lengths laid over one another, so the front is brightest and the tail fades.
+  for (const [len, lw, css] of [
+    [tail, 38, `rgba(${VIOLET},0.22)`],
+    [tail * 0.6, 24, "rgba(206,184,255,0.24)"],
+    [tail * 0.3, 9, "rgba(255,255,255,0.6)"],
+  ] as const) {
+    ctx.setLineDash([len, long + tail * 3]);
+    ctx.lineDashOffset = -(u * (long + tail) - len);
+    ctx.lineWidth = lw;
+    ctx.strokeStyle = css;
+    ctx.stroke();
+  }
+  ctx.restore();
 }
 
 // --- 8. Particles: vapour off the vats, once the lab is open. ---
@@ -751,6 +896,7 @@ registerScene("meridian", {
     if (p.reduced) {
       const lab = wingsOf(p.world).find(isLab);
       hangSpecimen(ctx, 0, Boolean(lab && !wingOpen(p.world, lab)));
+      runPicker(ctx, p.world, 0);
     }
   },
   lights: lightsFor,
