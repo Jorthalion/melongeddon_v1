@@ -1293,10 +1293,26 @@ main[data-look] canvas.bg-ink {
     top: 0;
     height: var(--h);
   }
+  .b-end-text {
+    grid-area: text;
+  }
   [data-look] .b-end-actions {
+    /* Named here too: a phone narrower than 37rem doesn't get the rule above. */
+    grid-area: actions;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
     position: sticky;
     bottom: auto;
     top: calc(var(--h) + 0.5rem);
+  }
+}
+
+@media (orientation: landscape) and (max-height: 31.25rem) and (max-width: 37rem) {
+  /* The smallest phones sideways: more of the width for the words. */
+  .b-end {
+    grid-template-columns: 11.5rem minmax(0, 1fr);
   }
 }
 

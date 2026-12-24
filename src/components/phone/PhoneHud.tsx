@@ -1,3 +1,5 @@
+import { MarkIcon } from "@/components/marks";
+import { otherFlags, otherNotes, warningsFor } from "@/game/warnings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Crosshair, Gavel, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 import { BOARDS, CANNON, GUIDE_HOLDS, TARGET_HINT, TARGET_LABEL, TOWERS, groupOf, groupsFor, tabKinds, towerReadout } from "@/game/engine";
@@ -6,7 +8,7 @@ import { COUNTERS } from "@/game/counters";
 import { describeEnemy, fruitFromGroup } from "@/game/enemyInfo";
 import { enemySpriteSrc } from "@/game/draw";
 import { tone } from "@/game/audio";
-import { ChipPicture, WAVEBAR_EVENT, badges, unansweredIn, waveBarOn } from "@/components/ComingUpBar";
+import { ChipPicture, WAVEBAR_EVENT, badges, WarningText, unansweredIn, waveBarOn } from "@/components/ComingUpBar";
 import { checkoutCount } from "@/components/CheckoutCard";
 import { EnemyCardBody } from "@/components/EnemyCard";
 import { CardStat, DigButtons, InspectorNumbers, SHORT_NAME, TowerButtons, WaterGauge, cardState, describeStats } from "@/components/GameHUD";
@@ -128,7 +130,7 @@ function useComingUp(api: GameApi) {
   }, [phase]);
   if (!on || !live(api)) return null;
   const preview = api.comingUp();
-  return { preview, chips: chipsFor(preview.groups), missing: unansweredIn(api, preview) };
+  return { preview, chips: chipsFor(preview.groups), missing: unansweredIn(api, preview), warnings: warningsFor(preview.groups) };
 }
 
 const Threat = ({ pips }: { pips: number }) => (
@@ -143,14 +145,14 @@ const Threat = ({ pips }: { pips: number }) => (
 function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, className = "" }: PhoneHudProps & { show: number; rail?: boolean; className?: string }) {
   const up = useComingUp(api);
   if (!up) return null;
-  const { preview, chips, missing } = up;
+  const { preview, chips, missing, warnings } = up;
   const between = api.world.hud.phase !== "combat";
   const warn = missing.length + preview.flags.length > 0;
   return (
     <PhoneButton
       look={waveOpen ? "on" : "plain"}
       aria-expanded={waveOpen}
-      label={`${between ? `Next, wave ${preview.index + 1}` : "Still to come"}: ${chips.map((g) => `${g.count} ${describeEnemy(fruitFromGroup(g), api.world).name}`).join(", ") || "nothing"}. Threat ${preview.pips} of 5.`}
+      label={`${between ? `Next, wave ${preview.index + 1}` : "Still to come"}: ${chips.map((g) => `${g.count} ${describeEnemy(fruitFromGroup(g), api.world).name}`).join(", ") || "nothing"}.${warnings.length ? ` Watch for ${warnings.map((w) => w.words.toLowerCase()).join(", ")}.` : ""} Threat ${preview.pips} of 5.`}
       data-coming-up
       className={`min-w-0 overflow-hidden px-1.5 ${className}`}
       onClick={() => {
@@ -176,7 +178,11 @@ function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, c
       })}
       {chips.length > show && !(rail && warn) ? <span className={`shrink-0 text-muted ${PHONE.small}`}>+{chips.length - show}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-0.5" aria-hidden="true">
-        {warn ? <TriangleAlert className="mr-0.5 size-3.5 text-[#f2c86a]" /> : null}
+        {/* On the rail there's room for one: the unanswered triangle, else the first warning's own mark. */}
+        {warnings.slice(0, rail ? (missing.length ? 0 : 1) : 2).map((w) => (
+          <MarkIcon key={w.id} id={w.id} className="size-3.5 text-[#f2a0a8]" />
+        ))}
+        {(rail ? missing.length || (warn && !warnings.length) : warn) ? <TriangleAlert className="mr-0.5 size-3.5 text-[#f2c86a]" /> : null}
         {rail ? null : <Threat pips={preview.pips} />}
       </span>
     </PhoneButton>
@@ -189,7 +195,7 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
   const up = useComingUp(api);
   const [open, setOpen] = useState<number | null>(null);
   if (!up) return null;
-  const { preview, chips, missing } = up;
+  const { preview, chips, missing, warnings } = up;
   const between = api.world.hud.phase !== "combat";
   return (
     <PhonePanel data-phone-wave-list className="flex min-h-0 flex-1 flex-col">
@@ -199,7 +205,16 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {preview.name ? <p className={`text-muted ${PHONE.small}`}>{preview.name}</p> : null}
-        {preview.flags.map((f) => (
+        {warnings.length ? (
+          <ul data-warnings className="mt-1 flex flex-col gap-0.5" aria-label="Watch for">
+            {warnings.map((w) => (
+              <li key={w.id} className={`flex items-start gap-1 text-[#f2a0a8] ${PHONE.small}`}>
+                <WarningText w={w} said={missing.some((id) => id === w.id)} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {otherFlags(preview.flags).map((f) => (
           <p key={f} className={`mt-1 font-semibold text-[#f2a0a8] ${PHONE.small}`}>
             {f}
           </p>
@@ -222,7 +237,8 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
                   <span className={`min-w-0 flex-1 ${PHONE.small}`}>
                     {g.count} × {info.name}
                     {badges(g).map((m) => (
-                      <span key={m.text} className="block" style={{ color: m.tone }}>
+                      <span key={m.text} className="mr-1.5 inline-flex items-center gap-0.5" style={{ color: m.tone }}>
+                        <MarkIcon id={m.id} className="size-3" />
                         {m.text}
                       </span>
                     ))}
@@ -238,7 +254,7 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
           })}
           {!chips.length ? <li className={`text-muted ${PHONE.small}`}>Nothing left to come.</li> : null}
         </ul>
-        {preview.notes.map((n) => (
+        {otherNotes(preview.notes).map((n) => (
           <p key={n} className={`mt-1 text-muted ${PHONE.small}`}>
             {n}
           </p>

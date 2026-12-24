@@ -27,15 +27,15 @@ const any = (b: BuildInfo, list: TowerKind[]) => list.some((k) => b.kinds.has(k)
 const splash = (b: BuildInfo) => any(b, SPLASH) || b.upgrades.includes("juicy") || b.upgrades.includes("splatter");
 const burn = (b: BuildInfo) => any(b, BURN);
 
-export const COUNTERS: Record<CounterId, { label: string; beats: string; answers: (b: BuildInfo) => boolean }> = {
-  shell: { label: "shells", beats: "a Peeler, splash, fire or the Telescope", answers: (b) => b.kinds.has("peeler") || b.kinds.has("scope") || splash(b) || burn(b) },
-  husk: { label: "husks", beats: "splash or fire, or the Foot of the Law (freeze doesn't work; the Bell and the Still only in part)", answers: (b) => splash(b) || burn(b) || b.kinds.has("stomp") },
-  damp: { label: "damp pumpkins", beats: "direct shots or the Telescope (fire barely works)", answers: (b) => any(b, DIRECT) },
-  pit: { label: "stone pits", beats: "direct shots (splash, fire and puddles barely touch them)", answers: (b) => any(b, DIRECT) },
-  boxed: { label: "Box Cats", beats: "splash, fire, a Still, a Reading Lamp by the carpet, or an area tower", answers: (b) => splash(b) || burn(b) || any(b, AREA) },
-  gall: { label: "gall riders", beats: "anything that hits the small rider behind the pumpkin", answers: (b) => any(b, DIRECT) || splash(b) || burn(b) },
-  para: { label: "paratroopers", beats: "a tower in reach of each drop point", answers: (b) => b.dropsCovered },
-  boss: { label: "a boss", beats: "single-target damage", answers: (b) => any(b, DIRECT) },
+export const COUNTERS: Record<CounterId, { label: string; beats: string; /** The same in a few words. */ short: string; answers: (b: BuildInfo) => boolean }> = {
+  shell: { label: "shells", beats: "a Peeler, splash, fire or the Telescope", short: "a Peeler, splash or fire", answers: (b) => b.kinds.has("peeler") || b.kinds.has("scope") || splash(b) || burn(b) },
+  husk: { label: "husks", beats: "a Peeler, splash or fire, or the Foot of the Law (freeze doesn't work; the Bell and the Still only in part)", short: "a Peeler, splash or fire", answers: (b) => b.kinds.has("peeler") || splash(b) || burn(b) || b.kinds.has("stomp") },
+  damp: { label: "damp pumpkins", beats: "direct shots or the Telescope (fire barely works)", short: "direct shots, not fire", answers: (b) => any(b, DIRECT) },
+  pit: { label: "stone pits", beats: "direct shots (splash, fire and puddles barely touch them)", short: "direct shots", answers: (b) => any(b, DIRECT) },
+  boxed: { label: "Box Cats", beats: "splash, fire, a Still, a Reading Lamp by the carpet, or an area tower", short: "splash, fire or a Still", answers: (b) => splash(b) || burn(b) || any(b, AREA) },
+  gall: { label: "gall riders", beats: "anything that hits the small rider behind the pumpkin", short: "something that hits the rider", answers: (b) => any(b, DIRECT) || splash(b) || burn(b) },
+  para: { label: "paratroopers", beats: "a tower in reach of each drop point", short: "a tower by each drop point", answers: (b) => b.dropsCovered },
+  boss: { label: "a boss", beats: "single-target damage", short: "single-target damage", answers: (b) => any(b, DIRECT) },
 };
 
 /** The counters an enemy (or a wave group) needs, from its flags. */
