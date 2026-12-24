@@ -5,6 +5,7 @@ import { Crosshair, Gavel, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, 
 import { BOARDS, CANNON, GUIDE_HOLDS, TARGET_HINT, TARGET_LABEL, TOWERS, groupOf, groupsFor, tabKinds, towerReadout } from "@/game/engine";
 import { chipsFor } from "@/game/chips";
 import { COUNTERS } from "@/game/counters";
+import { withoutKeys } from "@/game/lessons";
 import { describeEnemy, fruitFromGroup } from "@/game/enemyInfo";
 import { enemySpriteSrc } from "@/game/draw";
 import { tone } from "@/game/audio";
@@ -62,25 +63,48 @@ function Purse({ api, stacked = false }: { api: GameApi; stacked?: boolean }) {
   );
 }
 
-/** Between waves, the button that starts one; during one, how far it has got. */
-function WaveButton({ api, onGesture, className = "" }: { api: GameApi; onGesture: () => void; className?: string }) {
+/**
+ * Between waves, the button that starts one; during one, how far it has got. `why` (upright, where the message line
+ * gives way to Mynxi): pressed while a lesson holds it, it says why just above itself for a few seconds.
+ */
+function WaveButton({ api, onGesture, why = false, className = "" }: { api: GameApi; onGesture: () => void; why?: boolean; className?: string }) {
   const hud = api.world.hud;
+  const [said, setSaid] = useState<{ text: string; step: string } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const t = window.setTimeout(() => setSaid(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [said]);
   if (hud.phase === "prep") {
     const held = hud.guide != null && GUIDE_HOLDS.includes(hud.guide);
-    return (
+    const button = (
       <PhoneButton
         look={held ? "plain" : "gold"}
         aria-disabled={held}
         data-start-wave
-        className={`text-base ${held ? "text-muted" : ""} ${className}`}
+        className={`text-base ${held ? "text-muted" : ""} ${why ? "w-full" : className}`}
         onClick={() => {
           onGesture();
           if (!held) tone(320, 0.08, "triangle", 0.04);
           api.startWave();
+          if (held && why) setSaid({ text: withoutKeys(hud.log), step: hud.guide ?? "" });
         }}
       >
         {hud.night !== "endless" && hud.waveCount && hud.wave === hud.waveCount ? "Start the last wave" : `Start wave ${hud.wave}`}
       </PhoneButton>
+    );
+    if (!why) return button;
+    return (
+      <div className={`relative flex min-w-0 ${className}`}>
+        {button}
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-full z-10 pb-1">
+          {held && said && said.step === hud.guide ? (
+            <PhonePanel data-held-why className="px-2 py-1.5 text-center text-sm leading-snug text-parchment">
+              {said.text}
+            </PhonePanel>
+          ) : null}
+        </div>
+      </div>
     );
   }
   const done = hud.waveSize ? Math.min(100, ((hud.waveSize - hud.left) / hud.waveSize) * 100) : 0;
@@ -621,7 +645,7 @@ export function PhoneBottom(props: PhoneHudProps & { lesson: boolean; tips: Reac
       <div className="flex items-stretch gap-1.5">
         <CardButton {...p} />
         <BackRoomButton {...p} className="w-[4.25rem]" />
-        <WaveButton {...p} className="flex-1" />
+        <WaveButton {...p} why className="flex-1" />
         <ZoomButton zoomed={zoomed} onZoom={onZoom} />
       </div>
       {/* One height for tabs and cards, a tower's panel or the coming-up list, so the board never moves when they swap. */}

@@ -14,3 +14,6 @@ export function brokeLesson(hud: Pick<Hud, "hero" | "builtKinds" | "lockedTowers
   if (hud.seeds >= need.cost) return "";
   return `The cheapest, the ${TOWERS[need.kind].name}, costs ${need.cost} seeds and you have ${hud.seeds}. Tap a cannon you've built and sell it: you get 70% back. Then build it. Or press Skip to end the lessons.`;
 }
+
+/** A message without the keys a phone doesn't have: "Control (W)" becomes "Control". */
+export const withoutKeys = (text: string) => text.replace(/ \((?:[A-Z]|Space|Esc)\)/g, "");

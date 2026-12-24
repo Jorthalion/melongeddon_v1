@@ -399,7 +399,7 @@ export function BuildFooter({
         <button
           type="button"
           aria-disabled={held}
-          title="Space: start the wave (works any time between waves)"
+          title={held ? "Held until this lesson is done: Mynxi's box says what to do" : "Space: start the wave (works any time between waves)"}
           className={`${BRASS.buttonGold} min-h-12 w-full shrink-0 rounded-lg ${backRoom ? "min-w-0 flex-1" : ""} bg-[linear-gradient(180deg,#d4b06a_0%,#8d6730_100%)] text-lg font-semibold text-ink`}
           onClick={() => {
             gesture();
