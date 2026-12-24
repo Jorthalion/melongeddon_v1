@@ -398,6 +398,8 @@ export interface Design {
   ambient?(g: G, p: RoomPaint): void;
   emitters?(world: World): Emitter[];
   lights?(world: World): RoomLight[];
+  /** Its furniture() draws the way out as well, in place of draw.ts's door. */
+  ownExit?: boolean;
 }
 const designs: Partial<Record<MapId, Design>> = {};
 /** A board's own design, over its theme. */
@@ -831,6 +833,9 @@ export function makeRoom(map: MapId, base: Theme) {
     classicShelves: (world) => !design().furniture || Boolean(BOARDS[world.hud.map].bays),
     get bay() {
       return design().bay;
+    },
+    get ownExit() {
+      return design().ownExit;
     },
     // A door that opens during the night repaints the room.
     damage: doorsOpen,

@@ -47,7 +47,7 @@ export function roomArt(): RoomArt[] {
       const list = /const DELIVERED[^=]*=\s*\[([\s\S]*?)\]/.exec(code);
       if (!list) return [];
       const from = /`(\w+):\$\{n\}`,\s*`sprites\/([\w-]+)\/\$\{n\}\.webp`/.exec(code);
-      const room = /registerScene\("(\w+)"/.exec(code);
+      const room = /(?:registerScene|designBoard)\("(\w+)"/.exec(code);
       if (!from || !room) throw new Error(`${f} has a DELIVERED list but not the usual addArt() line: teach scripts/art/files.ts how it loads`);
       return [{ room: room[1], prefix: from[1], dir: from[2], delivered: [...list[1].matchAll(/"([^"]+)"/g)].map((m) => m[1]) }];
     });
