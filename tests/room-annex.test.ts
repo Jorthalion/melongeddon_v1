@@ -50,7 +50,7 @@ const room = await import("../src/game/drawRoom.ts");
 await import("../src/game/roomBoards.ts");
 await import("../src/game/roomAnnex.ts");
 
-const SLOTS = ["floor", "wall-bay", "lamp", "entrance", "exit", "shelf-wide", "shelf", "crates", "crates-covered", "bundles", "cart", "ladder", "books-fallen"];
+const SLOTS = ["floor-boards", "wall-bay", "lamp", "entrance", "exit", "shelf-wide", "shelf", "crates", "crates-covered", "bundles", "cart", "ladder", "books-fallen"];
 
 function annex() {
   const api = createWorld(() => {}, {});

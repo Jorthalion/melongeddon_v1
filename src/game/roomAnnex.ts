@@ -216,7 +216,9 @@ function storeWall(g: G, b: WallBox, art: Art) {
   for (let i = 0; i < n; i++) {
     const x = b.x0 + i * w;
     if (bay) {
-      g.drawImage(bay, x, b.top, w, b.h);
+      // One painted storey (54 px) at a time: a tall phone's walls are two to a storey.
+      const k = Math.max(1, Math.round(b.h / 54));
+      for (let j = 0; j < k; j++) g.drawImage(bay, x, b.top + (j * b.h) / k, w, b.h / k);
       continue;
     }
     const seed = 40 + i * 17 + b.storey * 91;
@@ -437,7 +439,7 @@ designBoard("annex", {
     tile: undefined,
     floor(g, p) {
       const { w, h } = p.world;
-      const painted = slot(p.art, "floor");
+      const painted = slot(p.art, "floor-boards");
       if (painted) layTile(g, painted, w, h, 384);
       else wornFloor(g, w, h);
     },
@@ -483,7 +485,7 @@ designBoard("annex", {
       if (n === 3 && !under) {
         if (!paint("shelf-wide", x, y, C * 3, C + lift)) rack(g, x + 1, y, C * 3 - 2, lift, seed, d(3));
         const ladder = slot(art, "ladder");
-        if (ladder) fitImage(g, ladder, x + C * 2.2, y + 16, 26, 62);
+        if (ladder && r) fitImage(g, ladder, x + C * 2.2, y + 16, 26, 62);
         else if (r) libraryLadder(g, x + C * 2.2, y - 12, y + C - 5, 14, seed);
       } else if (n >= 2 && c % 2 === 0) {
         n = 2;
