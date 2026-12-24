@@ -30,7 +30,7 @@ const DELIVERED: string[] = [
   "floor-2", "floor-3", "floor-4",
   "bookcase-soaked", "bookcase-collapsed", "desk-returns", "chair-broken", "bucket", "crate", "candles",
   "books-soaked-1", "books-soaked-2", "books-soaked-3", "grate",
-  // Painted water from the owner, December 24 (trial): the game still adds its own reflections over them.
+  // Painted water from the owner, December 24, colour taken down by a fifth at Astra's request: the game still adds its own reflections over them.
   "puddle-1", "puddle-2", "puddle-3", "puddle-4",
   // Repainted by the owner, December 24 (trial): one picture each, cut from magenta; the runner made to repeat.
   "runner", "alcove",
