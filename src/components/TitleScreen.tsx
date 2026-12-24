@@ -7,6 +7,14 @@ import { HOTKEY_HELP } from "@/components/hotkeys";
 import { KEEPERS } from "@/components/keeperCards";
 import { MenuButton, MenuCard } from "@/components/ui";
 
+/** Something the player should know about their saves, over the menu's buttons. */
+export interface TitleNotice {
+  id: string;
+  title: string;
+  body: string;
+  action?: { label: string; onClick: () => void };
+}
+
 export function TitleScreen({
   settings,
   catalogue,
@@ -23,7 +31,9 @@ export function TitleScreen({
   guide,
   onTutorial,
   resume,
+  notices = [],
 }: {
+  notices?: TitleNotice[];
   /** Phones: a night that was in play when the page went away (a reload, or the phone dropping the tab). */
   resume?: { label: string; detail: string; onResume: () => void };
   settings: ReactNode;
@@ -110,6 +120,19 @@ export function TitleScreen({
       <div className="b-title-menu">
         {view === "menu" ? (
           <div ref={menuRef} data-brass className="b-case flex max-h-full flex-col gap-2 overflow-x-hidden overflow-y-auto p-3 tiny:gap-1.5 tiny:p-2" role="group" aria-label="Main menu" onKeyDown={onMenuKey}>
+            {notices.map((n) => (
+              <section key={n.id} data-save-notice={n.id} role="status" aria-labelledby={`notice-${n.id}`} className="b-inset flex-none rounded-md border border-gold/60 px-3 py-2 text-center">
+                <h2 id={`notice-${n.id}`} className="font-display text-lg leading-tight font-semibold text-gold">
+                  {n.title}
+                </h2>
+                <p className="mt-1 text-xs leading-snug text-parchment">{n.body}</p>
+                {n.action ? (
+                  <button type="button" className="mt-1 rounded px-2 py-1 text-xs text-parchment underline underline-offset-2 touch:min-h-11" onClick={n.action.onClick}>
+                    {n.action.label}
+                  </button>
+                ) : null}
+              </section>
+            ))}
             {resume ? (
               <>
                 <MenuButton gold ref={startRef} onClick={resume.onResume} onHint={hintFor("Pick the night up where you left it.")}>

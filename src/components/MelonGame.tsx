@@ -2,7 +2,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ZoomIn, ZoomOut } from "lucide-react";
 import { BOARDS, CELL, KEEPER_NAMES, RUN_KEY, SNAP_REACH, createWorld, stepWorld } from "@/game/engine";
 import { ACHIEVEMENTS_KEY } from "@/game/achievements";
-import { RUN_OWNER_KEY, claimRun, dropRun, keepRun, newRunToken, ownsRun } from "@/lib/runClaim";
+import { RUN_OWNER_KEY, asideRuns, claimRun, dropRun, keepRun, newRunToken, ownsRun, setRunAside, takeRunBack } from "@/lib/runClaim";
+import { explainRefusal } from "@/lib/runRefusal";
+import { canSaveProgress, foundDamage } from "@/lib/saves";
 import { coarsePointer } from "@/lib/inputMode";
 import { drop, load, save } from "@/lib/storage";
 import { drawRoomBeyond, drawWorld } from "@/game/draw";
@@ -24,7 +26,7 @@ import { GrandCatalogue } from "@/components/GrandCatalogue";
 import { ROOM_JOKE, RoomScreen, SIEGE_JOKE } from "@/components/RoomScreen";
 import { SettingsPanel } from "@/components/SettingsPanel";
 import { SetupScreen } from "@/components/SetupScreen";
-import { TitleScreen } from "@/components/TitleScreen";
+import { TitleScreen, type TitleNotice } from "@/components/TitleScreen";
 import { setupSummary } from "@/components/ui";
 import { NARROW_PX, closeUpZoom, edgeTap, layoutFor, phoneMode, phoneRails, type PhoneMode } from "@/lib/layout";
 import { PHONE_TOP_ROW, PhoneBottom, PhoneLeftRail, PhoneRightRail, PhoneTop, type PhoneHudProps } from "@/components/phone/PhoneHud";
@@ -404,16 +406,23 @@ export function MelonGame() {
     setElsewhereNote(true);
     if (api.world.hud.phase === "combat" && !api.world.hud.paused) api.togglePause();
   };
+  /** The night in the slot that the Title said can't be resumed: whoever takes the slot sets it aside first. */
+  const refusedRun = useRef<string | null>(null);
+  const takeSlot = () => {
+    const there = load(RUN_KEY);
+    if (there && there === refusedRun.current) setRunAside(runStore, there);
+    refusedRun.current = null;
+    runToken.current = newRunToken();
+    claimRun(runStore, runToken.current);
+  };
   /** Save the night in play, if this tab still owns the slot (claiming it for a night just started). */
   const keepNight = useRef(() => {});
   keepNight.current = () => {
-    if (!coarsePointer() || elsewhereRef.current) return;
+    // A newer version's saves are left alone, its night too.
+    if (!coarsePointer() || elsewhereRef.current || !canSaveProgress()) return;
     const raw = api.saveRun();
     if (!raw) return;
-    if (!runToken.current) {
-      runToken.current = newRunToken();
-      claimRun(runStore, runToken.current);
-    }
+    if (!runToken.current) takeSlot();
     if (!keepRun(runStore, runToken.current, raw)) goneElsewhere();
   };
   const lastPhase = useRef(hud.phase);
@@ -460,8 +469,64 @@ export function MelonGame() {
     window.addEventListener("storage", onStorage);
     return () => window.removeEventListener("storage", onStorage);
   }, [api]);
-  // Checked like Resume checks it (api.runInfo): a save this game would refuse shows no Resume button.
-  const resumable = useMemo(() => (phase0(hud.phase) ? api.runInfo(savedRun) : null), [savedRun, hud.phase, hud.keepers, hud.rooms, api]);
+  // Checked like Resume checks it (api.runInfo). A save this game would refuse shows why instead of a Resume button
+  // and stays where it is; one set aside earlier is offered again once a version can read it.
+  const atTitle = phase0(hud.phase);
+  const locked = atTitle && !canSaveProgress();
+  const resumable = useMemo(() => {
+    if (!atTitle || locked || !coarsePointer()) return null;
+    for (const raw of [savedRun, ...asideRuns(runStore)]) {
+      const info = api.runInfo(raw);
+      if (raw && info) return { ...info, raw };
+    }
+    return null;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [savedRun, atTitle, locked, hud.keepers, hud.rooms, api]);
+  const refused = useMemo(
+    () => (atTitle && !locked && savedRun && !api.runInfo(savedRun) ? explainRefusal(savedRun, api.runCheck(savedRun)) : null),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [savedRun, atTitle, locked, hud.keepers, hud.rooms, api],
+  );
+  if (atTitle) refusedRun.current = refused ? savedRun : null;
+  const [damageSeen, setDamageSeen] = useState(false);
+  const notices: TitleNotice[] = [];
+  if (locked)
+    notices.push({
+      id: "newer",
+      title: "Saved by a newer version",
+      body: `This copy of the game is older than your saves. You can play, but nothing will be saved, and nothing already saved${load(RUN_KEY) ? " (your night in play too)" : ""} will be changed. To carry on, ${isDesktopApp() ? "install the latest version." : "close every tab of the game and open it again, so it can update."}`,
+    });
+  if (refused)
+    notices.push({
+      id: "night",
+      title: "Your saved night can't be resumed",
+      body: `${refused} Your keepers, rooms, achievements and other progress are safe. The night stays saved: start a new one and it's set aside, in case a later version can read it.`,
+      action: {
+        label: "Set it aside now",
+        onClick: () => {
+          gesture();
+          const there = load(RUN_KEY);
+          if (there && there === savedRun && setRunAside(runStore, there)) {
+            drop(RUN_KEY);
+            drop(RUN_OWNER_KEY);
+          }
+          setSavedRun(load(RUN_KEY));
+        },
+      },
+    });
+  if (!locked && !damageSeen && foundDamage())
+    notices.push({
+      id: "damaged",
+      title: "Some saves were damaged",
+      body: "Part of what was saved couldn't be read. Everything that could be is still here, and a copy of the damaged part is kept on this device.",
+      action: {
+        label: "Got it",
+        onClick: () => {
+          gesture();
+          setDamageSeen(true);
+        },
+      },
+    });
 
   // Browser / phone Back steps back one screen instead of leaving the site. Away from the Title
   // the page keeps one extra history entry; each Back uses it up, does the in-game back step,
@@ -737,6 +802,7 @@ export function MelonGame() {
               : "Your first night is Mynxi's tutorial: a few short lessons, then the full setup opens."
           }
           note={hud.setupNote}
+          notices={notices}
           resume={
             resumable
               ? {
@@ -746,17 +812,20 @@ export function MelonGame() {
                     gesture();
                     tone(220, 0.08, "triangle", 0.04);
                     // The save as it is now, not as this tab first read it: another tab may have played on.
-                    const now = load(RUN_KEY);
+                    const aside = resumable.raw !== savedRun;
+                    const now = aside ? asideRuns(runStore).find((x) => x === resumable.raw) : load(RUN_KEY);
                     if (now && api.resumeRun(now)) {
                       // This tab plays the night from here: another tab still on it stops saving.
-                      runToken.current = newRunToken();
-                      claimRun(runStore, runToken.current);
+                      takeSlot();
+                      if (aside) {
+                        save(RUN_KEY, now);
+                        takeRunBack(runStore, now);
+                      }
                       elsewhereRef.current = false;
                       setRunElsewhere(false);
                     } else {
-                      drop(RUN_KEY);
-                      drop(RUN_OWNER_KEY);
-                      setSavedRun(null);
+                      // Nothing is thrown away: the Title looks again and says why.
+                      setSavedRun(load(RUN_KEY));
                     }
                   },
                 }
