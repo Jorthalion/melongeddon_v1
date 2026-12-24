@@ -67,7 +67,7 @@ function stacksNight() {
 
 const SLOTS = [
   "parquet", "runner", "runner-corner", "entrance", "exit", "balustrade", "pillar", "wall-bay", "pilaster", "sconce", "ladder",
-  "catalogue", "bookcase-double", "reading-table", "desk", "bookcase-low", "globe", "lectern", "cart", "bookcase-single", "armchair",
+  "catalogue", "bookcase-double", "reading-table", "reading-table-2", "desk", "bookcase-low", "globe", "lectern", "cart", "bookcase-single", "armchair",
 ];
 
 test("a painted piece still takes over from the code in The Stacks", () => {
