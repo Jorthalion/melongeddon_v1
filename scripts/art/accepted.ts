@@ -22,6 +22,7 @@ export const ACCEPTED: Seen = {
     "heavy-press.webp": "the gaps in its wheel and frame",
     "anim/build-pump.webp": "the gaps in its wheel and handle",
     "anim/pump.webp": "the gaps in its wheel and handle",
+    "still.webp": "the gap through its left ring, and behind the clasp",
     "sig-pump.webp": "the gaps in its wheel and handle",
     "heavy-scope.webp": "the gaps between its legs and fittings",
     "sig-scales.webp": "the links of its chains",
@@ -43,6 +44,7 @@ export const ACCEPTED: Seen = {
     "upgrade-splatter.webp": "splashes and seeds",
     "hive.webp": "the dotted trails behind its bees",
   },
+  fringe: { "freeze-barrel.webp": "the frost along its top edge" },
   repeat: {
     "tile-floor-halldoors.webp": "a checked marble floor, each tile its own square",
     "tile-floor-greathall.webp": "a laid pattern of stars",
@@ -57,20 +59,10 @@ export const ACCEPTED: Seen = {
 export const KNOWN: Seen = {
   unused: { "sig-post.webp": "nothing draws it: use it or take it out" },
   holes: {
-    "still.webp": "its dark wood and glass were eaten away with a dark background",
-    "anim/still.webp": "made from still.webp",
-    "anim/build-still.webp": "made from still.webp",
-    "prop-stacks.webp": "the dark lines of the door were eaten away with a dark background",
-    "fire-barrel.webp": "the dark wood was eaten away with a dark background",
-    "freeze-barrel.webp": "the dark wood was eaten away with a dark background",
-    "tile-shelf.webp": "the gaps round its books and planks were eaten away with a dark background",
     "prop-fountain.webp": "pinholes in the stone; too small to see on the board",
     "karl.webp": "pinholes in his armour; hard to see on the board",
   },
-  specks: {
-    "still.webp": "crumbs left by the same bad cut",
-    "prop-stacks.webp": "crumbs left by the same bad cut",
-  },
+  specks: { "prop-stacks.webp": "faint crumbs just outside its outline, left as they were" },
   fringe: { "overflow/pump.webp": "a thin pale line along parts of its edge" },
   seam: { "tile-carpet.webp": "a faint step where one carpet tile meets the next" },
   repeat: {
