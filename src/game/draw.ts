@@ -47,6 +47,7 @@ import "./roomOverflow.ts";
 import "./roomStacks.ts";
 import "./roomMeridian.ts";
 import "./roomBoards.ts";
+import { bracketLantern, doorHalo, doorStep, litDoor } from "./roomDoors.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -2033,9 +2034,18 @@ function drawCarpetEnds(
     // Already there, in the room's own layers.
   } else if (ready(roomDoor)) {
     // Wider than the Stacks' door: keep it on the board when the carpet ends at an edge.
-    const h = 70;
+    const lit = scene?.exitStep;
+    const h = lit?.size ?? 70;
     const half = (h * roomDoor.naturalWidth) / roomDoor.naturalHeight / 2;
-    blit(ctx, roomDoor, Math.max(half + 2, Math.min(world.w - half - 2, end.x - 2)), Math.max(h / 2 + 2, end.y - 12), h);
+    const x = Math.max(half + 2, Math.min(world.w - half - 2, end.x - 2));
+    const y = Math.max(h / 2 + 2, end.y - 12);
+    if (lit) {
+      const foot = y + h / 2 - 3;
+      doorHalo(ctx, x, y, h * 1.05, h * 1.05, lit.light, 0.6);
+      doorStep(ctx, x, foot, half * 2, lit.step);
+      litDoor(ctx, roomDoor, x, y, h);
+      for (const s of [-1, 1] as const) bracketLantern(ctx, x + s * (half - 3), y - h * 0.12, s, lit.light);
+    } else blit(ctx, roomDoor, x, y, h);
   } else if (ready(art.door)) {
     blit(ctx, art.door, end.x - 2, end.y - 16, 88);
   } else {

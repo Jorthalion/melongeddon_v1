@@ -1,4 +1,4 @@
-import { fitImage, roundRect } from "./drawRoom.ts";
+import { fitImage, roundRect, type StepLook } from "./drawRoom.ts";
 import { BRASS } from "./roomLibrary.ts";
 import { contactShadow } from "./roomProps.ts";
 
@@ -96,12 +96,6 @@ export function litDoor(ctx: Ctx, img: HTMLImageElement, x: number, y: number, h
   ctx.globalAlpha = 0.45;
   fitImage(ctx, img, x, y, w, h);
   ctx.restore();
-}
-
-export interface StepLook {
-  top: string;
-  face: string;
-  nose: string;
 }
 
 /** The step a way out stands on: a landing and one tread below it, with light from the door lying on them. */

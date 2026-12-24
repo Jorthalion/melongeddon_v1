@@ -552,6 +552,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       cap: "steel",
       glow: "214,232,255",
       exitGlow: "255,206,130",
+      exitStep: { step: { top: "#8f9a9c", face: "#454e51", nose: "#ffe2a4" }, size: 78 },
       dark: "#0a0b0b",
       lamps: along(22, [0.18, 0.5, 0.82], -40, { color: "216,232,255", r: 120, a: 0.24, flicker: 0 }),
       wall: masonry(["#54483c", "#5e5144", "#675a4c", "#4b4036"], "#2a231d", 6, 13, 96, (g, x, w, y, h, i, _n, b) => {
@@ -628,6 +629,8 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       trim: { dark: "#2a2622", mid: "#4c463e", light: "#70685c", edge: "#a09078" },
       cap: "stone",
       glow: "255,186,104",
+      exitGlow: "255,204,128",
+      exitStep: { step: { top: "#a39a89", face: "#4e483f", nose: "#ffe2a4" }, size: 78 },
       dark: "#090809",
       lamps: along(22, [0.16, 0.5, 0.84], -18, { color: "186,204,250", r: 116, a: 0.2, flicker: 0 }),
       wall: masonry(["#3c3832", "#48433c", "#544e45", "#605a50"], "#1a1815", 11, 27, 84, (g, x, w, y, h, i) => {

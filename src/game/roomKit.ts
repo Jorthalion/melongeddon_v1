@@ -7,7 +7,7 @@
  * Nothing here knows or changes a rule: it reads the carpet, the blocked tiles and the doors, and draws round them.
  */
 import { BOARDS, CELL, type MapId, type World } from "./engine";
-import { lowMode, ready, registerScene, rng, roundRect, texture, type Emitter, type Frame, type RoomLight, type RoomPaint, type RoomScene } from "./drawRoom.ts";
+import { lowMode, ready, registerScene, rng, roundRect, texture, type Emitter, type Frame, type RoomLight, type RoomPaint, type RoomScene, type StepLook } from "./drawRoom.ts";
 import { drawRunner, embroideredRunnerMaterial, insetRunner, lampPool, plainRunnerCorner, type Dir } from "./roomLibrary.ts";
 import { contactShadow } from "./roomProps.ts";
 
@@ -368,6 +368,8 @@ export interface Theme {
   /** The light through the way in, and the lanterns by the ways out: "r,g,b". */
   glow: string;
   exitGlow?: string;
+  /** The way out's door stands on a step this colour, lit by lanterns in exitGlow. For doors too dark or small to read. */
+  exitStep?: { step: StepLook; size?: number };
   /** How strongly the doorways shine (the Archive keeps its dark). */
   shine?: number;
   /** The runner's colour, where the board has one door in and one out; else the classic carpet stays. */
@@ -763,6 +765,7 @@ export function makeRoom(map: MapId, base: Theme) {
     kit: true,
     ownLight: true,
     frame: { ...base.frame },
+    exitStep: base.exitStep && { ...base.exitStep, light: base.exitGlow ?? base.glow },
     // The classic furniture, until a design brings its own; the Compact Stacks' bays always roll.
     classicShelves: (world) => !design().furniture || Boolean(BOARDS[world.hud.map].bays),
     // A door that opens during the night repaints the room.

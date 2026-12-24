@@ -91,6 +91,13 @@ export interface Frame {
 }
 const NO_FRAME: Frame = { l: 0, t: 0, r: 0, b: 0 };
 
+/** What the step under a way out is made of (roomDoors.ts). */
+export interface StepLook {
+  top: string;
+  face: string;
+  nose: string;
+}
+
 export interface RoomScene {
   /** Walls drawn outside the board (MelonGame fits board + frame on screen). Draw them in architecture(). */
   frame?: Frame;
@@ -108,6 +115,8 @@ export interface RoomScene {
   emitters?: (world: World) => Emitter[];
   /** The scene draws its own way out (in props()), so draw.ts leaves its door and that door's glow off. */
   ownExit?: boolean;
+  /** Stand the way out's painted door on a lit step with lanterns, its own light behind it (draw.ts does the drawing). */
+  exitStep?: { light: string; step: StepLook; size?: number };
   /** Damage that builds up over the night: the stage for this moment (an integer, 0 at the start). */
   damage?: (world: World) => number;
   /** Ground the towers: a soft shadow under each, cast away from the nearest light, and lamp light on them. */
