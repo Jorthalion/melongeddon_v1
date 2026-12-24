@@ -55,6 +55,12 @@ test("defeat: a Peeler built and sold, locked or not in the draft's lineup isn't
   }
 });
 
+test("defeat: no towers at the end: never built, or all sold", () => {
+  assert.match(why(leaks(1, {}), []).advice, /didn't build a tower/);
+  assert.match(why(leaks(4, { guard: "husk" }), [], { built: { melon: 2 } }).advice, /no towers standing at the end/);
+  assert.equal(why(leaks(4, { guard: "husk" }), []).armour, "");
+});
+
 test("defeat: too little or mixed evidence gives no suggestion", () => {
   assert.equal(why(leaks(ADVICE_STACKS - 1, { guard: "rind" })).advice, "", "one stray fruit");
   assert.equal(why([...leaks(3, { guard: "rind" }), ...leaks(3, {})]).advice, "", "half and half");
@@ -102,7 +108,8 @@ test("defeat: a real night with no towers is written down as it was lost", () =>
   assert.equal(r.lost, 4, "every stack is accounted for");
   assert.equal(r.lostTonight, 4);
   assert.ok(r.through.reduce((n, t) => n + t.count, 0) >= 4);
-  assert.equal(r.advice, "", "no towers: nothing to compare");
+  assert.match(r.advice, /You didn't build a tower/);
+  assert.equal(r.armour, "");
 });
 
 test("defeat: the record starts afresh each wave, and only copies armour still on", () => {

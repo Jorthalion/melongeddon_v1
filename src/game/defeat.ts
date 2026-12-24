@@ -19,7 +19,7 @@ export interface DefeatReasons {
   through: Array<{ name: string; count: number; lost: number; armoured: boolean; leak: Leak }>;
   /** Armour played a part ("" when the record doesn't show it). */
   armour: string;
-  /** One thing to try, or "" when the record doesn't point one way. */
+  /** One thing to try (or that nothing was built), or "" when the record doesn't point one way. */
   advice: string;
 }
 
@@ -65,9 +65,9 @@ export function defeatReasons(w: Night, dropsCovered = true): DefeatReasons | nu
   const guards = [...new Set(log.leaks.flatMap((l) => (l.guard && l.lost > 0 ? [l.guard] : [])))];
   const answers = kinds.filter((k) => guards.some((g) => COUNTERS[ARMOUR_ID[g]].answers({ kinds: new Set([k]), upgrades, dropsCovered }))).length;
   let armour = "";
-  if (lost > 0 && lostTo((l) => Boolean(l.guard)) * 2 > lost && answers <= 1) {
+  if (kinds.length && lost > 0 && lostTo((l) => Boolean(l.guard)) * 2 > lost && answers <= 1) {
     const worn = log.leaks.filter((l) => l.guard).length;
-    const had = !kinds.length ? "you had no towers standing" : `${answers ? "only 1" : "none"} of your ${kinds.length} tower${kinds.length === 1 ? "" : "s"} beats ${list(guards.map((g) => ARMOUR[g]))}`;
+    const had = `${answers ? "only 1" : "none"} of your ${kinds.length} tower${kinds.length === 1 ? "" : "s"} beats ${list(guards.map((g) => ARMOUR[g]))}`;
     armour = `Armour was a factor: ${worn} of ${log.leaks.length} still had it on, and ${had}.`;
   }
 
@@ -76,6 +76,10 @@ export function defeatReasons(w: Night, dropsCovered = true): DefeatReasons | nu
   const open = (id: CounterId) => !COUNTERS[id].answers(build);
   const most = (is: (l: Leak) => boolean) => lostTo(is) * 2 > lost;
   const found: string[] = [];
+  if (!kinds.length) {
+    const built = Object.values(w.runLog.built).some((n) => (n ?? 0) > 0);
+    found.push(built ? "You had no towers standing at the end, so nothing could stop them." : "You didn't build a tower, so nothing could stop them. Pick one, then tap the floor beside the carpet.");
+  }
   if (lost >= ADVICE_STACKS && kinds.length) {
     const bare = guards.filter((g) => open(ARMOUR_ID[g]));
     if (most((l) => Boolean(l.guard && bare.includes(l.guard)))) {
