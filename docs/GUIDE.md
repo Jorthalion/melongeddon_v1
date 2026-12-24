@@ -236,7 +236,7 @@ After the guide, the next waves show short tips. They never sit on the board: on
   - **Warnings:** up to three on the bar (all of them in a phone's list), each with its own picture, how many, and what beats it: bosses, husks, shells, damp, stone pits, Box Cats, tanks, paratroopers, gall riders, split, raw and fast fruit (corn and geese). Then Up the chute or Borrowers, and short notes for what happens mid-wave (split pumpkins cracking, Parcels dropping corn).
   - **"Your towers don't answer…":** between waves, a gentle line when nothing you've built answers something in the wave (husks and no splash or fire, shells and no Peeler, and so on). It uses the same list as the enemy card's "Beaten by".
   - **Settings › Coming up bar** turns it off.
-- **When a night is lost:** the card says which wave ended it, how many stacks it cost, what got through, and whether armour was a factor. If one thing clearly beat you and nothing you had answers it, it suggests one thing to try. If the reasons are mixed, it doesn't guess.
+- **When a night is lost:** the card says which wave ended it, how many stacks it cost, what got through, and whether armour was a factor. If one thing clearly beat you and nothing you had answers it, it suggests one thing to try. If the reasons are mixed, it doesn't guess. If you had no towers, it says so.
 - **Footer (bottom):**
   - **Start wave** (between waves) or the wave progress bar (during a wave).
   - **Build tabs:** Damage, Control, Support, your Keeper tab and Trick.

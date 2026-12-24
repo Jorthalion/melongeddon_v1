@@ -44,14 +44,14 @@ test("Mynxi's lesson card sits above the board, never over it or the Coming up b
   assert.ok(!/absolute/.test(tutor), "Mynxi's card floats over the board again");
   const game = src("MelonGame.tsx");
   const bar = game.indexOf("<ComingUpBar");
-  const box = game.indexOf("{tutorOn && !side && (!phone || showPlace) ? <MynxiTutor");
+  const box = game.indexOf("{tutorOn && !side && (!phone || (showPlace && hud.workshop == null)) ? <MynxiTutor");
   const canvas = game.indexOf("<canvas");
   assert.ok(bar >= 0 && box > bar && canvas > box, "order: Coming up bar, Mynxi, board");
   // Three places, never two at once: over the board column normally, at the head of the build column on short
   // landscape screens (the side layout), where the board column has no height to spare, and on a phone's
-  // between-wave cards above the cards (they open over the whole build side there).
+  // back room and between-wave cards above the cards (they open over the whole build side there).
   assert.equal(game.split("<MynxiTutor").length, 4);
-  assert.match(game, /\{tutorOn && !showPlace \? <MynxiTutor[^\n]*\n\s*<div className="relative min-h-0 flex-1">/);
+  assert.match(game, /\{tutorOn \? <MynxiTutor[^\n]*\n\s*<div className="relative min-h-0 flex-1">/);
   assert.match(game, /const side = [^\n]*&& !phone;/);
   // Capped and scrollable there, so a long lesson never pushes its Next button off a short screen.
   // Keyed on the lesson, so each new lesson starts scrolled to the top.
