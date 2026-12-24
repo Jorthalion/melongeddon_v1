@@ -1020,18 +1020,23 @@ function beyond(g: G, t: Theme, p: RoomPaint, ext: { t: number; b: number }) {
       // A coping along the top of the wall.
       beam(g, x0, -f.t - 7, wide, 8, t.trim);
     } else {
-      // One tall storey above, going up into the dark.
+      // Storey over storey, going up into the dark.
       const h = Math.min(Math.max(96, f.t * 2), ext.t);
       g.save();
       g.beginPath();
-      g.rect(x0, -f.t - h, wide, h);
+      g.rect(x0, top, wide, ext.t);
       g.clip();
-      t.wall(g, { x0, x1: x0 + wide, top: -f.t - h, h, foot: -f.t, storey: 1 }, p);
+      const storeys = Math.min(3, Math.ceil(ext.t / h));
+      for (let i = 0; i < storeys; i++) {
+        const foot = -f.t - i * h;
+        t.wall(g, { x0, x1: x0 + wide, top: foot - h, h, foot, storey: i + 1 }, p);
+        beam(g, x0, foot - 5, wide, 5, t.trim);
+      }
       g.restore();
-      beam(g, x0, -f.t - 5, wide, 5, t.trim);
-      const gr = g.createLinearGradient(0, -f.t, 0, -f.t - h);
+      const gr = g.createLinearGradient(0, -f.t, 0, -f.t - Math.min(ext.t, storeys * h));
       gr.addColorStop(0, "rgba(5,3,6,0.34)");
-      gr.addColorStop(1, "rgba(5,3,6,0.98)");
+      gr.addColorStop(0.45, "rgba(5,3,6,0.72)");
+      gr.addColorStop(1, "rgba(5,3,6,0.95)");
       g.fillStyle = gr;
       g.fillRect(x0, top, wide, ext.t);
     }
