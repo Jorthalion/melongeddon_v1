@@ -46,6 +46,7 @@ import { drawRoomExtension, drawRoomFloor, drawRoomLive, drawRoomOnTowers, drawR
 import "./roomOverflow.ts";
 import "./roomStacks.ts";
 import "./roomMeridian.ts";
+import "./roomBoards.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -577,7 +578,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
     ctx.restore();
   }
 
-  if (!scene) drawShelves(ctx, world, art);
+  if (!scene || scene.classicShelves?.(world)) drawShelves(ctx, world, art);
   // A room with its own runner draws it in its floor layer; every other board lays the square tiles.
   if (!ownsCarpet(world)) drawCarpet(ctx, world, art);
   // A room's carpet marks, walls, furniture and shade go over the carpet and under its door.
@@ -589,7 +590,7 @@ export function drawWorld(ctx: CanvasRenderingContext2D, world: World) {
   drawFloors(ctx, world, art);
   drawVines(ctx, world, art);
   ctx.restore();
-  if (look?.light) drawRoomLight(ctx, world, look.light);
+  if (look?.light && !scene?.ownLight) drawRoomLight(ctx, world, look.light);
   ctx.save();
   if (isBand(world)) ctx.clip(bandShape(world.points));
   ctx.restore();
