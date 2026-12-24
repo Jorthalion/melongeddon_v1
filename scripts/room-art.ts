@@ -88,7 +88,7 @@ try {
       const kept = { ...scene };
       if (scene)
         for (const [name, f] of Object.entries(kept))
-          if (typeof f === "function" && !["damage", "lights", "emitters"].includes(name))
+          if (typeof f === "function" && !["damage", "lights", "emitters", "classicShelves", "bay"].includes(name))
             scene[name] = (c: unknown, p: { art: Record<string, HTMLImageElement> }, ...rest: unknown[]) =>
               (f as (...a: unknown[]) => unknown).call(scene, c, { ...p, art: new Proxy(p.art, {
                 get(from, key) {
@@ -110,7 +110,8 @@ try {
           drawRoomBeyond(ctx, w, { t: 200, b: 200 });
         }
       }
-      if (scene) Object.assign(scene, kept);
+      // Only what was wrapped: a kit room works some of its parts out as they are asked for.
+      if (scene) for (const [name, f] of Object.entries(kept)) if (typeof f === "function" && name !== "bay") scene[name] = f;
       out.push({ board: map, scene: Boolean(scene), kit: Boolean(kept.kit), asked: [...asked].map(([k, [ok, src]]) => [k, ok, src]), drawn: [...drawn], failed: loaded.filter((m) => m.complete && !m.naturalWidth).map((m) => m.src) });
     }
     return out;
