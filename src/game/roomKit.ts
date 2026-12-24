@@ -463,7 +463,7 @@ function hem(g: G, world: World, cells: Array<[number, number]>) {
     // Darker towards the edges, a worn sheen down the middle where everyone walks.
     g.save();
     for (const [w, css] of [
-      [C - 3, "rgba(10,4,8,0.28)"],
+      [C - 3, "rgba(10,4,8,0.16)"],
       [C * 0.62, "rgba(255,226,190,0.05)"],
       [C * 0.34, "rgba(255,226,190,0.05)"],
     ] as const) {
@@ -475,7 +475,7 @@ function hem(g: G, world: World, cells: Array<[number, number]>) {
     g.restore();
     return;
   }
-  g.fillStyle = "rgba(10,4,8,0.28)";
+  g.fillStyle = "rgba(10,4,8,0.16)";
   for (const [c, r] of cells) g.fillRect(c * C, r * C, C, C);
   for (const [c, r] of cells) {
     const x = c * C;

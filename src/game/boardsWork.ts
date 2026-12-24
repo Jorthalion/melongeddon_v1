@@ -13,7 +13,7 @@ const C = CELL;
 
 designBoard("archive", {
   theme: {
-    floor: (g, p) => plankFloor(g, p.world.w, p.world.h, ["#50392a", "#58412d", "#493424", "#5f4731"], "#2a1c12", 19, 61),
+    floor: (g, p) => plankFloor(g, p.world.w, p.world.h, ["#443022", "#4b3727", "#3f2d1f", "#513c29"], "#2a1c12", 19, 61),
     wash: undefined,
   },
   ground(g) {
@@ -46,7 +46,7 @@ designBoard("archiveB", {
       for (let y = 0; y < p.world.h; y += 42)
         for (let x = -rand() * 60; x < p.world.w; ) {
           const l = 62 + rand() * 40;
-          g.fillStyle = ["#4a4d5b", "#525564", "#444754", "#5a5d6c"][Math.floor(rand() * 4)];
+          g.fillStyle = ["#42454f", "#494c57", "#3d404a", "#50535f"][Math.floor(rand() * 4)];
           g.fillRect(x, y, l - 1.6, 40.4);
           g.fillStyle = "rgba(220,226,255,0.07)";
           g.fillRect(x, y, l - 1.6, 1);

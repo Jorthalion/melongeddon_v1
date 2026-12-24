@@ -57,7 +57,7 @@ function moss(g: G, x: number, y: number, w: number, h: number, seed: number, n:
 // --- The Cloister: moonlight through a stone arcade, a mossy garth in the middle ---
 
 designBoard("loop", {
-  theme: { tile: { art: "floorCourtyard", dim: 0.36, size: 300, even: 1 }, wash: ["#767c8a", 0.62] },
+  theme: { tile: { art: "floorCourtyard", dim: 0.36, size: 300, even: 1 }, wash: ["#7c7f86", 0.8] },
   ground(g, p) {
     const n = Math.round((p.world.w + 36) / 62);
     const w = (p.world.w + 36) / n;

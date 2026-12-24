@@ -498,7 +498,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       trim: WARMSTONE,
       cap: "stone",
       glow: "255,200,124",
-      runner: { hue: "#6c36a4", sat: 0.92 },
+      runner: { hue: "#5c2e90", sat: 0.92 },
       dark: "#09080f",
       lamps: along(22, [0.14, 0.32, 0.5, 0.68, 0.86], -16, { color: "176,196,255", r: 104, a: 0.19, flicker: 0 }),
       wall: masonry(["#4a4038", "#574b40", "#65574a", "#736454"], "#241d19", 12, 30, 100, (g, x, w, y, h, i) => {
