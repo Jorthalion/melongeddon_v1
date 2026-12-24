@@ -380,6 +380,8 @@ export interface Theme {
   shadow?: number;
   /** On tall phones: open sky over the wall ([top, foot]) in place of another storey. */
   sky?: [string, string];
+  /** On tall phones, under the front edge: "dark" for a drop or a wall; else the room's floor carries on. */
+  below?: "dark";
 }
 
 /** What a board's own design adds to its theme (board*.ts). */
@@ -389,6 +391,8 @@ export interface Design {
   ground?(g: G, p: RoomPaint): void;
   /** Its own furniture on every blocked tile, in place of the classic stamps. */
   furniture?(g: G, p: RoomPaint, cells: Array<[number, number]>, dir: (x: number, y: number) => Dir): void;
+  /** One row of a rolling bay (the Compact Stacks), `w` px wide: drawn live, as it slides when its crank turns. */
+  bay?(g: G, x: number, y: number, w: number, row: number): void;
   /** Over the walls and furniture, still under every tower and fruit. */
   dress?(g: G, p: RoomPaint): void;
   ambient?(g: G, p: RoomPaint): void;
@@ -459,7 +463,7 @@ function hem(g: G, world: World, cells: Array<[number, number]>) {
     // Darker towards the edges, a worn sheen down the middle where everyone walks.
     g.save();
     for (const [w, css] of [
-      [C - 3, "rgba(10,4,8,0.2)"],
+      [C - 3, "rgba(10,4,8,0.28)"],
       [C * 0.62, "rgba(255,226,190,0.05)"],
       [C * 0.34, "rgba(255,226,190,0.05)"],
     ] as const) {
@@ -471,7 +475,7 @@ function hem(g: G, world: World, cells: Array<[number, number]>) {
     g.restore();
     return;
   }
-  g.fillStyle = "rgba(10,4,8,0.2)";
+  g.fillStyle = "rgba(10,4,8,0.28)";
   for (const [c, r] of cells) g.fillRect(c * C, r * C, C, C);
   for (const [c, r] of cells) {
     const x = c * C;
@@ -680,6 +684,64 @@ function portal(g: G, t: Theme, world: World, q: Way) {
   }
 }
 
+/** Light through a window, lying across the floor: `x` and `w` at the top, leaning by `skew`, split by its mullions. */
+export function shaft(g: G, x: number, y: number, w: number, len: number, skew: number, rgb: string, a: number, panes = 2) {
+  g.save();
+  g.globalCompositeOperation = "overlay";
+  const gr = g.createLinearGradient(0, y, 0, y + len);
+  gr.addColorStop(0, `rgba(${rgb},${a})`);
+  gr.addColorStop(0.6, `rgba(${rgb},${a * 0.55})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  const pw = w / panes;
+  // Soft edges: the same shape three times, each a little narrower.
+  for (const m of [0, 1.6, 3.2])
+    for (let k = 0; k < panes; k++) {
+      const a0 = x + k * pw + 1 + m;
+      const a1 = x + (k + 1) * pw - 1 - m;
+      g.globalAlpha = 0.45;
+      g.beginPath();
+      g.moveTo(a0, y);
+      g.lineTo(a1, y);
+      g.lineTo(a1 + skew + len * 0.04, y + len);
+      g.lineTo(a0 + skew - len * 0.04, y + len);
+      g.fill();
+    }
+  g.restore();
+}
+
+/** Narrow boards laid across the room, each its own tone and grain. */
+export function plankFloor(g: G, W: number, H: number, tones: string[], gap: string, wide: number, seed: number) {
+  const rand = rng(seed);
+  g.fillStyle = gap;
+  g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += wide) {
+    let x = -rand() * 190;
+    while (x < W) {
+      const l = 120 + rand() * 150;
+      g.fillStyle = tones[Math.floor(rand() * tones.length)];
+      g.fillRect(x, y, l - 1, wide - 1);
+      g.fillStyle = "rgba(255,225,180,0.05)";
+      g.fillRect(x, y, l - 1, 0.8);
+      g.strokeStyle = "rgba(0,0,0,0.13)";
+      g.lineWidth = 0.7;
+      g.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const gy = y + 2 + rand() * (wide - 4);
+        g.moveTo(x + rand() * 20, gy);
+        g.bezierCurveTo(x + l * 0.3, gy + (rand() - 0.5) * 3, x + l * 0.7, gy + (rand() - 0.5) * 3, x + l - rand() * 20, gy);
+      }
+      g.stroke();
+      g.fillStyle = "rgba(0,0,0,0.4)";
+      for (const nx of [x + 3, x + l - 5]) {
+        g.fillRect(nx, y + 3, 1.2, 1.2);
+        g.fillRect(nx, y + wide - 5, 1.2, 1.2);
+      }
+      x += l;
+    }
+  }
+}
+
 /** Which way a shadow falls: away from the nearest lamp (or straight down). */
 export function shadowFrom(lights: RoomLight[]) {
   return (x: number, y: number): Dir => {
@@ -762,9 +824,14 @@ export function makeRoom(map: MapId, base: Theme) {
   const scene: RoomScene = {
     kit: true,
     ownLight: true,
-    frame: { ...base.frame },
+    get frame() {
+      return theme().frame;
+    },
     // The classic furniture, until a design brings its own; the Compact Stacks' bays always roll.
     classicShelves: (world) => !design().furniture || Boolean(BOARDS[world.hud.map].bays),
+    get bay() {
+      return design().bay;
+    },
     // A door that opens during the night repaints the room.
     damage: doorsOpen,
 
@@ -972,7 +1039,17 @@ function beyond(g: G, t: Theme, p: RoomPaint, ext: { t: number; b: number }) {
   if (ext.b) {
     const y = H + f.b;
     const tile = p.art[t.tile?.art ?? "floor"];
-    if (ready(tile)) layTile(g, evened(t.tile?.art ?? "floor", tile, t.tile?.even), wide, ext.b, t.tile?.size ?? 384, x0, y);
+    if (t.below === "dark") g.fillRect(x0, y, wide, ext.b);
+    else if (t.floor) {
+      g.save();
+      g.beginPath();
+      g.rect(x0, y, wide, ext.b);
+      g.clip();
+      g.translate(x0, y);
+      g.scale(wide / W, 1);
+      t.floor(g, p);
+      g.restore();
+    } else if (ready(tile)) layTile(g, evened(t.tile?.art ?? "floor", tile, t.tile?.even), wide, ext.b, t.tile?.size ?? 384, x0, y);
     if (t.wash) {
       g.save();
       g.globalCompositeOperation = "color";

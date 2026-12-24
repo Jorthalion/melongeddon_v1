@@ -3239,6 +3239,7 @@ function drawShelves(
     return;
   }
   const bays = board.bays ?? [];
+  const scene = roomScene(world);
   for (const [c, r] of spots) {
     if (underBell(c, r)) continue;
     // The Rotunda's desk stands on its own cell: drawn by drawDoors, not as a shelf.
@@ -3254,6 +3255,12 @@ function drawShelves(
       // A rolling steel shelf unit; the bay's units slide for a moment after its crank turns.
       const anim = world.crankAnim?.bay === bay ? world.crankAnim : null;
       const dy = anim ? -anim.dir * (anim.left / 0.5) * CELL * 0.5 : 0;
+      const [c0, c1] = bays[bay].cols;
+      if (scene?.bay) {
+        // The room draws a row as one long carriage: once, at its first tile.
+        if (c === c0) scene.bay(ctx, c * CELL, r * CELL + dy, (c1 - c0 + 1) * CELL, r);
+        continue;
+      }
       if (ready(art.shelfUnit)) fit(ctx, art.shelfUnit, x, y + dy, CELL - 2, CELL - 2);
       else {
         ctx.fillStyle = "#4f5c51";
@@ -3269,6 +3276,8 @@ function drawShelves(
       }
       continue;
     }
+    // A room that draws its own bays draws the rest of its furniture too.
+    if (scene?.bay) continue;
     if (ready(furniture)) {
       // Furniture stands square (no tilt), a touch bigger or smaller cell to cell.
       ctx.save();

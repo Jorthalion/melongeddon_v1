@@ -501,9 +501,11 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       runner: { hue: "#4a2468", sat: 0.92, dim: 0.06 },
       dark: "#09080f",
       lamps: along(22, [0.14, 0.32, 0.5, 0.68, 0.86], -16, { color: "176,196,255", r: 104, a: 0.19, flicker: 0 }),
-      wall: masonry(["#4a4038", "#574b40", "#65574a", "#736454"], "#241d19", 12, 30, 76, (g, x, w, y, h, i) => {
-        archWindow(g, x + w / 2 - 15, y, 30, h - 5, WARMSTONE, NIGHT, i * 7, { pointed: true, panes: 4, stained: ["#8a2030", "#c08a30", "#2a4a9a", "#5a2a7a", "#2a6a5a"] });
-        column(g, x, y - 3, 12, h + 3, WARMSTONE);
+      wall: masonry(["#4a4038", "#574b40", "#65574a", "#736454"], "#241d19", 12, 30, 100, (g, x, w, y, h, i) => {
+        archWindow(g, x + w / 2 - 20, y - 1, 40, h - 4, WARMSTONE, NIGHT, i * 7, { pointed: true, panes: 4, stained: ["#8a2030", "#c08a30", "#2a4a9a", "#5a2a7a", "#2a6a5a"] });
+        column(g, x + 2, y - 3, 13, h + 3, WARMSTONE);
+        // A wall light on every pier.
+        lantern(g, x + 2, y + h * 0.42, "255,196,112", WARMSTONE, 0.7);
       }),
     },
   ],

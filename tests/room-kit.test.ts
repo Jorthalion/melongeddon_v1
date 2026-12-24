@@ -94,3 +94,14 @@ for (const map of KIT_BOARDS)
     assert.deepEqual(live(5000), live(6234));
     assert.equal(JSON.stringify([world.points, [...world.pathCells], [...world.shelfCells], world.w, world.h]), rules);
   });
+
+test("furniture runs take every blocked tile once and no free one", async () => {
+  const { fixtures, runs } = await import("../src/game/roomKit.ts");
+  for (const map of KIT_BOARDS) {
+    const world = night(map);
+    const own = fixtures(world);
+    const cells = [...world.shelfCells].filter((k) => !own.has(k)).map((k) => k.split(",").map(Number) as [number, number]);
+    const taken = runs(cells, 3).flatMap(([c, r, n]) => Array.from({ length: n }, (_, k) => `${c + k},${r}`));
+    assert.deepEqual(taken.sort(), cells.map((x) => x.join(",")).sort(), map);
+  }
+});

@@ -124,6 +124,8 @@ export interface RoomScene {
   ownLight?: boolean;
   /** Keep the classic furniture pictures on the blocked tiles (drawn between the floor and the carpet). */
   classicShelves?: (world: World) => boolean;
+  /** Draw one whole row of a rolling bay, in place of the classic pictures. */
+  bay?: (ctx: CanvasRenderingContext2D, x: number, y: number, w: number, row: number) => void;
 }
 
 const scenes: Partial<Record<MapId, RoomScene>> = {};
