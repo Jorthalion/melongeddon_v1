@@ -1,7 +1,9 @@
-import { useRef, useState } from "react";
+import { useState } from "react";
 import { GUIDE_STEPS, GUIDE_TALK, TOWERS, type GuideStep, type Hud } from "@/game/engine";
 import { HEAVY_SEEDS, HEAVY_WAVE } from "@/game/rules";
+import { brokeLesson, withoutKeys } from "@/game/lessons";
 import { asset } from "@/lib/asset";
+import { coarsePointer } from "@/lib/inputMode";
 import type { GameApi } from "@/components/ui";
 
 /**
@@ -19,7 +21,8 @@ const FACE: Record<Mood, string> = {
   worried: asset("sprites/mynxi-worried.webp"),
 };
 
-const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
+/** `touch`: the same lesson where there is no keyboard. (Bracketed keys come out by themselves: `withoutKeys`.) */
+const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string; touch?: string }> = {
   welcome: {
     mood: "talk",
     title: "Welcome to the Midnight Library",
@@ -44,6 +47,7 @@ const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
     mood: "cheer",
     title: "Lovely",
     text: "The Melon cannon stays picked, so another tap on the floor builds another. Tap a cannon you've built to see its ring, its stats, sell it, or open its upgrades. Esc puts it down again.",
+    touch: "The Melon cannon stays picked, so another tap on the floor builds another. Tap a cannon you've built to see its ring, its stats, sell it, or open its upgrades.",
   },
   support: {
     mood: "talk",
@@ -54,6 +58,7 @@ const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
     mood: "talk",
     title: "Six tabs, six jobs",
     text: `Damage pops, Control slows, Support makes the rest better. R is my own Card Catalogue: long reach, and every shot chains into two more fruit. Trick cannons (T) open as I level up, and Heavy cannons (Y) at wave ${HEAVY_WAVE}, or once you hold ${HEAVY_SEEDS} seeds.`,
+    touch: `Damage pops, Control slows, Support makes the rest better. Keeper is my own Card Catalogue: long reach, and every shot chains into two more fruit. Trick cannons open as I level up, and Heavy cannons at wave ${HEAVY_WAVE}, or once you hold ${HEAVY_SEEDS} seeds.`,
   },
   start: {
     mood: "point",
@@ -64,6 +69,7 @@ const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
     mood: "talk",
     title: "Here they come",
     text: "The − and + buttons up top change the speed, and P pauses so you can think. Try one, or press Next.",
+    touch: "Tap 1× to change the speed, and the pause button to stop and think. Try one, or press Next.",
   },
   combat: {
     mood: "talk",
@@ -79,6 +85,7 @@ const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
     mood: "point",
     title: "The back room",
     text: "Before wave two, open the Back room (B, or its button) and buy an upgrade. It goes on every cannon of that kind, even ones you build later. Each kind's next upgrade costs more. This first one is on the house.",
+    touch: "Before wave two, open the Back room and buy an upgrade. It goes on every cannon of that kind, even ones you build later. Each kind's next upgrade costs more. This first one is on the house.",
   },
   sell: {
     mood: "cheer",
@@ -88,7 +95,7 @@ const LESSON: Record<GuideStep, { mood: Mood; title: string; text: string }> = {
 };
 
 /** One-off remarks for the rest of the tutorial night. The first that applies is shown until dismissed. */
-const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; when: (hud: Hud, api: GameApi) => boolean }> = [
+const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; touch?: string; when: (hud: Hud, api: GameApi) => boolean }> = [
   {
     id: "victory",
     mood: "cheer",
@@ -122,6 +129,7 @@ const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; when: (
     mood: "point",
     title: "My Card Catalogue",
     text: `You can afford it now: press R and put it where its long reach covers the most carpet. One at a time.`,
+    touch: "You can afford it now: open the Keeper tab and put it where its long reach covers the most carpet. One at a time.",
     when: (h, api) =>
       h.phase === "prep" &&
       h.wave >= 3 &&
@@ -144,6 +152,9 @@ const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; when: (
   },
 ];
 
+/** Tips already dismissed. Kept outside the box: a phone draws it in two places, and a tip came back with each move. */
+const seen = new Set<string>();
+
 /**
  * The box sits in the layout above the board instead of over it, so the board (and any card)
  * shrinks to fit below and the carpet stays in sight while a lesson waits for a tap.
@@ -152,15 +163,18 @@ const TIPS: Array<{ id: string; mood: Mood; title: string; text: string; when: (
  */
 export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api: GameApi; onGesture: () => void; small?: boolean; bar?: boolean }) {
   const hud = api.world.hud;
-  const seen = useRef(new Set<string>());
   const [, setTick] = useState(0);
   /** Skip during a lesson asks first: one stray tap shouldn't end the whole guide. */
   const [asking, setAsking] = useState(false);
   if (!hud.tutorial && !hud.guide) return null;
 
   const step = hud.guide;
-  const tip = step ? null : TIPS.find((t) => !seen.current.has(t.id) && t.when(hud, api));
-  const line = step ? LESSON[step] : tip;
+  // A new tutorial night: every tip can come up again.
+  if (step === "welcome") seen.clear();
+  const tip = step ? null : TIPS.find((t) => !seen.has(t.id) && t.when(hud, api));
+  const broke = brokeLesson(hud);
+  const said: { mood: Mood; title: string; text: string; touch?: string } | null | undefined = broke ? { mood: "worried", title: "Short of seeds", text: broke } : step ? LESSON[step] : tip;
+  const line = said && coarsePointer() ? { ...said, text: withoutKeys(said.touch ?? said.text) } : said;
   if (!line) return null;
   const talk = step != null && GUIDE_TALK.includes(step);
   const at = step ? GUIDE_STEPS.indexOf(step) : -1;
@@ -241,7 +255,7 @@ export function MynxiTutor({ api, onGesture, small = false, bar = false }: { api
                 onClick={() => {
                   onGesture();
                   if (tip) {
-                    seen.current.add(tip.id);
+                    seen.add(tip.id);
                     setTick((n) => n + 1);
                   } else api.guideNext();
                 }}

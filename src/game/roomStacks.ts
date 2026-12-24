@@ -50,6 +50,7 @@ import {
   wingback,
   type Dir,
 } from "./roomLibrary.ts";
+import { bracketLantern, doorHalo, doorStep, doorwayLight, gatePiers, litDoor } from "./roomDoors.ts";
 
 const C = CELL;
 
@@ -249,7 +250,11 @@ function architecture(ctx: CanvasRenderingContext2D, p: RoomPaint) {
   sideShelves(ctx, W, r, xBot + 7, H, W, 53);
   const entry = slot(art, "entrance");
   if (entry) fitImage(ctx, entry, -l / 2, (eTop + eBot) / 2, l + 10, eBot - eTop + 18);
-  else grandDoorway(ctx, -1, 0, l, eTop, eBot, true);
+  else {
+    grandDoorway(ctx, -1, 0, l, eTop, eBot, true);
+    gatePiers(ctx, 6, eTop, eBot, { dark: "#26140a", mid: "#5e3820", light: "#99653a", lamp: "255,200,116" });
+  }
+  doorwayLight(ctx, -l, eTop, eBot, 3.4 * C, "255,206,140", 0.62);
   const exit = slot(art, "exit");
   if (exit) fitImage(ctx, exit, W + r / 2, (xTop + xBot) / 2, r + 10, xBot - xTop + 18);
   else grandDoorway(ctx, 1, W, r, xTop, xBot, false);
@@ -417,7 +422,7 @@ function props(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number
       continue;
     }
     if (key === "8,8" && take("8,8", "9,8")) {
-      if (!own("reading-table", 8, 8, 2, 1)) {
+      if (!own("reading-table-2", 8, 8, 2, 1)) {
         leatherChair(ctx, x + 70, y + 4, -0.42, 2, 17);
         readingTable(ctx, x + 4, y + 10, 2 * C - 8, 30, 27, dir(x + C, y + C));
         brassLamp(ctx, 8.4 * C, y + 24, 1.3);
@@ -450,6 +455,18 @@ function props(ctx: CanvasRenderingContext2D, p: RoomPaint, cells: Array<[number
         freestandingCase(ctx, x + 3, y, C - 6, c * 13 + r * 7, dir(cx, cy), (c + r) % 3);
     }
   }
+  wayOut(ctx, p);
+}
+
+/** The way out: the library's own door on a walnut step with a brass nose, lit round its frame, a lantern each side. */
+function wayOut(ctx: CanvasRenderingContext2D, p: RoomPaint) {
+  const end = p.world.points[p.world.points.length - 1];
+  const x = end.x - 2;
+  doorHalo(ctx, x, end.y - 14, 66, 84, "255,186,100", 0.5);
+  doorStep(ctx, x, end.y + 22, 60, { top: "#6a4022", face: "#2c170c", nose: BRASS.light });
+  const door = p.art.door;
+  if (ready(door)) litDoor(ctx, door, x, end.y - 16, 88);
+  for (const s of [-1, 1] as const) bracketLantern(ctx, x + s * 24, end.y - 26, s, "255,196,110");
 }
 
 // --- 5. Shade ---
@@ -686,5 +703,6 @@ registerScene("stacks", {
   shade,
   lights: lightsFor,
   emitters,
+  ownExit: true,
   grounding: { shadow: 0.45, light: 0.4 },
 });

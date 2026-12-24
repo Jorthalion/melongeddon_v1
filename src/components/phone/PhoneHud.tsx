@@ -1,12 +1,15 @@
+import { MarkIcon } from "@/components/marks";
+import { otherFlags, otherNotes, warningsFor } from "@/game/warnings";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Crosshair, Gavel, IdCard, Menu, Pause, Play, TriangleAlert, Wrench, X, ZoomIn, ZoomOut } from "lucide-react";
 import { BOARDS, CANNON, GUIDE_HOLDS, TARGET_HINT, TARGET_LABEL, TOWERS, groupOf, groupsFor, tabKinds, towerReadout } from "@/game/engine";
 import { chipsFor } from "@/game/chips";
 import { COUNTERS } from "@/game/counters";
+import { withoutKeys } from "@/game/lessons";
 import { describeEnemy, fruitFromGroup } from "@/game/enemyInfo";
 import { enemySpriteSrc } from "@/game/draw";
 import { tone } from "@/game/audio";
-import { ChipPicture, WAVEBAR_EVENT, badges, unansweredIn, waveBarOn } from "@/components/ComingUpBar";
+import { ChipPicture, WAVEBAR_EVENT, badges, WarningText, unansweredIn, waveBarOn } from "@/components/ComingUpBar";
 import { checkoutCount } from "@/components/CheckoutCard";
 import { EnemyCardBody } from "@/components/EnemyCard";
 import { CardStat, DigButtons, InspectorNumbers, SHORT_NAME, TowerButtons, WaterGauge, cardState, describeStats } from "@/components/GameHUD";
@@ -60,25 +63,48 @@ function Purse({ api, stacked = false }: { api: GameApi; stacked?: boolean }) {
   );
 }
 
-/** Between waves, the button that starts one; during one, how far it has got. */
-function WaveButton({ api, onGesture, className = "" }: { api: GameApi; onGesture: () => void; className?: string }) {
+/**
+ * Between waves, the button that starts one; during one, how far it has got. `why` (upright, where the message line
+ * gives way to Mynxi): pressed while a lesson holds it, it says why just above itself for a few seconds.
+ */
+function WaveButton({ api, onGesture, why = false, className = "" }: { api: GameApi; onGesture: () => void; why?: boolean; className?: string }) {
   const hud = api.world.hud;
+  const [said, setSaid] = useState<{ text: string; step: string } | null>(null);
+  useEffect(() => {
+    if (!said) return;
+    const t = window.setTimeout(() => setSaid(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [said]);
   if (hud.phase === "prep") {
     const held = hud.guide != null && GUIDE_HOLDS.includes(hud.guide);
-    return (
+    const button = (
       <PhoneButton
         look={held ? "plain" : "gold"}
         aria-disabled={held}
         data-start-wave
-        className={`text-base ${held ? "text-muted" : ""} ${className}`}
+        className={`text-base ${held ? "text-muted" : ""} ${why ? "w-full" : className}`}
         onClick={() => {
           onGesture();
           if (!held) tone(320, 0.08, "triangle", 0.04);
           api.startWave();
+          if (held && why) setSaid({ text: withoutKeys(hud.log), step: hud.guide ?? "" });
         }}
       >
         {hud.night !== "endless" && hud.waveCount && hud.wave === hud.waveCount ? "Start the last wave" : `Start wave ${hud.wave}`}
       </PhoneButton>
+    );
+    if (!why) return button;
+    return (
+      <div className={`relative flex min-w-0 ${className}`}>
+        {button}
+        <div role="status" className="pointer-events-none absolute inset-x-0 bottom-full z-10 pb-1">
+          {held && said && said.step === hud.guide ? (
+            <PhonePanel data-held-why className="px-2 py-1.5 text-center text-sm leading-snug text-parchment">
+              {said.text}
+            </PhonePanel>
+          ) : null}
+        </div>
+      </div>
     );
   }
   const done = hud.waveSize ? Math.min(100, ((hud.waveSize - hud.left) / hud.waveSize) * 100) : 0;
@@ -128,7 +154,7 @@ function useComingUp(api: GameApi) {
   }, [phase]);
   if (!on || !live(api)) return null;
   const preview = api.comingUp();
-  return { preview, chips: chipsFor(preview.groups), missing: unansweredIn(api, preview) };
+  return { preview, chips: chipsFor(preview.groups), missing: unansweredIn(api, preview), warnings: warningsFor(preview.groups) };
 }
 
 const Threat = ({ pips }: { pips: number }) => (
@@ -143,14 +169,14 @@ const Threat = ({ pips }: { pips: number }) => (
 function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, className = "" }: PhoneHudProps & { show: number; rail?: boolean; className?: string }) {
   const up = useComingUp(api);
   if (!up) return null;
-  const { preview, chips, missing } = up;
+  const { preview, chips, missing, warnings } = up;
   const between = api.world.hud.phase !== "combat";
   const warn = missing.length + preview.flags.length > 0;
   return (
     <PhoneButton
       look={waveOpen ? "on" : "plain"}
       aria-expanded={waveOpen}
-      label={`${between ? `Next, wave ${preview.index + 1}` : "Still to come"}: ${chips.map((g) => `${g.count} ${describeEnemy(fruitFromGroup(g), api.world).name}`).join(", ") || "nothing"}. Threat ${preview.pips} of 5.`}
+      label={`${between ? `Next, wave ${preview.index + 1}` : "Still to come"}: ${chips.map((g) => `${g.count} ${describeEnemy(fruitFromGroup(g), api.world).name}`).join(", ") || "nothing"}.${warnings.length ? ` Watch for ${warnings.map((w) => w.words.toLowerCase()).join(", ")}.` : ""} Threat ${preview.pips} of 5.`}
       data-coming-up
       className={`min-w-0 overflow-hidden px-1.5 ${className}`}
       onClick={() => {
@@ -174,9 +200,13 @@ function ComingUp({ api, onGesture, waveOpen, setWaveOpen, show, rail = false, c
           </span>
         );
       })}
-      {chips.length > show && !(rail && warn) ? <span className={`shrink-0 text-muted ${PHONE.small}`}>+{chips.length - show}</span> : null}
+      {chips.length > show && !(rail && (warn || warnings.length > 0)) ? <span className={`shrink-0 text-muted ${PHONE.small}`}>+{chips.length - show}</span> : null}
       <span className="ml-auto flex shrink-0 items-center gap-0.5" aria-hidden="true">
-        {warn ? <TriangleAlert className="mr-0.5 size-3.5 text-[#f2c86a]" /> : null}
+        {/* On the rail there's room for one: the unanswered triangle, else the first warning's own mark. */}
+        {warnings.slice(0, rail ? (missing.length ? 0 : 1) : 2).map((w) => (
+          <MarkIcon key={w.id} id={w.id} className="size-3.5 text-[#f2a0a8]" />
+        ))}
+        {(rail ? missing.length || (warn && !warnings.length) : warn) ? <TriangleAlert className="mr-0.5 size-3.5 text-[#f2c86a]" /> : null}
         {rail ? null : <Threat pips={preview.pips} />}
       </span>
     </PhoneButton>
@@ -189,7 +219,7 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
   const up = useComingUp(api);
   const [open, setOpen] = useState<number | null>(null);
   if (!up) return null;
-  const { preview, chips, missing } = up;
+  const { preview, chips, missing, warnings } = up;
   const between = api.world.hud.phase !== "combat";
   return (
     <PhonePanel data-phone-wave-list className="flex min-h-0 flex-1 flex-col">
@@ -199,7 +229,16 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
       </div>
       <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-2 pb-2">
         {preview.name ? <p className={`text-muted ${PHONE.small}`}>{preview.name}</p> : null}
-        {preview.flags.map((f) => (
+        {warnings.length ? (
+          <ul data-warnings className="mt-1 flex flex-col gap-0.5" aria-label="Watch for">
+            {warnings.map((w) => (
+              <li key={w.id} className={`flex items-start gap-1 text-[#f2a0a8] ${PHONE.small}`}>
+                <WarningText w={w} said={missing.some((id) => id === w.id)} />
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        {otherFlags(preview.flags).map((f) => (
           <p key={f} className={`mt-1 font-semibold text-[#f2a0a8] ${PHONE.small}`}>
             {f}
           </p>
@@ -222,7 +261,8 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
                   <span className={`min-w-0 flex-1 ${PHONE.small}`}>
                     {g.count} × {info.name}
                     {badges(g).map((m) => (
-                      <span key={m.text} className="block" style={{ color: m.tone }}>
+                      <span key={m.text} className="mr-1.5 inline-flex items-center gap-0.5" style={{ color: m.tone }}>
+                        <MarkIcon id={m.id} className="size-3" />
                         {m.text}
                       </span>
                     ))}
@@ -238,7 +278,7 @@ function WaveList({ api, onGesture, onClose }: { api: GameApi; onGesture: () => 
           })}
           {!chips.length ? <li className={`text-muted ${PHONE.small}`}>Nothing left to come.</li> : null}
         </ul>
-        {preview.notes.map((n) => (
+        {otherNotes(preview.notes).map((n) => (
           <p key={n} className={`mt-1 text-muted ${PHONE.small}`}>
             {n}
           </p>
@@ -364,6 +404,7 @@ function Objection({ api, onGesture, className = "" }: PartProps) {
       look={why ? "plain" : "gold"}
       label={why ? `Objection! ${why}` : `Objection! ${hud.objections} left this wave`}
       aria-disabled={Boolean(why)}
+      data-objection
       className={className}
       onClick={() => {
         onGesture();
@@ -504,7 +545,8 @@ function Log({ api, lines, stats = false }: { api: GameApi; lines: string; stats
   const hud = api.world.hud;
   const said = (
     <p className={lines} role="status">
-      {hud.log}
+      {/* The narrow rail: he is the keeper on screen, so his name isn't worth a line. */}
+      {stats ? hud.log.replace(/^Legal Elf: /, "") : hud.log}
     </p>
   );
   if (!stats) return <div className={`min-h-0 overflow-hidden ${PHONE.small}`}>{said}</div>;
@@ -526,30 +568,33 @@ export function PhoneLeftRail(props: PhoneHudProps & { width: number; tips: Reac
   const { api, onGesture, zoomed, onZoom, width } = props;
   const p = { api, onGesture };
   const on = live(api);
+  // The Legal Elf has one more row of buttons: everything sits closer, so his message still gets its lines.
+  const tight = api.world.hud.hero === "elf";
   return (
     <aside
       aria-label="Night"
       data-board-controls
       data-brass
       data-phone-rail="left"
-      className={`flex min-h-0 shrink-0 flex-col gap-1 overflow-x-hidden overflow-y-auto ${PHONE.rail}`}
+      className={`flex min-h-0 shrink-0 flex-col ${tight ? "gap-0.5" : "gap-1"} overflow-x-hidden overflow-y-auto ${PHONE.rail}`}
       style={{ width: `calc(${width}px + env(safe-area-inset-left))`, paddingLeft: `calc(0.25rem + env(safe-area-inset-left))`, paddingRight: "0.25rem", paddingTop: `${PAD}top))`, paddingBottom: `${PAD}bottom))` }}
     >
-      <PhonePanel className="shrink-0 px-2 py-1">
+      <PhonePanel className={`shrink-0 px-2 ${tight ? "" : "py-1"}`}>
         <Purse api={api} stacked />
       </PhonePanel>
       <WaveButton {...p} className="shrink-0" />
       {on ? <ComingUp {...props} show={1} rail className="shrink-0" /> : null}
-      <div className="grid shrink-0 grid-cols-2 gap-1">
+      <div className={`grid shrink-0 grid-cols-2 ${tight ? "gap-x-1 gap-y-0.5" : "gap-1"}`}>
         {on ? <PauseButton {...p} /> : null}
         {on ? <SpeedButton {...p} /> : null}
         <MenuButton {...p} />
         <CardButton {...p} />
         {on ? <BackRoomButton {...p} icon={width > 110} /> : null}
         {on ? <ZoomButton zoomed={zoomed} onZoom={onZoom} /> : null}
-        <Objection {...p} className="col-span-2" />
+        {/* A waiting tip shares the Objection's row, so the message line under them stays on the screen. */}
+        <Objection {...p} className="col-span-2 [&:has(+[data-tip-dock]:not(:empty))]:col-span-1" />
+        {props.tips}
       </div>
-      {props.tips}
       <Log api={api} lines="text-parchment" stats />
     </aside>
   );
@@ -605,7 +650,7 @@ export function PhoneBottom(props: PhoneHudProps & { lesson: boolean; tips: Reac
       <div className="flex items-stretch gap-1.5">
         <CardButton {...p} />
         <BackRoomButton {...p} className="w-[4.25rem]" />
-        <WaveButton {...p} className="flex-1" />
+        <WaveButton {...p} why className="flex-1" />
         <ZoomButton zoomed={zoomed} onZoom={onZoom} />
       </div>
       {/* One height for tabs and cards, a tower's panel or the coming-up list, so the board never moves when they swap. */}

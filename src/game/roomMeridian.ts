@@ -17,6 +17,7 @@
 import { BOARDS, CELL, type Wing, type World } from "./engine";
 import { addArt, fitImage, ready, registerScene, rng, texture, type Art, type Emitter, type Frame, type RoomLight, type RoomPaint } from "./drawRoom.ts";
 import { wingOpen } from "./drawMeridian.ts";
+import { doorHalo, doorwayLight } from "./roomDoors.ts";
 import {
   ACID,
   ALARM,
@@ -458,10 +459,28 @@ function exitDoor(ctx: Ctx, p: RoomPaint) {
   const end = p.world.points[p.world.points.length - 1];
   const x = end.x - 32;
   const y = end.y - 60;
+  doorHalo(ctx, x + 29, y + 40, 64, 84, GO, 0.34);
   const img = slot(p.art, "exit");
   if (img) fitImage(ctx, img, x + 29, y + 41, 58, 82);
   else executiveDoor(ctx, x, y, 58, 82);
-  glow(ctx, x + 29, y + 50, 80, VIOLET, 0.26);
+  // Lit from its own frame in the green that means "open" everywhere on this board, and named.
+  for (const q of [x - 1, x + 56]) lightStrip(ctx, q, y + 14, 3, 66, GO, 0.95, 9);
+  lightStrip(ctx, x + 2, y + 82, 54, 2.5, GO, 1, 12);
+  litSign(ctx, x + 29, y - 5, 46, "EXIT", GO);
+}
+
+/** A small lit sign over a doorway. The words help up close; the lit colour does the work on a phone. */
+function litSign(ctx: Ctx, x: number, y: number, w: number, text: string, rgb: string) {
+  glow(ctx, x, y, w * 0.8, rgb, 0.4);
+  ctx.fillStyle = "#07090e";
+  ctx.fillRect(x - w / 2 - 1.5, y - 8.5, w + 3, 17);
+  ctx.fillStyle = `rgba(${rgb},0.95)`;
+  ctx.fillRect(x - w / 2, y - 7, w, 14);
+  ctx.fillStyle = "#07130d";
+  ctx.font = "800 11px 'Outfit Variable', Outfit, sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText(text, x, y + 0.8);
 }
 
 /** Draw something round a doorway. The way in on the west edge has no wall tile, so it's squeezed into the frame. */
@@ -508,6 +527,13 @@ function shade(ctx: Ctx, p: RoomPaint) {
       scanField(ctx, x, y, i === ways.length - 1);
     }),
   );
+  // Cold light from the corridor, falling in along the runner where the fruit come in now.
+  const live = ways[ways.length - 1];
+  if (live) {
+    const [c, r] = live;
+    doorwayLight(ctx, c > 0 ? (c + 1) * C : 0, r * C, (r + 1) * C, 3.4 * C, COLD, 0.6);
+    if (c > 0) litSign(ctx, (c + 0.5) * C, r * C - 51, 46, "ENTRY", ALARM);
+  }
 }
 
 /**

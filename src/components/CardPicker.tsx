@@ -26,6 +26,7 @@ import { RotateCw, Sparkles, Weight, Zap, type LucideIcon } from "lucide-react";
 import { offersReplay, victoryAction } from "@/game/keys";
 import { loseLine, winLine } from "@/game/keeperVoice";
 import { tone } from "@/game/audio";
+import { DefeatReasons } from "@/components/DefeatReasons";
 import { Dialog } from "@/components/Dialog";
 import { NewUnlocks } from "@/components/Bookmarks";
 import { NightRewards } from "@/components/GrandCatalogue";
@@ -244,6 +245,7 @@ export function CardOverlay({
         {hudPhase === "defeat" ? (
           <EndCard
             title="The carpet won."
+            why={<DefeatReasons api={api} />}
             body={
               hud.night === "endless"
                 ? `You held ${hud.wave - 1} wave${hud.wave === 2 ? "" : "s"}. Your endless best is ${hud.endlessBest}. ${loseLine(hud.hero ?? "mynxi", hud.map)}`
@@ -275,6 +277,7 @@ function EndCard({
   won = false,
   title,
   body,
+  why,
   action,
   onAction,
   unlocks = [],
@@ -286,6 +289,8 @@ function EndCard({
   won?: boolean;
   title: string;
   body: string;
+  /** Lost: what the record shows beat them. */
+  why?: ReactNode;
   action: string;
   onAction: () => void;
   unlocks?: BookmarkId[];
@@ -302,8 +307,12 @@ function EndCard({
       <img src={keeperPortrait(keeper, hud.keepers[keeper.id].xp)} alt="" className="b-end-art" />
       <div className="b-end-text min-w-0">
         <p className="text-xs tracking-[0.18em] text-gold uppercase">{nightAndRoom(hud)}</p>
-        <h2 id="card-title" role="status" className="mt-0.5 font-display text-3xl leading-tight font-semibold sm:text-4xl tiny:text-2xl">{title}</h2>
-        <p className="mt-2 text-[0.9375rem] leading-snug text-muted">{body}</p>
+        <h2 id="card-title" role="status" className="mt-0.5 font-display text-3xl leading-tight font-semibold sm:text-4xl tiny:text-2xl phoneland:text-xl">{title}</h2>
+        {/* On a phone held sideways only a few lines show at once: what beat you comes first there. */}
+        <div className="flex flex-col phoneland:flex-col-reverse">
+          <p className="mt-2 text-[0.9375rem] leading-snug text-muted">{body}</p>
+          {why}
+        </div>
         <XpSummary hud={hud} />
         <NewUnlocks ids={unlocks} maps={maps} />
         <NightRewards hud={hud} />
