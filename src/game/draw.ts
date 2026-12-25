@@ -48,7 +48,12 @@ import "./roomOverflow.ts";
 import "./roomStacks.ts";
 import "./roomMeridian.ts";
 import "./roomBoards.ts";
+import "./boardsReading.ts";
+import "./boardsHalls.ts";
+import "./boardsWork.ts";
+import "./boardsOpen.ts";
 import { bracketLantern, doorHalo, doorStep, litDoor } from "./roomDoors.ts";
+import "./roomAnnex.ts";
 import { drawBrawl, drawDropMarker, drawFountain, drawHedge, drawParachute, drawSiegeShape, drawStatue, flagstones, siegeLookOf } from "./drawSiege.ts";
 
 /** The picture for a Coming up chip: the enemy's own sprite (its look, as the board draws it). */
@@ -3252,6 +3257,7 @@ function drawShelves(
     return;
   }
   const bays = board.bays ?? [];
+  const scene = roomScene(world);
   for (const [c, r] of spots) {
     if (underBell(c, r)) continue;
     // The Rotunda's desk stands on its own cell: drawn by drawDoors, not as a shelf.
@@ -3267,6 +3273,12 @@ function drawShelves(
       // A rolling steel shelf unit; the bay's units slide for a moment after its crank turns.
       const anim = world.crankAnim?.bay === bay ? world.crankAnim : null;
       const dy = anim ? -anim.dir * (anim.left / 0.5) * CELL * 0.5 : 0;
+      const [c0, c1] = bays[bay].cols;
+      if (scene?.bay) {
+        // The room draws a row as one long carriage: once, at its first tile.
+        if (c === c0) scene.bay(ctx, c * CELL, r * CELL + dy, (c1 - c0 + 1) * CELL, r);
+        continue;
+      }
       if (ready(art.shelfUnit)) fit(ctx, art.shelfUnit, x, y + dy, CELL - 2, CELL - 2);
       else {
         ctx.fillStyle = "#4f5c51";
@@ -3282,6 +3294,8 @@ function drawShelves(
       }
       continue;
     }
+    // A room that draws its own bays draws the rest of its furniture too.
+    if (scene?.bay) continue;
     if (ready(furniture)) {
       // Furniture stands square (no tilt), a touch bigger or smaller cell to cell.
       ctx.save();

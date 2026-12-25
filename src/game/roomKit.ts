@@ -382,6 +382,8 @@ export interface Theme {
   shadow?: number;
   /** On tall phones: open sky over the wall ([top, foot]) in place of another storey. */
   sky?: [string, string];
+  /** On tall phones, under the front edge: "dark" for a drop or a wall; else the room's floor carries on. */
+  below?: "dark";
 }
 
 /** What a board's own design adds to its theme (board*.ts). */
@@ -391,11 +393,15 @@ export interface Design {
   ground?(g: G, p: RoomPaint): void;
   /** Its own furniture on every blocked tile, in place of the classic stamps. */
   furniture?(g: G, p: RoomPaint, cells: Array<[number, number]>, dir: (x: number, y: number) => Dir): void;
+  /** One row of a rolling bay (the Compact Stacks), `w` px wide: drawn live, as it slides when its crank turns. */
+  bay?(g: G, x: number, y: number, w: number, row: number): void;
   /** Over the walls and furniture, still under every tower and fruit. */
   dress?(g: G, p: RoomPaint): void;
   ambient?(g: G, p: RoomPaint): void;
   emitters?(world: World): Emitter[];
   lights?(world: World): RoomLight[];
+  /** Its furniture() draws the way out as well, in place of draw.ts's door. */
+  ownExit?: boolean;
 }
 const designs: Partial<Record<MapId, Design>> = {};
 /** A board's own design, over its theme. */
@@ -455,13 +461,123 @@ function seat(g: G, world: World, pal: Pal) {
   g.restore();
 }
 
+/** Tiles beside a slanted carpet that show and take nothing. */
+export const kerbCells = (world: World) => new Set([...world.vergeCells].filter((k) => !world.pathCells.has(k) && !world.shelfCells.has(k)));
+/**
+ * The tiles a slanted carpet half-covers, which take no tower ("Too close to the carpet"): the kerb's stones carry on
+ * over them, sunk halfway into the floor, with one fine line where the refused tiles end and the open floor begins.
+ */
+function vergeKerb(g: G, world: World, pal: Pal) {
+  const on = kerbCells(world);
+  if (!on.size) return;
+  const cells = [...on].map((k) => k.split(",").map(Number));
+  const joined = (c: number, r: number) => on.has(`${c},${r}`) || world.pathCells.has(`${c},${r}`);
+  g.save();
+  g.globalAlpha = 0.6;
+  for (const [c, r] of cells) {
+    courses(g, c * C, r * C, C, C, [pal.mid, pal.mid, pal.light], pal.dark, 16, 32, c * 31 + r * 7, 0.08);
+    g.fillStyle = "rgba(6,5,8,0.3)";
+    g.fillRect(c * C, r * C, C, C);
+  }
+  const edge = (css: string, a: number, w: number, inset: number) => {
+    g.strokeStyle = css;
+    g.globalAlpha = a;
+    g.lineWidth = w;
+    g.beginPath();
+    for (const [c, r] of cells) {
+      const [x0, y0, x1, y1] = [c * C + inset, r * C + inset, (c + 1) * C - inset, (r + 1) * C - inset];
+      if (!joined(c, r - 1)) g.moveTo(x0, y0), g.lineTo(x1, y0);
+      if (!joined(c, r + 1)) g.moveTo(x0, y1), g.lineTo(x1, y1);
+      if (!joined(c - 1, r)) g.moveTo(x0, y0), g.lineTo(x0, y1);
+      if (!joined(c + 1, r)) g.moveTo(x1, y0), g.lineTo(x1, y1);
+    }
+    g.stroke();
+  };
+  edge("#000", 0.45, 2.4, 0);
+  edge(pal.edge, 0.5, 1, 1.4);
+  g.restore();
+}
+
+/** Open floor on a shelf track: not the cranks, which show themselves. */
+export function trackFloor(world: World): Set<string> {
+  const cranks = new Set((BOARDS[world.hud.map].bays ?? []).map((b) => `${b.crank[0]},${b.crank[1]}`));
+  return new Set([...world.trackCells].filter((k) => !cranks.has(k) && !world.pathCells.has(k) && !world.shelfCells.has(k)));
+}
+/**
+ * The Compact Stacks: open floor that a crank could roll the carpet across, so nothing may stand there. A sunk steel
+ * bed with rails and a hazard edge: "keep clear" in shape as well as colour.
+ */
+function keepClear(g: G, world: World) {
+  const on = trackFloor(world);
+  if (!on.size) return;
+  const cells = [...on].map((k) => k.split(",").map(Number));
+  const next = (c: number, r: number) => on.has(`${c},${r}`) || world.pathCells.has(`${c},${r}`);
+  const bay = (c: number, r: number) => (BOARDS[world.hud.map].bays ?? []).some((b) => c >= b.cols[0] && c <= b.cols[1] && r >= b.rows[0] && r <= b.rows[1]);
+  g.save();
+  for (const [c, r] of cells) {
+    const x = c * C;
+    const y = r * C;
+    g.fillStyle = "#14191b";
+    g.fillRect(x, y, C, C);
+    // A tread plate, worn bright where the shelves' wheels run.
+    g.fillStyle = "rgba(150,168,170,0.13)";
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 6; i++) g.fillRect(x + 3 + i * 8 + (j % 2) * 3, y + 4 + j * 8, 3.4, 1.2);
+    const up = next(c, r - 1) || next(c, r + 1);
+    const across = next(c - 1, r) || next(c + 1, r) || bay(c - 1, r) || bay(c + 1, r);
+    for (const k of [0.27, 0.73]) {
+      for (const [d, w, css] of [
+        [1.6, 5, "rgba(0,0,0,0.55)"],
+        [0, 3.4, "#59666a"],
+        [-0.8, 1.2, "#a9b8ba"],
+      ] as const) {
+        g.fillStyle = css;
+        if (up) g.fillRect(x + C * k - w / 2 + d, y, w, C);
+        if (across && !up) g.fillRect(x, y + C * k - w / 2 + d, C, w);
+      }
+    }
+  }
+  // Hazard paint along every edge that meets open floor.
+  for (const [c, r] of cells) {
+    const x = c * C;
+    const y = r * C;
+    for (const [dc, dr, ex, ey, ew, eh] of [
+      [0, -1, x, y, C, 4],
+      [0, 1, x, y + C - 4, C, 4],
+      [-1, 0, x, y, 4, C],
+      [1, 0, x + C - 4, y, 4, C],
+    ]) {
+      if (next(c + dc, r + dr) || bay(c + dc, r + dr)) continue;
+      g.save();
+      g.beginPath();
+      g.rect(ex, ey, ew, eh);
+      g.clip();
+      g.fillStyle = "#0d0c0a";
+      g.fillRect(ex, ey, ew, eh);
+      g.strokeStyle = "#b08a34";
+      g.lineWidth = 4;
+      g.beginPath();
+      for (let k = -6; k < C + 12; k += 12) {
+        g.moveTo(x + k, y + (dr === 1 ? C : 0) + (dc ? k : 6));
+        g.lineTo(x + k + 6, y + (dr === 1 ? C : 0) + (dc ? k - 6 : -6));
+        if (dc) {
+          g.moveTo(ex - 2, y + k + 4);
+          g.lineTo(ex + 6, y + k - 4);
+        }
+      }
+      g.stroke();
+      g.restore();
+    }
+  }
+  g.restore();
+}
+
 /** Inside a tiled carpet's gold edge: the kerb's shadow and a fine second line, so the cloth reads as woven. */
 function hem(g: G, world: World, cells: Array<[number, number]>) {
   if (BOARDS[world.hud.map].carpet === "path") {
     // Darker towards the edges, a worn sheen down the middle where everyone walks.
     g.save();
     for (const [w, css] of [
-      [C - 3, "rgba(10,4,8,0.2)"],
+      [C - 3, "rgba(10,4,8,0.16)"],
       [C * 0.62, "rgba(255,226,190,0.05)"],
       [C * 0.34, "rgba(255,226,190,0.05)"],
     ] as const) {
@@ -473,7 +589,7 @@ function hem(g: G, world: World, cells: Array<[number, number]>) {
     g.restore();
     return;
   }
-  g.fillStyle = "rgba(10,4,8,0.2)";
+  g.fillStyle = "rgba(10,4,8,0.16)";
   for (const [c, r] of cells) g.fillRect(c * C, r * C, C, C);
   for (const [c, r] of cells) {
     const x = c * C;
@@ -682,6 +798,64 @@ function portal(g: G, t: Theme, world: World, q: Way) {
   }
 }
 
+/** Light through a window, lying across the floor: `x` and `w` at the top, leaning by `skew`, split by its mullions. */
+export function shaft(g: G, x: number, y: number, w: number, len: number, skew: number, rgb: string, a: number, panes = 2) {
+  g.save();
+  g.globalCompositeOperation = "overlay";
+  const gr = g.createLinearGradient(0, y, 0, y + len);
+  gr.addColorStop(0, `rgba(${rgb},${a})`);
+  gr.addColorStop(0.6, `rgba(${rgb},${a * 0.55})`);
+  gr.addColorStop(1, `rgba(${rgb},0)`);
+  g.fillStyle = gr;
+  const pw = w / panes;
+  // Soft edges: the same shape three times, each a little narrower.
+  for (const m of [0, 1.6, 3.2])
+    for (let k = 0; k < panes; k++) {
+      const a0 = x + k * pw + 1 + m;
+      const a1 = x + (k + 1) * pw - 1 - m;
+      g.globalAlpha = 0.45;
+      g.beginPath();
+      g.moveTo(a0, y);
+      g.lineTo(a1, y);
+      g.lineTo(a1 + skew + len * 0.04, y + len);
+      g.lineTo(a0 + skew - len * 0.04, y + len);
+      g.fill();
+    }
+  g.restore();
+}
+
+/** Narrow boards laid across the room, each its own tone and grain. */
+export function plankFloor(g: G, W: number, H: number, tones: string[], gap: string, wide: number, seed: number) {
+  const rand = rng(seed);
+  g.fillStyle = gap;
+  g.fillRect(0, 0, W, H);
+  for (let y = 0; y < H; y += wide) {
+    let x = -rand() * 190;
+    while (x < W) {
+      const l = 120 + rand() * 150;
+      g.fillStyle = tones[Math.floor(rand() * tones.length)];
+      g.fillRect(x, y, l - 1, wide - 1);
+      g.fillStyle = "rgba(255,225,180,0.05)";
+      g.fillRect(x, y, l - 1, 0.8);
+      g.strokeStyle = "rgba(0,0,0,0.13)";
+      g.lineWidth = 0.7;
+      g.beginPath();
+      for (let i = 0; i < 3; i++) {
+        const gy = y + 2 + rand() * (wide - 4);
+        g.moveTo(x + rand() * 20, gy);
+        g.bezierCurveTo(x + l * 0.3, gy + (rand() - 0.5) * 3, x + l * 0.7, gy + (rand() - 0.5) * 3, x + l - rand() * 20, gy);
+      }
+      g.stroke();
+      g.fillStyle = "rgba(0,0,0,0.4)";
+      for (const nx of [x + 3, x + l - 5]) {
+        g.fillRect(nx, y + 3, 1.2, 1.2);
+        g.fillRect(nx, y + wide - 5, 1.2, 1.2);
+      }
+      x += l;
+    }
+  }
+}
+
 /** Which way a shadow falls: away from the nearest lamp (or straight down). */
 export function shadowFrom(lights: RoomLight[]) {
   return (x: number, y: number): Dir => {
@@ -764,10 +938,21 @@ export function makeRoom(map: MapId, base: Theme) {
   const scene: RoomScene = {
     kit: true,
     ownLight: true,
-    frame: { ...base.frame },
-    exitStep: base.exitStep && { ...base.exitStep, light: base.exitGlow ?? base.glow },
+    get frame() {
+      return theme().frame;
+    },
+    get exitStep() {
+      const t = theme();
+      return t.exitStep && { ...t.exitStep, light: t.exitGlow ?? t.glow };
+    },
     // The classic furniture, until a design brings its own; the Compact Stacks' bays always roll.
     classicShelves: (world) => !design().furniture || Boolean(BOARDS[world.hud.map].bays),
+    get bay() {
+      return design().bay;
+    },
+    get ownExit() {
+      return design().ownExit;
+    },
     // A door that opens during the night repaints the room.
     damage: doorsOpen,
 
@@ -811,6 +996,8 @@ export function makeRoom(map: MapId, base: Theme) {
         if (!own.has(key)) contactShadow(g, (c + 0.5) * C, (r + 0.7) * C, 32, 20, t.shadow ?? 0.5);
       }
       g.restore();
+      keepClear(g, world);
+      if (BOARDS[map].carpet === "path") vergeKerb(g, world, t.trim);
       if (!t.runner || BOARDS[map].carpet === "path" || world.doors.length || world.exits.length) seat(g, world, t.trim);
     },
 
@@ -980,7 +1167,8 @@ function beyond(g: G, t: Theme, p: RoomPaint, ext: { t: number; b: number }) {
   if (ext.b) {
     const y = H + f.b;
     const tile = p.art[t.tile?.art ?? "floor"];
-    if (t.floor) {
+    if (t.below === "dark") g.fillRect(x0, y, wide, ext.b);
+    else if (t.floor) {
       g.save();
       g.beginPath();
       g.rect(x0, y, wide, ext.b);

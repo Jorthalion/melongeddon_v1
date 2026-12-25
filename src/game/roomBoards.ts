@@ -372,7 +372,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       cap: "wood",
       glow: "255,186,110",
       shine: 0.62,
-      runner: { hue: "#a83844", sat: 0.92 },
+      runner: { hue: "#da4958", sat: 0.92 },
       dark: "#080507",
       vignette: 0.16,
       lamps: along(16, [0.16, 0.5, 0.84], -26, { color: "255,190,120", r: 70, a: 0.2 }),
@@ -390,7 +390,7 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       cap: "stone",
       glow: "255,178,106",
       shine: 0.6,
-      runner: { hue: "#9a4062", sat: 0.92 },
+      runner: { hue: "#d05684", sat: 0.92 },
       dark: "#060509",
       vignette: 0.16,
       lamps: along(22, [0.1, 0.37, 0.63, 0.9], -22, { color: "230,196,150", r: 66, a: 0.18 }),
@@ -501,9 +501,11 @@ const THEMES: Array<[Parameters<typeof makeRoom>[0], Theme]> = [
       runner: { hue: "#5c2e90", sat: 0.92 },
       dark: "#09080f",
       lamps: along(22, [0.14, 0.32, 0.5, 0.68, 0.86], -16, { color: "176,196,255", r: 104, a: 0.19, flicker: 0 }),
-      wall: masonry(["#4a4038", "#574b40", "#65574a", "#736454"], "#241d19", 12, 30, 76, (g, x, w, y, h, i) => {
-        archWindow(g, x + w / 2 - 15, y, 30, h - 5, WARMSTONE, NIGHT, i * 7, { pointed: true, panes: 4, stained: ["#8a2030", "#c08a30", "#2a4a9a", "#5a2a7a", "#2a6a5a"] });
-        column(g, x, y - 3, 12, h + 3, WARMSTONE);
+      wall: masonry(["#4a4038", "#574b40", "#65574a", "#736454"], "#241d19", 12, 30, 100, (g, x, w, y, h, i) => {
+        archWindow(g, x + w / 2 - 20, y - 1, 40, h - 4, WARMSTONE, NIGHT, i * 7, { pointed: true, panes: 4, stained: ["#8a2030", "#c08a30", "#2a4a9a", "#5a2a7a", "#2a6a5a"] });
+        column(g, x + 2, y - 3, 13, h + 3, WARMSTONE);
+        // A wall light on every pier.
+        lantern(g, x + 2, y + h * 0.42, "255,196,112", WARMSTONE, 0.7);
       }),
     },
   ],
