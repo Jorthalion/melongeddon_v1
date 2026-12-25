@@ -3,6 +3,7 @@
  * upgrades, tower tiles), this checks every list the game walks each frame. A single missing or absurd number there
  * would otherwise freeze or crash the game after Resume. Fields it doesn't know (a newer version's) are left alone.
  */
+import { NATIVE_INFO } from "../game/rules.ts";
 
 type Kind = "number" | "string" | "boolean" | "array";
 /** What each thing in a list must have, and what else it may have, by type. */
@@ -49,7 +50,7 @@ const LISTS: Record<string, Shape> = {
 };
 const QUEUED: Shape = {
   must: { number: "t", string: "kind" },
-  may: { number: "tough native drop line", string: "guard", boolean: "split raw chute pit gall borrower leader" },
+  may: { number: "tough drop line", string: "guard native", boolean: "split raw chute pit gall borrower leader" },
 };
 const POINT = LISTS.points;
 
@@ -124,6 +125,9 @@ export function runShapeProblem(world: Record<string, unknown>, vars: Record<str
       const bad = thingProblem(due, QUEUED);
       if (bad) return `${name}: ${bad}`;
       if (!knownFruit((due as Record<string, unknown>).kind)) return "unknown fruit";
+      // A room's own fruit is looked up by name as it walks in: a name nobody knows would stop the night there.
+      const native = (due as Record<string, unknown>).native;
+      if (native != null && !Object.hasOwn(NATIVE_INFO, native as string)) return "unknown fruit";
     }
   }
   return "";

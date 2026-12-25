@@ -1,9 +1,9 @@
 // Makes the saves in this folder by letting an OLD version of the game play and save them itself.
 //   git archive <commit> src package.json | tar -x -C <old>       (once for each commit, outside the repo)
-//   node --experimental-strip-types tests/fixtures/saves/make-saves.mjs <old> <commit> <date> <run|profile> [release]
+//   node --experimental-strip-types tests/fixtures/saves/make-saves.mjs <old> <commit> <date> <run|rooms|profile> [release] [late]
 // The game runs as in a browser, on a stand-in localStorage, with a seeded Math.random. A simple bot builds, starts
 // waves and picks the first card. By hand: seeds and stacks are topped up between waves so the bot gets far, and for
-// "run" the profile starts with keeper XP and every catalogue room, so any keeper and room can be played.
+// "run" and "rooms" (a night on each room with fruit of its own, saved with some of it still to come) the profile starts with keeper XP and every catalogue room, so any keeper and room can be played.
 import fs from "node:fs";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -118,7 +118,10 @@ if (what === "profile") {
   write("profile", { kind: "profile" });
 } else {
   const D = E.DRAFT_MAPS ?? (await load("game/meta.ts")).DRAFT_MAPS ?? [];
-  const N = [
+  // The waves are ones whose queue has the room's fruit: the common one alone (early), or with the elite (late).
+  const late = process.argv[7] === "late";
+  const ROOMS = [["sorting", "michael", 5, 14], ["greenhouse", "elf", 5, 14], ["belltower", "scholar", 5, 14], ["compact", "vael", 8, 14], ["basement", "quack", 5, 15]];
+  const N = what === "rooms" ? ROOMS.map(([map, hero, early, end]) => [`room-${map}`, "midnight", map, hero, 10, (h, t) => h.wave === (late ? end : early) && h.phase === "combat" && t > 0.5]) : [
     ["midnight-early", "midnight", "stacks", "mynxi", 6, (h, t) => h.wave === 2 && h.phase === "combat" && t > 6],
     ["midnight-late", "midnight", "stacks", "michael", 14, (h) => h.wave === 13 && h.phase === "prep"],
     ["overflow-late", "overflow", null, "vael", 12, (h, t) => h.wave === 9 && h.phase === "combat" && t > 9],
